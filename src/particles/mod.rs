@@ -763,7 +763,9 @@ impl Storm {
     #[allow(clippy::too_many_arguments)]
     fn new(host: &mut dyn ClientHost, fx: Arc<Fx>, space: Link, attached: Link, src: Option<Arc<Src>>, svel: SrcVel, depth: u8, aim: Option<Link>, out: &mut Vec<Storm>) -> Storm {
         let s = Storm { fx, space, attached, src, svel, scope: Arc::default(), age: 0, overflow: 0.0, started: false, stopped: false, token: Arc::new(()), depth, keep: None, aim };
-        let (sp, at) = (*lock(&s.space), lock(&s.attached).o);
+        // separate statements: space and attached can be the same Arc (see ctx)
+        let sp = *lock(&s.space);
+        let at = lock(&s.attached).o;
         set_aim(&mut lock(&s.scope), &sp, at, s.aim.as_ref());
         if let Some(e) = &s.fx.ei[0] {
             e.run(0.0, &q(&s.src), &mut lock(&s.scope));
