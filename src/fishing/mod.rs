@@ -137,7 +137,8 @@ const ENCHANTMENTS: Nbt = Nbt("minecraft:enchantments");
 
 /// The bait on a rod (CobblemonItemComponents.BAIT): item id and count.
 /// shortcut: engine-blocked: an id, a count and the bait's cooking data (a Poké Bait's bait_effects, cooking::Cooked) in custom_data
-/// instead of a cobblemon:bait component holding the stack; upgrade when mods can register components.
+/// instead of a cobblemon:bait component holding the stack: component types can be registered (Hooks::component_types) but a
+/// stack can't read or write a typed value yet; upgrade when it can.
 fn bait(rod: &ItemStack) -> Option<(String, u32)> {
     let Some(Tag::Compound(c)) = rod.get(&CUSTOM_DATA) else { return None };
     let (Some(Tag::String(id)), Some(Tag::Int(n))) = (c.get(&"cobblemon_bait".into()), c.get(&"cobblemon_bait_count".into())) else { return None };
@@ -880,11 +881,10 @@ pub fn item_stacked_on_other(ctx: &dyn LoopContext, ev: &mut mod_api::ItemStacke
     Flow::Cancel
 }
 
-/// FishingRodTooltipGenerator: the bobber's ball, the bait and how to apply or remove it; and the
-/// pokerod_smithing_template's SmithingTemplateItem lines.
+/// The pokerod_smithing_template's and automaton trim template's SmithingTemplateItem.appendHoverText lines, after
+/// the name. The rods' own lines are FishingRodTooltipGenerator's (`rod_lines`, run by items::tooltips).
 pub fn item_tooltip(_: &dyn ClientHost, ev: &mut mod_api::ItemTooltipEvent<'_>) {
     let Some(id) = id_of(ev.stack.item()) else { return };
-    let gray = || crate::battle::ui::style(false, false, Some("gray"));
     let lines = if id == TEMPLATE {
         template_lines("upgrade.cobblemon.pokerod", "item.minecraft.fishing_rod", "item.cobblemon.smithing_template.pokerod.ingredients")
     } else if id == "cobblemon:automaton_armor_trim_smithing_template" {
@@ -892,18 +892,34 @@ pub fn item_tooltip(_: &dyn ClientHost, ev: &mut mod_api::ItemTooltipEvent<'_>) 
         let t = "item.minecraft.smithing_template.armor_trim";
         template_lines("trim_pattern.cobblemon.automaton", &format!("{t}.applies_to"), &format!("{t}.ingredients"))
     } else {
-        let Some(rod) = rods().get(id) else { return };
-        let name = |id: &str| Text::translate(format!("item.{}", id.replacen(':', ".", 1)), vec![]).with_style(gray());
-        let mut lines = vec![Text::translate("cobblemon.pokerod.bobber", vec![name(&rod[0])])];
-        let b = bait(ev.stack);
-        if let Some((id, n)) = &b {
-            lines.push(Text::translate("cobblemon.pokerod.bait", vec![name(id), Text::literal(n.to_string())]));
-        }
-        lines.push(Text::translate(if b.is_some() { "cobblemon.pokerod.remove" } else { "cobblemon.pokerod.apply" }, vec![]).with_style(gray()));
-        lines
+        return;
     };
     let at = 1.min(ev.lines.len());
     ev.lines.splice(at..at, lines.into_iter().map(|t| (t, u32::MAX)));
+}
+
+/// FishingRodTooltipGenerator.generateTooltip: the bobber's ball, the bait and how to apply or remove it.
+pub(crate) fn rod_lines(stack: &ItemStack) -> Vec<Text> {
+    let Some(rod) = id_of(stack.item()).and_then(|id| rods().get(id)) else { return vec![] };
+    let gray = || crate::battle::ui::style(false, false, Some("gray"));
+    let name = |id: &str| Text::translate(format!("item.{}", id.replacen(':', ".", 1)), vec![]).with_style(gray());
+    let mut lines = vec![Text::translate("cobblemon.pokerod.bobber", vec![name(&rod[0])])];
+    let b = bait(stack);
+    if let Some((id, n)) = &b {
+        lines.push(Text::translate("cobblemon.pokerod.bait", vec![name(id), Text::literal(n.to_string())]));
+    }
+    lines.push(Text::translate(if b.is_some() { "cobblemon.pokerod.remove" } else { "cobblemon.pokerod.apply" }, vec![]).with_style(gray()));
+    lines
+}
+
+/// A rod's bait stack as the tooltips read it: item id and cooking data.
+pub(crate) fn rod_bait(stack: &ItemStack) -> Option<(String, Option<crate::cooking::Cooked>)> {
+    if !is_rod(stack) {
+        return None;
+    }
+    let (id, _) = bait(stack)?;
+    let cooked = bait_cooking(stack).and_then(|c| serde_json::from_str::<Value>(&c).ok()).map(|v| crate::cooking::Cooked::from_json(&v));
+    Some((id, cooked))
 }
 
 /// SmithingTemplateItem.appendHoverText: the upgrade, then "Applies to:" and "Ingredients:" with their items.

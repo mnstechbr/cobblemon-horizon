@@ -465,8 +465,8 @@ impl Cooked {
     }
 
     /// The stack's data, from `minecraft:custom_data` (`{"cobblemon_cooking": "<json>"}`).
-    /// shortcut: engine-blocked: one custom_data string, not Cobblemon's own component types (`cobblemon:flavour`...); upgrade when
-    /// the port registers component types (`component_types`), so other mods and tooltips can read them.
+    /// shortcut: engine-blocked: one custom_data string, not Cobblemon's own component types (`cobblemon:flavour`...): component
+    /// types can be registered (Hooks::component_types) but a stack can't read or write a typed value yet; upgrade when it can.
     pub fn of(stack: &ItemStack) -> Option<Cooked> {
         let nbt = stack.components()?.as_nbt();
         let Some(Tag::Compound(custom)) = nbt.get(&"minecraft:custom_data".into()) else { return None };

@@ -4,8 +4,8 @@
 //! functions the bundled data calls. Dialogues are in dialogue.rs, trainer battles in battle.rs, the dialogue
 //! screen in client.rs and the model in render.rs.
 //!
-//! The entity is `cobblemon:npc`, a content-file entity type on a villager template, kept still with NoAI; the
-//! class's behaviours run in brain.rs.
+//! The entity is `cobblemon:npc`, a content-file entity type on a wandering_trader template (no brain of its own;
+//! its goals are removed); the class's behaviours run in brain.rs.
 pub mod battle;
 pub mod brain;
 mod brain_data;
@@ -40,7 +40,7 @@ pub const SPAWN_AT_ALIAS: &str = "npcspawnat";
 pub const DELETE: &str = "npcdelete";
 pub const OPEN_DIALOGUE: &str = "opendialogue";
 pub const COMMANDS: &[&str] = &[SPAWN, SPAWN_ALIAS, SPAWN_AT, SPAWN_AT_ALIAS, DELETE, OPEN_DIALOGUE];
-/// The villager template's height; the class hitbox height scales it.
+/// The wandering_trader template's height (the villager's); the class hitbox height scales it.
 const TEMPLATE_HEIGHT: f64 = 1.95;
 
 // ---- data ----
@@ -276,9 +276,6 @@ fn initialize(host: &mut dyn ServerHost, entity: u32, class: &str, level: u32) {
         if let Some(l) = host.living(e) {
             let h = c["hitbox"]["height"].as_f64().unwrap_or(1.8);
             l.set_attribute_base(host, "minecraft:scale", h / TEMPLATE_HEIGHT);
-        }
-        if let Some(mob) = host.mob(e) {
-            mob.set_no_ai(host, true);
         }
     }
     save(host, entity);
@@ -706,7 +703,7 @@ fn red_key(k: &str) -> Text {
 }
 
 /// NPCEntity.mobInteract: main hand, not while battling this NPC; the NPC's interaction, else its class's.
-/// Takes every click on an NPC so the villager template never opens trades.
+/// Takes every click on an NPC so the template never opens trades.
 pub fn entity_interact(side: HostSide, ev: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
     if ev.kind != KIND {
         return None;

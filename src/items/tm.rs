@@ -3,9 +3,9 @@
 //! player's learned TMs (what the TM Machine may craft) are kept with the player; `/givetm` and
 //! `/technicalmachine` drive them.
 //! shortcut: engine-blocked: the move sits in `minecraft:custom_data` ("cobblemon:tm_move") instead of Cobblemon's own
-//! `cobblemon:tm_move` component, shown as a lore line instead of the tooltip; upgrade when mods can register data
-//! components and tooltip lines. The move's type is also put in `minecraft:custom_model_data` so the item model
-//! (assets/cobblemon/items/technical_machine.json) picks `item/tm/<type>_tm` as ItemRendererMixin does.
+//! `cobblemon:tm_move` component: component types can be registered (Hooks::component_types) but a stack can't read or
+//! write a typed value yet; upgrade when it can. The tooltip shows it (items/tooltips.rs). The move's type is also put
+//! in `minecraft:custom_model_data` so the item model (assets/cobblemon/items/technical_machine.json) picks `item/tm/<type>_tm` as ItemRendererMixin does.
 //! Learned TMs sync from Pokémon gained (pc::give) and from party changes (level up, evolution, moves learned), with
 //! the "New TMs Learned" toast and the TM criteria. The TM Machine is items/tm_machine.rs.
 use std::collections::{HashMap, HashSet};
@@ -116,10 +116,7 @@ fn stack_of(host: &dyn Host, mv: &str, count: u32) -> Option<ItemStack> {
 
 /// TMMoveComponent.createStack, `count` of them.
 pub fn create_stack(host: &dyn ServerHost, mv: &str, count: u32) -> Option<ItemStack> {
-    let mut stack = stack_of(host, mv, count)?;
-    let lore = Text::translate(format!("cobblemon.move.{mv}"), vec![]).with_style(crate::battle::ui::style(false, false, Some("gray")));
-    let _ = stack.set_display(host, None, &[lore]);
-    Some(stack)
+    stack_of(host, mv, count)
 }
 
 /// GiveTmCommand.execute: stacks of at most 64 into the inventory (dropped when full).

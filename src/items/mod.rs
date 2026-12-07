@@ -15,6 +15,7 @@ pub mod stackable;
 mod stackable_data;
 pub mod tm;
 pub mod tm_machine;
+pub mod tooltips;
 pub mod compost;
 mod tms;
 

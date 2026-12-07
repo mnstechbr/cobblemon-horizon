@@ -354,6 +354,7 @@ impl Hooks for Mod {
 
     fn item_tooltip(&self, host: &dyn ClientHost, ev: &mut mod_api::ItemTooltipEvent<'_>) {
         fishing::item_tooltip(host, ev);
+        items::tooltips::item_tooltip(host, ev);
     }
 
     fn entity_mount(&self, host: &mut dyn mod_api::ServerHost, ev: &mut mod_api::EntityMountEvent<'_>) -> mod_api::Flow {
@@ -616,6 +617,7 @@ impl Hooks for Mod {
 
     fn living_damage_post(&self, _: &mut dyn mod_api::LevelRandomHost, ev: &mut mod_api::LivingDamagePostEvent<'_>) {
         ai::hurt(ev.entity as u32, ev.source.causing as u32);
+        npc::brain::hurt(ev.entity as u32, ev.source.causing as u32);
     }
 
     fn register_particle_providers(&self, _: &RegistrationContext, ev: &mut mod_api::RegisterParticleProvidersEvent<'_>) {

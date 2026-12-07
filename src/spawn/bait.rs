@@ -28,7 +28,7 @@ pub(crate) fn of_stack(fits: cooking::Fits, item: &str, cooked: Option<&Cooked>)
 }
 
 /// Stats.getStat for a bait subcategory ("cobblemon:spa", "special_attack"), as an index into STATS.
-fn stat(sub: Option<&str>) -> Option<usize> {
+pub(crate) fn stat(sub: Option<&str>) -> Option<usize> {
     let s = path(sub?).to_lowercase();
     Some(match s.as_str() {
         "hp" => 0,

@@ -243,9 +243,9 @@ pub fn sleeping(entity: u32) -> bool {
 
 // ---- world queries ----
 
-struct W<'a> {
-    host: &'a dyn ServerHost,
-    level: LevelRef,
+pub(crate) struct W<'a> {
+    pub(crate) host: &'a dyn ServerHost,
+    pub(crate) level: LevelRef,
 }
 
 impl W<'_> {
@@ -286,16 +286,16 @@ impl W<'_> {
     }
 }
 
-fn block(p: [f64; 3]) -> [i32; 3] {
+pub(crate) fn block(p: [f64; 3]) -> [i32; 3] {
     [p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32]
 }
 
-fn center(p: [i32; 3]) -> [f64; 3] {
+pub(crate) fn center(p: [i32; 3]) -> [f64; 3] {
     [p[0] as f64 + 0.5, p[1] as f64, p[2] as f64 + 0.5]
 }
 
 /// LandRandomPos.getPos: a random standing spot within `h` blocks across and `v` up or down.
-fn land_pos(w: &W, from: [f64; 3], h: i32, v: i32, height: i32) -> Option<[i32; 3]> {
+pub(crate) fn land_pos(w: &W, from: [f64; 3], h: i32, v: i32, height: i32) -> Option<[i32; 3]> {
     let b = block(from);
     for _ in 0..10 {
         let mut p = [b[0] + between(-h, h), b[1] + between(-v, v), b[2] + between(-h, h)];
