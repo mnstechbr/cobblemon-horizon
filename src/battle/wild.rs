@@ -714,26 +714,49 @@ pub(crate) fn take_item(host: &dyn ServerHost, f: &[&str], m: &mut Pokemon, kind
 /// DamageInstruction: a status's damage plays its action effect; a Pokémon left standing plays `recoil`.
 pub(crate) fn damage_effects(host: &mut dyn ServerHost, entity: Option<u32>, hp: Option<&Hp>, from: Option<&str>) {
     let Some(id) = entity else { return };
+    // DamageInstruction: damage with an effect plays the status's effect, else damage_<effect>, else generic_damage.
     if let Some(code) = from.and_then(|f| f.strip_prefix("[from] ")).map(|f| f.split('|').next().unwrap_or("")) {
-        crate::particles::status(host, id, status_name(code).unwrap_or(code));
+        let e = effect_id(code);
+        // PoisonStatus: Showdown says psn for toxic damage too, so the Pokémon's own status decides.
+        let st = if e == "psn" && hp.is_some_and(|h| h.status == "tox") { Some("poisonbadly") } else { status_effect(&e) };
+        let _ = st.is_some_and(|s| super::effects::play_effect(host, s, id))
+            || super::effects::play_effect(host, &format!("damage_{e}"), id)
+            || super::effects::play_effect(host, "generic_damage", id);
     }
     if hp.is_some_and(|h| h.cur > 0) {
         crate::render::play_animation(host, id, &["recoil"]);
     }
 }
 
-/// StatusInstruction's and a volatile `-start`'s status effect, and BoostInstruction's misc/boost.json or unboost.json
-/// (`statup_actor` / `statdown_actor` at `root` after 0.1 s), at the Pokémon's entity.
+/// The action effects of CantInstruction (the status's), ActivateInstruction (the status's, else activate_<id>),
+/// StartInstruction (start_<id>) and BoostInstruction (misc/boost.json or unboost.json), at the Pokémon's entity.
 pub(crate) fn line_effects(host: &mut dyn ServerHost, f: &[&str], entity: Option<u32>) {
     let Some(id) = entity else { return };
-    let arg = |i: usize| f.get(i).copied().unwrap_or("");
-    match f[0] {
-        "-status" => crate::particles::status(host, id, status_name(arg(2)).unwrap_or(arg(2))),
-        "-start" => crate::particles::status(host, id, &arg(2).trim_start_matches("move: ").to_lowercase()),
-        "-boost" => crate::particles::play(host, id, "cobblemon:statup_actor", "root", 2),
-        "-unboost" => crate::particles::play(host, id, "cobblemon:statdown_actor", "root", 2),
-        _ => {}
-    }
+    let e = effect_id(f.get(2).copied().unwrap_or(""));
+    let mut play = |name: &str| super::effects::play_effect(host, name, id);
+    let _ = match f[0] {
+        "cant" => status_effect(&e).is_some_and(&mut play),
+        "-activate" => status_effect(&e).is_some_and(&mut play) || play(&format!("activate_{e}")),
+        "-start" => play(&format!("start_{e}")),
+        "-boost" => play("boost"),
+        "-unboost" => play("unboost"),
+        _ => false,
+    };
+}
+
+/// A Showdown effect's id: `item: Life Orb` → lifeorb, `move: Protect` → protect, `psn` → psn.
+fn effect_id(s: &str) -> String {
+    let s = s.split_once(": ").map_or(s, |(_, n)| n);
+    s.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase()
+}
+
+/// Statuses.getStatus(showdownName)'s action effect: the persistent ones, confusion and attract.
+fn status_effect(id: &str) -> Option<&'static str> {
+    status_name(id).or(match id {
+        "confusion" => Some("confused"),
+        "attract" => Some("attract"),
+        _ => None,
+    })
 }
 
 /// EndItemInstruction: an `[eat]` end plays the berry eat sound at the Pokémon's entity.
@@ -1365,4 +1388,17 @@ fn ability_and_activate_lines() {
     sketch(&split("-activate|p1a: y|move: Sketch|Tackle"), &mut m);
     assert_eq!(m.moves[0].id, "tackle");
     assert_eq!(m.benched, vec!["sketch".to_string()]);
+}
+
+#[cfg(test)]
+#[test]
+fn non_move_effects_resolve() {
+    assert_eq!(effect_id("item: Life Orb"), "lifeorb");
+    assert_eq!(effect_id("move: Protect"), "protect");
+    assert_eq!(status_effect(&effect_id("slp")), Some("sleep"));
+    assert_eq!(status_effect("confusion"), Some("confused"));
+    let all = super::effects::names();
+    for n in ["boost", "unboost", "sleep", "poisonbadly", "confused", "damage_leechseed", "activate_protect", "start_alphaboost", "generic_damage"] {
+        assert!(all.contains(&n), "{n}");
+    }
 }

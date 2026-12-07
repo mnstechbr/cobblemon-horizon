@@ -248,6 +248,16 @@ pub(crate) fn play_move(host: &mut dyn ServerHost, c: &Ctx, species: &str, user:
     (hold.unwrap_or(t), t)
 }
 
+/// A non-move instruction's action effect (boost, a status, damage_<id>, activate_<id>, start_<id>) with the
+/// Pokémon as its user. False when there is no such effect.
+pub(crate) fn play_effect(host: &mut dyn ServerHost, name: &str, entity: u32) -> bool {
+    let Some(tl) = timelines().get(name) else { return false };
+    let c = Ctx { mv: name, category: "", kind: "", after: vec![] };
+    let (mut t, mut hold) = (0, None);
+    run(host, &c, &[Ent { id: entity, ident: "", user: true }], tl.as_array().map_or(&[], Vec::as_slice), &mut t, &mut hold);
+    true
+}
+
 /// MoveInstruction for a battle: the move's effects, then the instructions after it wait for its hold.
 pub(crate) fn on_move(host: &mut dyn ServerHost, battle: super::BattleId, mv: &str, species: &str, user: (Option<u32>, &str), target: (Option<u32>, &str)) {
     // MoveInstruction: the user and its target remember each other as TARGETED_BATTLE_POKEMON.
@@ -318,4 +328,9 @@ fn evaluates_conditions() {
     assert_eq!(text(&c, "'cobblemon:impact_' + q.move.type"), "cobblemon:impact_fire");
     assert_eq!(ticks(&c, &Value::String("q.do_effect_walks ? 3 : 1".into())), 20);
     assert_eq!(args("q.play_animation(q.bedrock_stateful('tackle', 'actor'))", "q.bedrock_stateful"), Some(vec!["tackle", "actor"]));
+}
+
+#[cfg(test)]
+pub(crate) fn names() -> Vec<&'static str> {
+    timelines().keys().map(String::as_str).collect()
 }

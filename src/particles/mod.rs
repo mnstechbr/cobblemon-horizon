@@ -88,24 +88,6 @@ pub fn send_out(host: &mut dyn ServerHost, entity: u32, ball: &str, battle: bool
     }
 }
 
-/// action_effects/statuses/<status>.json: the ailment's effects when it is inflicted or ticks in battle
-/// (`sleep`, `burn`, `paralysis`, `poison`, `poisonbadly`, `confused`, `attract`).
-pub fn status(host: &mut dyn ServerHost, entity: u32, status: &str) {
-    let fx: &[(&str, &str)] = match status {
-        "attract" => &[("infatuate_actor", "middle")],
-        "burn" => &[("burn_actor", "middle"), ("burn_actorresidual", "middle")],
-        "confused" | "confusion" => &[("confused_actor", "root")],
-        "paralysis" => &[("paralysis_actor", "middle"), ("paralysis_actorresidual", "middle")],
-        "poison" => &[("poison_actor", "middle"), ("poison_actorresidual", "target")],
-        "poisonbadly" => &[("toxpoison_actor", "middle"), ("toxpoison_actorresidual", "target")],
-        "sleep" => &[("sleep_actor", "middle"), ("sleep_actorresidual", "middle")],
-        _ => &[],
-    };
-    for (effect, locator) in fx {
-        play(host, entity, &format!("cobblemon:{effect}"), locator, 0);
-    }
-}
-
 // ---- math: emitter spaces as an origin and a 3x3 matrix (MatrixWrapper) ----
 
 type V3 = [f64; 3];
