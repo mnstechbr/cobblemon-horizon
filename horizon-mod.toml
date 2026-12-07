@@ -2,7 +2,7 @@
 # Cobblemon itself is by the Cobblemon team (https://cobblemon.com), under the MPL-2.0; this port keeps that licence.
 id = "cobblemon"
 name = "Cobblemon"
-version = "1.8.4"
+version = "1.8.4-horizon.1"
 description = """Cobblemon 1.8.4, ported to Horizon as a native Rust mod by Jean Vitor and MNS Tech. \
 Pokémon to catch, battle, train, ride and trade, with the original models, animations, spawns, \
 moves, items, NPCs, fishing, cooking and fossils. Original mod by the Cobblemon team \
