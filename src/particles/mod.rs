@@ -38,7 +38,16 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Every client plays `effect` (`cobblemon:sleep_actor`) on entity `entity` at the first of `locators`
 /// (comma-separated) it has, after `delay` ticks (SpawnSnowstormEntityParticlePacket).
 pub fn play(host: &mut dyn ServerHost, entity: u32, effect: &str, locators: &str, delay: u32) {
-    let msg = format!("{entity} {delay} {effect} {locators}");
+    play_aimed(host, entity, effect, locators, delay, None);
+}
+
+/// `play` aimed at entity `target`'s first of its locators (comma-separated), else its position: the storm's
+/// v.target_delta* and v.target_distance (an action effect's entity_particles targetLocators).
+pub fn play_aimed(host: &mut dyn ServerHost, entity: u32, effect: &str, locators: &str, delay: u32, target: Option<(u32, &str)>) {
+    let mut msg = format!("{entity} {delay} {effect} {locators}");
+    if let Some((t, locs)) = target {
+        msg += &format!(" {t} {locs}");
+    }
     for p in host.players().server_players() {
         let _ = p.send_payload(host, &PayloadId(PLAY.into()), PayloadBytes(msg.clone().into_bytes()));
     }
@@ -151,6 +160,30 @@ fn lens(m: &M3) -> V3 {
 }
 
 /// The rotation in `m` (getRotation): its columns normalized.
+fn inv(m: &M3) -> M3 {
+    let d = det(m);
+    if d.abs() < 1e-12 {
+        return I3;
+    }
+    let k = |a: usize, b: usize, c: usize, e: usize| (m[a][b] * m[c][e] - m[a][e] * m[c][b]) / d;
+    [
+        [k(1, 1, 2, 2), k(0, 2, 2, 1), k(0, 1, 1, 2)],
+        [k(1, 2, 2, 0), k(0, 0, 2, 2), k(0, 2, 1, 0)],
+        [k(1, 0, 2, 1), k(0, 1, 2, 0), k(0, 0, 1, 1)],
+    ]
+}
+
+/// ParticleStorm.addAttackingFunctions: the target's place from the storm at `pos`, in emitter space `space`.
+fn set_aim(sc: &mut Scope, space: &Frame, pos: V3, aim: Option<&Link>) {
+    let Some(a) = aim else { return };
+    let to = lock(a).o;
+    let d = mv(&inv(&space.m), sub(pos, to));
+    sc.set("v.target_deltax", d[0]);
+    sc.set("v.target_deltay", -d[1]);
+    sc.set("v.target_deltaz", d[2]);
+    sc.set("v.target_distance", len(d));
+}
+
 fn rotation(m: &M3) -> M3 {
     let l = lens(m).map(|x| if x < 1e-12 { 1.0 } else { x });
     [0, 1, 2].map(|r| [0, 1, 2].map(|c| m[r][c] / l[c]))
@@ -677,6 +710,8 @@ struct Storm {
     depth: u8,
     /// An animation keyframe's storm lives while this holds (render.rs's poseParticles).
     keep: Option<Arc<AtomicBool>>,
+    /// The attack target's live place (ParticleStorm.targetPos), which child storms inherit.
+    aim: Option<Link>,
 }
 
 const MAX_STORMS: usize = 256;
@@ -693,6 +728,7 @@ struct EvCtx {
     /// the particle's position and velocity, else the storm's position
     at: V3,
     pvel: Option<V3>,
+    aim: Option<Link>,
 }
 
 /// Particle events fired by the providers, run by the next client tick.
@@ -719,7 +755,7 @@ fn run_events(host: &mut dyn ClientHost, evs: &[Event], c: &EvCtx, out: &mut Vec
                         (l.clone(), l, SrcVel::Const(v))
                     }
                 };
-                let s = Storm::new(host, fx.clone(), space, attached, c.src.clone(), svel, c.depth + 1, out);
+                let s = Storm::new(host, fx.clone(), space, attached, c.src.clone(), svel, c.depth + 1, c.aim.clone(), out);
                 out.push(s);
             }
             // world.playLocalSound(..., SoundSource.NEUTRAL, 1, 1)
@@ -743,8 +779,10 @@ fn run_events(host: &mut dyn ClientHost, evs: &[Event], c: &EvCtx, out: &mut Vec
 impl Storm {
     /// ParticleStorm's init (creation expression and events), then spawn() (the entity variables).
     #[allow(clippy::too_many_arguments)]
-    fn new(host: &mut dyn ClientHost, fx: Arc<Fx>, space: Link, attached: Link, src: Option<Arc<Src>>, svel: SrcVel, depth: u8, out: &mut Vec<Storm>) -> Storm {
-        let s = Storm { fx, space, attached, src, svel, scope: Arc::default(), age: 0, overflow: 0.0, started: false, stopped: false, token: Arc::new(()), depth, keep: None };
+    fn new(host: &mut dyn ClientHost, fx: Arc<Fx>, space: Link, attached: Link, src: Option<Arc<Src>>, svel: SrcVel, depth: u8, aim: Option<Link>, out: &mut Vec<Storm>) -> Storm {
+        let s = Storm { fx, space, attached, src, svel, scope: Arc::default(), age: 0, overflow: 0.0, started: false, stopped: false, token: Arc::new(()), depth, keep: None, aim };
+        let (sp, at) = (*lock(&s.space), lock(&s.attached).o);
+        set_aim(&mut lock(&s.scope), &sp, at, s.aim.as_ref());
         if let Some(e) = &s.fx.ei[0] {
             e.run(0.0, &q(&s.src), &mut lock(&s.scope));
         }
@@ -782,6 +820,7 @@ impl Storm {
             depth: self.depth,
             at,
             pvel: particle.map(|p| p.1),
+            aim: self.aim.clone(),
         }
     }
 
@@ -813,7 +852,9 @@ impl Storm {
             run_events(host, &evs, &self.ctx(None), out);
         }
         let qq = q(&self.src);
+        let sp = *lock(&self.space);
         let mut sc = lock(&self.scope);
+        set_aim(&mut sc, &sp, att.o, self.aim.as_ref());
         for i in 1..=4 {
             sc.set(&format!("v.emitter_random_{i}"), molang::random());
         }
@@ -927,6 +968,7 @@ impl Storm {
             lifetime,
             vel,
             last: None,
+            aim: self.aim.clone(),
         };
         lock(&PENDING).push((bits(pos), init, 0));
         if host.add_particle(&ParticleOptions::simple(*key), pos, [0.0; 3]) {
@@ -1020,6 +1062,7 @@ struct Init {
     vel: V3,
     /// Where it was and how far it moved at its last tick (for the blocks client_tick looks up), when it collides.
     last: Option<(V3, V3, f64)>,
+    aim: Option<Link>,
 }
 
 impl Init {
@@ -1033,6 +1076,7 @@ impl Init {
             depth: self.depth,
             at: pos,
             pvel: Some(self.vel),
+            aim: self.aim.clone(),
         }
     }
 }
@@ -1327,15 +1371,17 @@ struct Req {
     wait: u32,
     pose_wait: u32,
     keep: Option<Arc<AtomicBool>>,
+    /// the entity the effect aims at and its locators to try
+    aim: Option<(u32, Vec<String>)>,
 }
 
 static REQS: Mutex<Vec<Req>> = Mutex::new(Vec::new());
 
-fn request(effect: &str, target: Target, delay: u32) {
+fn request(effect: &str, target: Target, delay: u32, aim: Option<(u32, Vec<String>)>) {
     if let Target::Entity { id, .. } = &target {
-        lock(&WANT).get_or_insert_with(HashSet::new).insert(*id);
+        lock(&WANT).get_or_insert_with(HashSet::new).extend([Some(*id), aim.as_ref().map(|a| a.0)].into_iter().flatten());
     }
-    lock(&REQS).push(Req { effect: effect.into(), target, delay, wait: 40, pose_wait: 2, keep: None });
+    lock(&REQS).push(Req { effect: effect.into(), target, delay, wait: 40, pose_wait: 2, keep: None, aim });
 }
 
 pub struct PlayHandler;
@@ -1347,7 +1393,7 @@ impl IPayloadHandler for PlayHandler {
         if w.first() == Some(&"pos") {
             let n: Vec<f64> = w.iter().skip(1).take(3).filter_map(|s| s.parse().ok()).collect();
             if let (3, Some(effect)) = (n.len(), w.get(4)) {
-                request(effect, Target::Pos([n[0], n[1], n[2]]), 0);
+                request(effect, Target::Pos([n[0], n[1], n[2]]), 0, None);
             }
             return Ok(());
         }
@@ -1355,7 +1401,9 @@ impl IPayloadHandler for PlayHandler {
             return Ok(());
         };
         let locs = w.get(3).copied().unwrap_or("root").split(',').map(String::from).collect();
-        request(effect, Target::Entity { id, locs, exact: false }, delay);
+        let split = |s: &str| s.split(',').map(String::from).collect();
+        let aim = w.get(4).and_then(|t| t.parse().ok()).map(|t| (t, split(w.get(5).copied().unwrap_or("target"))));
+        request(effect, Target::Entity { id, locs, exact: false }, delay, aim);
         Ok(())
     }
 }
@@ -1389,7 +1437,7 @@ pub fn broth_bubbles(pos: [i32; 3], cooking: bool, argb: u32, at: V3) {
         return;
     }
     if cooking {
-        lock(&REQS).push(Req { effect: "cobblemon:broth_bubbles".into(), target: Target::Block(at, src.clone()), delay: 0, wait: 0, pose_wait: 0, keep: None });
+        lock(&REQS).push(Req { effect: "cobblemon:broth_bubbles".into(), target: Target::Block(at, src.clone()), delay: 0, wait: 0, pose_wait: 0, keep: None, aim: None });
     }
     *cooldown = 20;
 }
@@ -1397,7 +1445,7 @@ pub fn broth_bubbles(pos: [i32; 3], cooking: bool, argb: u32, at: V3) {
 /// Client: entity `entity` plays `effect` at every visible locator whose name contains `sub` (lowercase), as
 /// AspectParticleMap's LocatorResolvers.containing does.
 pub fn play_containing(entity: u32, effect: &str, sub: &str) {
-    request(effect, Target::Entity { id: entity, locs: vec![format!("*{sub}")], exact: false }, 0);
+    request(effect, Target::Entity { id: entity, locs: vec![format!("*{sub}")], exact: false }, 0, None);
 }
 
 /// ParticleData.amount(): the options' particle setting halves (decreased) or quarters (minimal) it, in whole numbers.
@@ -1412,7 +1460,7 @@ pub fn setting_amount(amount: u32, setting: u8) -> u32 {
 /// Client: entity `entity` plays `effect` at `locator` now (the exact locator, else none), as an animation's
 /// particle_effects and q.particle do.
 pub fn play_local(entity: u32, effect: &str, locator: &str) {
-    request(effect, Target::Entity { id: entity, locs: vec![locator.into()], exact: true }, 0);
+    request(effect, Target::Entity { id: entity, locs: vec![locator.into()], exact: true }, 0, None);
 }
 
 /// Client: an animation's particle keyframe for entity `entity` at `locator` (else `root`), living while `keep`
@@ -1420,7 +1468,7 @@ pub fn play_local(entity: u32, effect: &str, locator: &str) {
 pub fn play_kept(entity: u32, effect: &str, locator: &str, keep: Arc<AtomicBool>) {
     lock(&WANT).get_or_insert_with(HashSet::new).insert(entity);
     let target = Target::Entity { id: entity, locs: vec![locator.into(), "root".into()], exact: true };
-    lock(&REQS).push(Req { effect: effect.into(), target, delay: 0, wait: 40, pose_wait: 2, keep: Some(keep) });
+    lock(&REQS).push(Req { effect: effect.into(), target, delay: 0, wait: 40, pose_wait: 2, keep: Some(keep), aim: None });
 }
 
 /// The live source for entity `id`, shared by its storms.
@@ -1445,13 +1493,13 @@ fn start(host: &mut dyn ClientHost, r: &mut Req, out: &mut Vec<Storm>) -> bool {
         // SnowstormParticlePacket: an emitter space at the position, nothing attached
         Target::Pos(p) => {
             let l = link(Frame { o: *p, m: I3 });
-            let s = Storm::new(host, fx, l.clone(), l, None, SrcVel::Const([0.0; 3]), 0, out);
+            let s = Storm::new(host, fx, l.clone(), l, None, SrcVel::Const([0.0; 3]), 0, None, out);
             out.push(s);
             return true;
         }
         Target::Block(p, src) => {
             let l = link(Frame { o: *p, m: I3 });
-            let s = Storm::new(host, fx, l.clone(), l, Some(src.clone()), SrcVel::Const([0.0; 3]), 0, out);
+            let s = Storm::new(host, fx, l.clone(), l, Some(src.clone()), SrcVel::Const([0.0; 3]), 0, None, out);
             out.push(s);
             return true;
         }
@@ -1479,6 +1527,16 @@ fn start(host: &mut dyn ClientHost, r: &mut Req, out: &mut Vec<Storm>) -> bool {
         .unwrap_or_default();
     let src = source(id);
     let root = all["root"];
+    // SpawnSnowstormEntityParticleHandler: the target's first matching locator, followed, else its position
+    let aim = r.aim.as_ref().and_then(|(t, tl)| {
+        let (tpos, tyaw, tw, th) = body(host, *t)?;
+        let tall = locators(lock(&POSES).as_ref().and_then(|p| p.get(t)), tyaw, tw, th);
+        let tkeys: Vec<String> = tall.keys().cloned().collect();
+        let Some(n) = tl.iter().find_map(|l| matching(&tkeys, l).into_iter().next()) else { return Some(link(Frame { o: tpos, m: I3 })) };
+        let l = link(Frame { o: add(tpos, tall[&n].o), m: tall[&n].m });
+        lock(&FOLLOW).push((Arc::downgrade(&l), *t, n));
+        Some(l)
+    });
     for n in names {
         // SpawnSnowstormEntityParticleHandler: the locator's place, the root's turn and, for an entity-scaled
         // effect, the locator's scale; attached to the live locator
@@ -1487,7 +1545,7 @@ fn start(host: &mut dyn ClientHost, r: &mut Req, out: &mut Vec<Storm>) -> bool {
         lock(&FOLLOW).push((Arc::downgrade(&attached), id, n));
         let s = if fx.entity_scale { lens(&f.m) } else { [1.0; 3] };
         let space = link(Frame { o: add(pos, f.o), m: mm(&diag(s), &rotation(&root.m)) });
-        let mut st = Storm::new(host, fx.clone(), space, attached, Some(src.clone()), SrcVel::Live, 0, out);
+        let mut st = Storm::new(host, fx.clone(), space, attached, Some(src.clone()), SrcVel::Live, 0, aim.clone(), out);
         st.keep = r.keep.clone();
         out.push(st);
     }
@@ -1555,10 +1613,10 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     // poses are kept while a request waits on them or a storm follows them
     let mut want: HashSet<u32> = lock(&FOLLOW).iter().map(|f| f.1).collect();
     lock(&REQS).append(&mut reqs);
-    want.extend(lock(&REQS).iter().filter_map(|r| match r.target {
-        Target::Entity { id, .. } => Some(id),
-        Target::Pos(_) | Target::Block(..) => None,
-    }));
+    want.extend(lock(&REQS).iter().flat_map(|r| match r.target {
+        Target::Entity { id, .. } => vec![Some(id), r.aim.as_ref().map(|a| a.0)],
+        Target::Pos(_) | Target::Block(..) => vec![],
+    }).flatten());
     if let Some(p) = lock(&POSES).as_mut() {
         p.retain(|id, _| want.contains(id));
     }
@@ -1632,7 +1690,7 @@ pub fn shiny_tick(host: &mut dyn ClientHost) {
         }
     }
     for (id, effect) in play {
-        request(effect, Target::Entity { id, locs: ["shiny_particles", "middle", "root"].map(String::from).to_vec(), exact: true }, 0);
+        request(effect, Target::Entity { id, locs: ["shiny_particles", "middle", "root"].map(String::from).to_vec(), exact: true }, 0, None);
     }
 }
 
@@ -1705,7 +1763,7 @@ mod tests {
         let l = link(Frame { o: pos, m: I3 });
         let init = Init {
             fx: fx.clone(), scope: Scope::default(), local: [0.0; 3], origin: pos, frame: l.clone(), space: l.clone(), attached: l,
-            storm: Arc::default(), src: None, token: Arc::new(()), depth: 0, age: 0, lifetime: 20, vel: [0.5, 0.0, 0.0], last: None,
+            storm: Arc::default(), src: None, token: Arc::new(()), depth: 0, age: 0, lifetime: 20, vel: [0.5, 0.0, 0.0], last: None, aim: None,
         };
         PENDING.lock().unwrap().push((bits(pos), init, 0));
         let mut p = ModParticle { position: pos, previous: pos, velocity: [0.0; 3], age: 0, lifetime: 100, size: 0.0, rgba: [0.0; 4], frame: 0, removed: false, state: [0.0; 4] };
@@ -1744,5 +1802,12 @@ mod tests {
         let mut vel = [0.0, -0.01, 0.0];
         assert_eq!(collide(&floor, [0.0, 3.0, 0.0], 0.1, vel, &mut vel, 1.0, 0.0, false), Some([0.0, -0.01, 0.0]));
         assert_eq!(collide(&floor, [0.0, 0.1, 0.0], 0.1, [0.0, -0.5, 0.0], &mut [0.0; 3], 1.0, 0.0, true), None);
+    }
+
+    #[test]
+    fn inverts_frames() {
+        let m = [[0.0, -2.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 4.0]];
+        let v = mv(&inv(&m), mv(&m, [1.0, 2.0, 3.0]));
+        assert!(v.iter().zip([1.0, 2.0, 3.0]).all(|(a, b)| (a - b).abs() < 1e-9));
     }
 }

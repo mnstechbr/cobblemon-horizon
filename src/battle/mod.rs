@@ -3,6 +3,7 @@
 //! block on JS, and output chunks are drained with `poll` (parse them with `protocol::parse_chunk`).
 pub mod challenge;
 pub mod debug;
+pub(crate) mod effects;
 pub mod gimmick;
 pub mod music;
 pub mod pvp;
@@ -26,6 +27,16 @@ use rquickjs::{Context, Ctx, Function, Runtime};
 pub use team::BattleMon;
 
 pub type BattleId = u32;
+
+/// Every battle's two sides as the entities of their Pokémon out (wild, PvP and NPC battles).
+pub(crate) fn sides() -> Vec<(Vec<u32>, Vec<u32>)> {
+    [wild::sides(), pvp::sides(), crate::npc::battle::sides()].concat()
+}
+
+/// PokemonEntity.isBattling: the entity is out in any battle, on either side.
+pub fn entity_battling(entity: u32) -> bool {
+    sides().iter().any(|(a, b)| a.contains(&entity) || b.contains(&entity))
+}
 
 enum Cmd {
     Start(BattleId, Vec<String>),

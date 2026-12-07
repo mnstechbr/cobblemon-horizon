@@ -1,6 +1,16 @@
 generic/heal_circles.particle.json: no texture blocks/wool_colored_white, missing texture drawn
 generic/heal_sparkles.particle.json: no texture blocks/wool_colored_white, missing texture drawn
 metal_sparks.particle.json: no texture blocks/wool_colored_white, missing texture drawn
+moves/explosion/explosion_actorboom.particle.json: no texture blocks/wool_colored_white, missing texture drawn
+moves/explosion/explosion_burst_fire.particle.json: no texture particle/impact-fire, missing texture drawn
+moves/explosion/explosion_burst_flash.particle.json: no texture particle/vanilla/flash, missing texture drawn
+moves/explosion/explosion_charge_accretion.particle.json: no texture particle/generic/orb/orb, missing texture drawn
+moves/explosion/explosion_charge_light.particle.json: no texture particle/vanilla/flash, missing texture drawn
+moves/explosion/explosion_debris_smoke.particle.json: no texture particle/generic/impact/impact_dark, missing texture drawn
+moves/explosion/explosion_target.particle.json: no texture particle/generic/impact/impact-fire, missing texture drawn
+moves/flamethrower/flamethrower_target_linger.particle.json: no texture generic/impact/impact-fire, missing texture drawn
+moves/synthesis/synthesis_accretion.particle.json: no texture cobblemon:particle/charge_orb, missing texture drawn
+moves/synthesis/synthesis_sun.particle.json: no texture particle/flash, missing texture drawn
 pokemon/greninja/greninja_cloud.particle.json: no texture particle/vanilla/big_smoke_white, missing texture drawn
 pokemon/greninja/greninja_cloud_fade.particle.json: no texture particle/vanilla/big_smoke_white, missing texture drawn
 pokemon/greninja/greninja_smoke.particle.json: no texture particle/vanilla/generic, missing texture drawn

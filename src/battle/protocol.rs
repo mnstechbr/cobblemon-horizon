@@ -206,6 +206,22 @@ fn wait_after(line: &str, last_switch: bool) -> u32 {
     }
 }
 
+/// The instruction lines queued after the move just given out, up to the next move or turn (MoveInstruction's
+/// subsequent instructions).
+pub fn upcoming(id: super::BattleId) -> Vec<String> {
+    let all = PACE.lock().unwrap();
+    let Some((_, p)) = all.iter().find(|(b, _)| *b == id) else { return vec![] };
+    p.queue.iter().map(|u| unit_line(u)).take_while(|l| !matches!(kind(l), "move" | "turn")).map(String::from).collect()
+}
+
+/// MoveInstruction: the instructions after the move wait `hold` ticks (its "effects" hold), the next move `total`.
+pub fn hold(id: super::BattleId, hold: u32, total: u32) {
+    if let Some((_, p)) = PACE.lock().unwrap().iter_mut().find(|(b, _)| *b == id) {
+        p.wait = hold;
+        p.move_left = total.max(hold);
+    }
+}
+
 /// Queue this tick's chunks and give back the instructions due now, in order.
 pub fn pace(chunks: Vec<(super::BattleId, String)>) -> Vec<(super::BattleId, String)> {
     let mut all = PACE.lock().unwrap();

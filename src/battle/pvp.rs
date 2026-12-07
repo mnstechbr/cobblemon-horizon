@@ -155,6 +155,12 @@ pub fn logged_out(player: u128) {
     crate::npc::battle::unspectate(player);
 }
 
+/// Each battle's two sides (0 and 1) as their Pokémon out.
+pub(crate) fn sides() -> Vec<(Vec<u32>, Vec<u32>)> {
+    let side = |b: &Battle, s: usize| b.actors.iter().filter(|a| a.side == s).flat_map(|a| super::wild::out_entities(a.player)).collect();
+    BATTLES.lock().unwrap().iter().map(|b| (side(b, 0), side(b, 1))).collect()
+}
+
 /// The sent-out entity of the Pokémon `ident` names.
 fn entity_at(b: &Battle, ident: &str) -> Option<u32> {
     b.actors.iter().find(|a| a.sid == sid_of(ident)).and_then(|a| crate::party::sendout::entity_of(a.player, uuid_of(ident)))
@@ -523,7 +529,8 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
             // UseMoveEvolutionProgress counts on effectedPokemon: the battle copy (thrown away) when level-adjusted.
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if !b.cloned { if let Some(m) = b.mon(&user) { crate::evolution::on_use_move(m, &id); } }
-            super::wild::move_effects(host, entity_at(b, &user), entity_at(b, &target), &id);
+            let sp = b.mon(&user).map(|m| m.species.clone()).unwrap_or_default();
+            super::effects::on_move(host, b.id, &id, &sp, (entity_at(b, &user), &user), (entity_at(b, &target), &target));
             let alive = b.mon(&target).is_some_and(|m| m.hp > 0);
             let lines = move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| b.name_of(i));
             for v in lines {

@@ -261,6 +261,11 @@ pub(crate) fn foe_entities() -> Vec<u32> {
     FIGHTS.lock().unwrap().iter().flat_map(|f| f.foe_entity.iter().flatten().copied()).collect()
 }
 
+/// Each fight's two sides: the player's Pokémon out, and the NPC's.
+pub(crate) fn sides() -> Vec<(Vec<u32>, Vec<u32>)> {
+    FIGHTS.lock().unwrap().iter().map(|f| (crate::battle::wild::out_entities(f.player), f.foe_entity.iter().flatten().copied().collect())).collect()
+}
+
 pub(crate) fn views() -> Vec<crate::battle::script::View> {
     use crate::battle::script::{ActorView, View, Who};
     FIGHTS.lock().unwrap().iter().map(|f| View {
@@ -466,7 +471,8 @@ fn on_msg(host: &mut dyn ServerHost, f: &mut Fight, m: Msg) {
         Msg::Move { user, mv, target, from } => {
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if user.starts_with("p1") && !f.cloned { if let Some(m) = mon(f, &user) { crate::evolution::on_use_move(m, &id); } }
-            battle::wild::move_effects(host, entity_at(f, &user), entity_at(f, &target), &id);
+            let sp = mon(f, &user).map(|m| m.species.clone()).unwrap_or_default();
+            battle::effects::on_move(host, f.id, &id, &sp, (entity_at(f, &user), &user), (entity_at(f, &target), &target));
             let alive = mon(f, &target).is_some_and(|m| m.hp > 0);
             let lines = battle::wild::move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| name_of(f, i));
             for v in lines {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cobblemon's Snowstorm (Bedrock) particle effects for the Pokémon: send-out (every ball's casual and battle
 sendflash, ballsparks, ballsendsparkle and its ballsparkle), the shiny rings, sparkles and glimmers and the status
-ailments.
+ailments, and the battle moves' effects.
 
 Each effect becomes a particle type `cobblemon:ss_<name>`:
   assets/cobblemon/particles/ss_<name>.json     its sprite set: the texture cut into a grid of UV cells
@@ -41,8 +41,8 @@ MAX_CELLS = 256
 
 
 def selected():
-    """Every effect but moves/ (battle move animations, which the port doesn't play)."""
-    return sorted(f for f in PARTICLES.glob("**/*.particle.json") if f.relative_to(PARTICLES).parts[0] != "moves")
+    """Every effect, moves/ (the battle action effects') included."""
+    return sorted(PARTICLES.glob("**/*.particle.json"))
 
 
 def is_num(v):

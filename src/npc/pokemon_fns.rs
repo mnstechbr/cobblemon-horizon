@@ -298,7 +298,7 @@ pub fn call(host: &mut dyn ServerHost, e: u32, name: &str, args: &[Val]) -> Val 
     match name {
         "is_pokemon" | "is_living_entity" | "is_mob" => return Val::bool(true),
         "is_player" | "is_npc" => return ZERO,
-        "in_battle" => return Val::bool(crate::battle::wild::entity_in_battle(e)),
+        "in_battle" => return Val::bool(crate::battle::entity_battling(e)),
         "is_in_party" => return Val::bool(sendout::owner_by_entity(e).is_some()),
         "entity" => return Val::Obj(Obj::Pokemon(e)),
         _ => {}

@@ -502,7 +502,7 @@ pub fn tick(host: &mut dyn ServerHost, wild: &[u32]) {
                 brain.angry = Some((attacker, now + 600));
             }
         }
-        if crate::battle::wild::entity_in_battle(id) || crate::capture::busy(id) {
+        if crate::battle::entity_battling(id) || crate::capture::busy(id) {
             // DrowsySensor while battling: awake unless forced asleep (no sleep status out here).
             if brain.activity == Activity::Sleeping {
                 wake(host, e, brain);

@@ -30,8 +30,8 @@ fn START_DISTANCE() -> f64 {
 }
 /// Cobblemon config battleSpectateMaxDistance: how far the send-out key looks for a target.
 const TRACE_DISTANCE: f64 = 64.0;
-/// How long the ended battle stays on screen with its last lines before BattleGUI closes.
-const CLOSE_TICKS: u32 = 50;
+/// BattleEndPacket closes BattleGUI at once (CobblemonClient.endBattle); a tick lets the last state reach it.
+const CLOSE_TICKS: u32 = 1;
 /// BattleMessagePane keeps this many lines.
 const LOG_SIZE: usize = 100;
 
@@ -102,6 +102,15 @@ pub fn stop(player: u128) -> bool {
 
 /// The wild Pokémon entities in a battle now (PokemonEntity.isBattling, synced by render::server_tick).
 pub fn battle_entities() -> Vec<u32> { BATTLES.lock().unwrap().iter().map(|b| b.entity).collect() }
+
+/// Each battle's two sides as entities: the player's Pokémon out, and the wild one.
+pub(crate) fn sides() -> Vec<(Vec<u32>, Vec<u32>)> {
+    BATTLES.lock().unwrap().iter().map(|b| (out_entities(b.player), vec![b.entity])).collect()
+}
+
+pub(crate) fn out_entities(player: u128) -> Vec<u32> {
+    crate::party::sendout::out_uuids(player).iter().filter_map(|u| crate::party::sendout::entity_of(player, u)).collect()
+}
 
 pub fn entity_in_battle(entity: u32) -> bool {
     BATTLES.lock().unwrap().iter().any(|b| b.entity == entity)
@@ -280,7 +289,7 @@ pub(crate) fn cancel_close(player: u128) {
 
 /// Every server tick, with that tick's `super::poll()`.
 pub fn tick(host: &mut dyn ServerHost, chunks: &[(BattleId, String)]) {
-    sounds_due(host);
+    super::effects::tick(host);
     crate::npc::battle::on_chunks(host, chunks);
     for job in std::mem::take(&mut *JOBS.lock().unwrap()) {
         match job {
@@ -553,7 +562,8 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
         Msg::Move { user, mv, target, from } => {
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if user.starts_with("p1") { if let Some(m) = mon(b, &user) { crate::evolution::on_use_move(m, &id); } }
-            move_effects(host, entity_at(b, &user), entity_at(b, &target), &id);
+            let sp = mon(b, &user).map(|m| m.species.clone()).unwrap_or_default();
+            super::effects::on_move(host, b.id, &id, &sp, (entity_at(b, &user), &user), (entity_at(b, &target), &target));
             let alive = mon(b, &target).is_some_and(|m| m.hp > 0);
             let lines = move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| name_of(b, i));
             for v in lines {
@@ -699,38 +709,6 @@ pub(crate) fn take_item(host: &dyn ServerHost, f: &[&str], m: &mut Pokemon, kind
         m.held_item.clear();
         m.held_item_nbt.clear();
     }
-}
-
-/// Action-effect sounds waiting their turn: entity, sound and ticks left.
-static SOUNDS: Mutex<Vec<(u32, String, u32)>> = Mutex::new(vec![]);
-
-fn sounds_due(host: &mut dyn ServerHost) {
-    let mut all = SOUNDS.lock().unwrap();
-    all.iter_mut().for_each(|s| s.2 = s.2.saturating_sub(1));
-    let due: Vec<(u32, String)> = all.iter().filter(|s| s.2 == 0).map(|s| (s.0, s.1.clone())).collect();
-    all.retain(|s| s.2 > 0);
-    drop(all);
-    for (id, sound) in due {
-        if let Some(e) = host.entity(id) {
-            e.play_sound(host, &sound, 1.0, 1.0);
-        }
-    }
-}
-
-/// MoveInstruction with generic_move.json: the user plays `[move, category]`, and 1.2 s on a damaging move's target
-/// gets `impact_<type>` and `hit` at its `target` locator and the `impact.<type>` sound.
-// shortcut: per-move action effects, spread targets and the missed check aren't ported; port them with the
-// action-effect timelines.
-pub(crate) fn move_effects(host: &mut dyn ServerHost, user: Option<u32>, target: Option<u32>, mv: &str) {
-    const DELAY: u32 = 24;
-    let Some(d) = crate::party::move_data(mv) else { return };
-    if let Some(u) = user {
-        crate::render::play_animation(host, u, &[mv, &d.category]);
-    }
-    let Some(t) = target.filter(|t| d.category != "status" && Some(*t) != user) else { return };
-    crate::particles::play(host, t, &format!("cobblemon:impact_{}", d.kind), "target", DELAY);
-    crate::particles::play(host, t, "cobblemon:hit", "target", DELAY);
-    SOUNDS.lock().unwrap().push((t, format!("cobblemon:impact.{}", d.kind), DELAY));
 }
 
 /// DamageInstruction: a status's damage plays its action effect; a Pokémon left standing plays `recoil`.

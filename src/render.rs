@@ -1773,6 +1773,42 @@ fn evolution_animation() -> &'static Animation {
     })
 }
 
+/// bedrock/generic/animations/moves: the action effects' `q.bedrock_stateful('<group>', '<name>')` animations, by
+/// `animation.<group>.<name>`, played as stateful ones.
+fn move_animation(name: &str) -> Option<Arc<Animation>> {
+    static A: std::sync::OnceLock<HashMap<String, Arc<Animation>>> = std::sync::OnceLock::new();
+    A.get_or_init(|| {
+        [
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/aerialace.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/amnesia.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/bodyslam.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/bulldoze.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/closecombat.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/doubleteam.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/flamecharge.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/flamewheel.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/growl.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/minimize.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/nastyplot.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/playrough.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/psychic.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/quickattack.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/seismictoss.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/stomp.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/stringshot.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/tackle.animation.json"),
+            include_str!("../assets/cobblemon/bedrock/generic/animations/moves/tailwhip.animation.json"),
+        ]
+        .iter()
+        .filter_map(|f| serde_json::from_str::<Value>(f).ok())
+        .flat_map(|v| v["animations"].as_object().cloned().unwrap_or_default())
+        .map(|(n, a)| (n, Arc::new(load_animation(&a))))
+        .collect()
+    })
+    .get(name)
+    .cloned()
+}
+
 /// Entities told to play the evolution, with the animation seconds of their first frame (None until it is drawn).
 static EVOLVING: Mutex<Vec<(u32, Option<f64>, Instant)>> = Mutex::new(Vec::new());
 
@@ -2097,9 +2133,9 @@ impl EntityRenderer for Pokemon {
             // no quirks while a primary animation plays; one that starts clears the others (addPrimaryAnimation)
             // play_animation: the first of the names this poser has, a primary one as a primary animation
             let mut fired = None;
-            if let Some((a, curve)) = world.then(|| take_playing(e.id)).flatten().iter().flatten().find_map(|n| poser.named.get(n)) {
+            if let Some((a, curve)) = world.then(|| take_playing(e.id)).flatten().iter().flatten().find_map(|n| poser.named.get(n).cloned().or_else(|| move_animation(n).map(|a| (a, None)))) {
                 match curve {
-                    Some(c) => fired = Some((a.clone(), now, *c)),
+                    Some(c) => fired = Some((a.clone(), now, c)),
                     None => st.active.push((a.clone(), now)),
                 }
             }
