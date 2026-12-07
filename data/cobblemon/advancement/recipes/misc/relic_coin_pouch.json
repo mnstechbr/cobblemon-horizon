@@ -1,0 +1,28 @@
+{
+  "parent": "cobblemon:recipes/misc",
+  "rewards": {
+    "recipes": [
+      "cobblemon:relic_pouch_from_coin",
+      "cobblemon:relic_pouch_from_relic_sack"
+    ]
+  },
+  "criteria": {
+    "has_coin": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:relic_coin"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_coin"
+    ]
+  ]
+}

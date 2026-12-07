@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "evo_stone_blocks",
+  "key": {
+    "#": "cobblemon:water_stone"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:water_stone_block"
+  }
+}

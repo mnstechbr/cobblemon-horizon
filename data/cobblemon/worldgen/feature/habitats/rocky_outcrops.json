@@ -1,0 +1,54 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_outcrop1"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_outcrop2"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_outcrop3"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_outcrop4"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_outcrop5"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_outcrop6"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_outcrop7"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_outcrop8"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:habitats/rocky_outcrop"
+}

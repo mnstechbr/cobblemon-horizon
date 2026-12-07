@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "sky_tumblestone_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:blue_apricorn",
+    "l": "cobblemon:sky_tumblestone",
+    "c": "#cobblemon:tier_2_poke_ball_materials",
+    "r": "cobblemon:sky_tumblestone",
+    "b": "cobblemon:white_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:ancient_wing_ball"
+  }
+}

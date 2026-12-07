@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:grassy_seed",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "cobblemon:grassy_seed",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "cobblemon:blocks/grassy_seed"
+}

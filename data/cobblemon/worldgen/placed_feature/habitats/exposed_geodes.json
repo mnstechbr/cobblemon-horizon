@@ -1,0 +1,59 @@
+{
+  "feature": "cobblemon:habitats/exposed_geodes",
+  "placement": [
+    {
+      "type": "minecraft:count",
+      "count": 1
+    },
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 20
+    },
+    {
+      "type": "minecraft:height_range",
+      "height": {
+        "type": "minecraft:uniform",
+        "min_inclusive": {
+          "absolute": -58
+        },
+        "max_inclusive": {
+          "absolute": 30
+        }
+      }
+    },
+    {
+      "type": "minecraft:environment_scan",
+      "allowed_search_condition": {
+        "type": "minecraft:matching_blocks",
+        "blocks": [
+          "minecraft:deepslate",
+          "minecraft:stone"
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "direction_of_search": "up",
+      "max_steps": 7,
+      "target_condition": {
+        "type": "minecraft:matching_blocks",
+        "blocks": [
+          "minecraft:air"
+        ],
+        "offset": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "type": "minecraft:offset",
+      "x": 0,
+      "y": -3,
+      "z": 0
+    }
+  ]
+}

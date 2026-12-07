@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "apricorn_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:black_apricorn",
+    "l": "cobblemon:pink_apricorn",
+    "c": "#cobblemon:tier_2_poke_ball_materials",
+    "r": "cobblemon:pink_apricorn",
+    "b": "cobblemon:red_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:level_ball"
+  }
+}

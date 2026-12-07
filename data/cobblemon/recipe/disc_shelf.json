@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "INI",
+    "INI",
+    "INI"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "N": "#c:nuggets/iron"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:disc_shelf"
+  }
+}

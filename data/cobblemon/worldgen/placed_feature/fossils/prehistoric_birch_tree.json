@@ -1,0 +1,41 @@
+{
+  "feature": "cobblemon:fossils/prehistoric_birch_trees",
+  "placement": [
+    {
+      "type": "minecraft:count",
+      "count": 1
+    },
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 300
+    },
+    {
+      "type": "minecraft:heightmap",
+      "heightmap": "OCEAN_FLOOR_WG"
+    },
+    {
+      "type": "minecraft:block_predicate_filter",
+      "predicate": {
+        "type": "minecraft:would_survive",
+        "state": {
+          "id": "minecraft:birch_sapling"
+        }
+      }
+    },
+    {
+      "type": "minecraft:biome"
+    },
+    {
+      "type": "minecraft:offset",
+      "x": 0,
+      "y": -16,
+      "z": 0
+    },
+    {
+      "type": "minecraft:offset",
+      "x": 0,
+      "y": -4,
+      "z": 0
+    }
+  ]
+}

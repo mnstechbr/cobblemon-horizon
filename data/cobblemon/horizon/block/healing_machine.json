@@ -1,0 +1,52 @@
+{
+  "template": "minecraft:iron_block",
+  "shapes": {
+    "default": [
+      [
+        0,
+        0,
+        0,
+        1,
+        0.875,
+        1
+      ]
+    ]
+  },
+  "properties": {
+    "hardness": 2.0,
+    "occludes": false,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "south",
+        "west",
+        "north",
+        "east"
+      ]
+    },
+    "natural": {
+      "type": "boolean"
+    },
+    "charge": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "natural": "false",
+    "charge": "0"
+  },
+  "item": true
+}

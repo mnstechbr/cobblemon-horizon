@@ -1,0 +1,46 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:pink_apricorn",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "cobblemon:pink_apricorn",
+            "state": {
+              "age": "3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:pink_apricorn_seed",
+          "condition": {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:match_block",
+                "blocks": "cobblemon:pink_apricorn",
+                "state": {
+                  "age": "3"
+                }
+              },
+              {
+                "type": "minecraft:random_chance",
+                "chance": 0.1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:ruins/fallen_statue",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:ruins/fallen_statue_ruins",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

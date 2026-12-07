@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_block/birch_log",
+  "features": "cobblemon:fossils/prehistoric_birch_tree",
+  "step": "lakes"
+}

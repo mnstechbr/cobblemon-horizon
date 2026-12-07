@@ -1,0 +1,10 @@
+{
+  "species": "cobblemon:ledyba",
+  "order": 1,
+  "variations": [
+    {
+      "aspects": ["female"],
+      "model": "cobblemon:ledyba_female.geo"
+    }
+  ]
+}

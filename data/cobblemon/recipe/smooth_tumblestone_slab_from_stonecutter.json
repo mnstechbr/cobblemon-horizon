@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "cobblemon:smooth_tumblestone",
+  "result": {
+    "count": 2,
+    "id": "cobblemon:smooth_tumblestone_slab"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "held_orbs",
+  "pattern": [
+    "STB",
+    "TET",
+    "BTS"
+  ],
+  "key": {
+    "S": "minecraft:fermented_spider_eye",
+    "T": "minecraft:tinted_glass",
+    "E": "minecraft:ender_pearl",
+    "B": "cobblemon:black_sludge"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:toxic_orb"
+  }
+}

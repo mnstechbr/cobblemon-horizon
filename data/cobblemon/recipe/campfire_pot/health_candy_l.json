@@ -1,0 +1,21 @@
+{
+  "type": "cobblemon:cooking_pot",
+  "group": "iv_candy",
+  "category": "misc",
+  "key": {
+    "P": "cobblemon:pomeg_berry",
+    "H": "minecraft:honeycomb",
+    "E": "cobblemon:exp_candy_l"
+  },
+  "pattern": [
+    "PHP",
+    "HEH",
+    "PHP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:health_candy"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

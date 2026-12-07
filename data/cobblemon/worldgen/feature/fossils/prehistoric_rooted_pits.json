@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:fossils/rooted_pit1"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/rooted_pit2"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/rooted_pit3"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:fossils/prehistoric_rooted_pit"
+}

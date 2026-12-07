@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:apple",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 8,
+      "saturation": 4.8
+    }
+  }
+}

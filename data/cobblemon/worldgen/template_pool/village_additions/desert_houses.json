@@ -1,0 +1,86 @@
+{
+  "horizon:add_to": "minecraft:village/desert/houses",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "cobblemon:habitats/village_desert1",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:habitats/abandoned_village_desert",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "cobblemon:habitats/village_desert2",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:habitats/abandoned_village_desert",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "cobblemon:habitats/village_desert3",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:habitats/abandoned_village_desert",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "cobblemon:habitats/village_desert4",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:habitats/abandoned_village_desert",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "cobblemon:habitats/village_desert5",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:habitats/abandoned_village_desert",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "cobblemon:habitats/village_desert6",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:habitats/abandoned_village_desert",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "cobblemon:village_desert/village_desert_pokecenter",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 150
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "cobblemon:village_desert/village_desert_pokecenter",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 150
+    }
+  ]
+}

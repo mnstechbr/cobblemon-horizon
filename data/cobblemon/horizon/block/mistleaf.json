@@ -1,0 +1,59 @@
+{
+  "template": "minecraft:sunflower",
+  "properties": {
+    "requires_tool": false,
+    "hardness": 0.0,
+    "occludes": false
+  },
+  "state_properties": {
+    "glowing": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    }
+  },
+  "default_state": {
+    "glowing": "0"
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.125,
+        0.0,
+        0.125,
+        0.875,
+        1.0,
+        0.875
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "state_light": {
+    "properties": [
+      "glowing"
+    ],
+    "values": {
+      "0": 0,
+      "1": 3,
+      "2": 4,
+      "3": 5,
+      "4": 6,
+      "5": 7,
+      "6": 8,
+      "7": 9,
+      "8": 10
+    }
+  }
+}

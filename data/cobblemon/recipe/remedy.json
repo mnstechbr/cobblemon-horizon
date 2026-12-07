@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cobblemon:big_root"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:remedy"
+  },
+  "experience": 0
+}

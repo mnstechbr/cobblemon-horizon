@@ -1,0 +1,496 @@
+{
+  "processors": [
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/common/frozen_altar_ruins"
+          },
+          "input_predicate": {
+            "block": "minecraft:gravel",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:suspicious_gravel"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:gravel",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.4
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:cobblestone"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:cobblestone",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.3
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:tuff"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:tuff",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.3
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:cobblestone"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:deepslate",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:tuff"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:chest",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.8
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:air"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/tripleaxel"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 0.1
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gimmighoul_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/tripleaxel"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 0.1
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gimmighoul_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/tripleaxel"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 0.1
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gimmighoul_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/tripleaxel"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 0.1
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gimmighoul_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/tripleaxel"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gilded_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/tripleaxel"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gilded_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/tripleaxel"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gilded_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/tripleaxel"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gilded_chest"
+          }
+        }
+      ]
+    },
+    {
+      "delegate": {
+        "processor_type": "minecraft:rule",
+        "rules": [
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/uncommon/frozen_altar_ruins"
+            },
+            "input_predicate": {
+              "block": "minecraft:suspicious_gravel",
+              "predicate_type": "minecraft:random_block_match",
+              "probability": 0.2
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "minecraft:suspicious_gravel"
+            }
+          }
+        ]
+      },
+      "limit": 5,
+      "processor_type": "minecraft:capped"
+    },
+    {
+      "delegate": {
+        "processor_type": "minecraft:rule",
+        "rules": [
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/rare/sky_tumblestone"
+            },
+            "input_predicate": {
+              "block": "minecraft:suspicious_gravel",
+              "predicate_type": "minecraft:random_block_match",
+              "probability": 1.0
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "minecraft:suspicious_gravel"
+            }
+          }
+        ]
+      },
+      "limit": 1,
+      "processor_type": "minecraft:capped"
+    },
+    {
+      "delegate": {
+        "processor_type": "minecraft:rule",
+        "rules": [
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/gilded_chests/ruins"
+            },
+            "input_predicate": {
+              "block_state": {
+                "id": "minecraft:chest",
+                "properties": {
+                  "facing": "north",
+                  "waterlogged": "false",
+                  "type": "single"
+                }
+              },
+              "predicate_type": "minecraft:random_blockstate_match",
+              "probability": 0.4
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "cobblemon:gimmighoul_chest"
+            }
+          },
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/gilded_chests/ruins"
+            },
+            "input_predicate": {
+              "block_state": {
+                "id": "minecraft:chest",
+                "properties": {
+                  "facing": "south",
+                  "waterlogged": "false",
+                  "type": "single"
+                }
+              },
+              "predicate_type": "minecraft:random_blockstate_match",
+              "probability": 0.4
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "cobblemon:gimmighoul_chest"
+            }
+          },
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/gilded_chests/ruins"
+            },
+            "input_predicate": {
+              "block_state": {
+                "id": "minecraft:chest",
+                "properties": {
+                  "facing": "east",
+                  "waterlogged": "false",
+                  "type": "single"
+                }
+              },
+              "predicate_type": "minecraft:random_blockstate_match",
+              "probability": 0.4
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "cobblemon:gimmighoul_chest"
+            }
+          },
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/gilded_chests/ruins"
+            },
+            "input_predicate": {
+              "block_state": {
+                "id": "minecraft:chest",
+                "properties": {
+                  "facing": "west",
+                  "waterlogged": "false",
+                  "type": "single"
+                }
+              },
+              "predicate_type": "minecraft:random_blockstate_match",
+              "probability": 0.4
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "cobblemon:gimmighoul_chest"
+            }
+          },
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/gilded_chests/ruins"
+            },
+            "input_predicate": {
+              "block_state": {
+                "id": "minecraft:chest",
+                "properties": {
+                  "facing": "north",
+                  "waterlogged": "false",
+                  "type": "single"
+                }
+              },
+              "predicate_type": "minecraft:random_blockstate_match",
+              "probability": 1.0
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "cobblemon:gilded_chest"
+            }
+          },
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/gilded_chests/ruins"
+            },
+            "input_predicate": {
+              "block_state": {
+                "id": "minecraft:chest",
+                "properties": {
+                  "facing": "south",
+                  "waterlogged": "false",
+                  "type": "single"
+                }
+              },
+              "predicate_type": "minecraft:random_blockstate_match",
+              "probability": 1.0
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "cobblemon:gilded_chest"
+            }
+          },
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/gilded_chests/ruins"
+            },
+            "input_predicate": {
+              "block_state": {
+                "id": "minecraft:chest",
+                "properties": {
+                  "facing": "east",
+                  "waterlogged": "false",
+                  "type": "single"
+                }
+              },
+              "predicate_type": "minecraft:random_blockstate_match",
+              "probability": 1.0
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "cobblemon:gilded_chest"
+            }
+          },
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/gilded_chests/ruins"
+            },
+            "input_predicate": {
+              "block_state": {
+                "id": "minecraft:chest",
+                "properties": {
+                  "facing": "west",
+                  "waterlogged": "false",
+                  "type": "single"
+                }
+              },
+              "predicate_type": "minecraft:random_blockstate_match",
+              "probability": 1.0
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "cobblemon:gilded_chest"
+            }
+          }
+        ]
+      },
+      "limit": 2,
+      "processor_type": "minecraft:capped"
+    }
+  ]
+}

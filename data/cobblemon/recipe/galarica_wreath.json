@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "N N",
+    "NNN"
+  ],
+  "key": {
+    "N": "cobblemon:galarica_nuts"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:galarica_wreath"
+  }
+}

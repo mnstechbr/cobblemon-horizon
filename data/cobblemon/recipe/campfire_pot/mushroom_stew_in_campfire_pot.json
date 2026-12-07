@@ -1,0 +1,15 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    "minecraft:bowl",
+    "minecraft:red_mushroom",
+    "minecraft:brown_mushroom"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:mushroom_stew"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

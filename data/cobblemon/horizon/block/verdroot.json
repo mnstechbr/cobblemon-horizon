@@ -1,0 +1,41 @@
+{
+  "template": "minecraft:sunflower",
+  "properties": {
+    "requires_tool": false,
+    "hardness": 0.0,
+    "occludes": false
+  },
+  "state_properties": {
+    "glowing": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "glowing": "false"
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.125,
+        0.0,
+        0.125,
+        0.875,
+        1.0,
+        0.875
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "state_light": {
+    "properties": [
+      "glowing"
+    ],
+    "values": {
+      "true": 5
+    },
+    "default": 0
+  }
+}

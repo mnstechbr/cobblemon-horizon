@@ -1,0 +1,81 @@
+{
+  "template": "minecraft:amethyst_cluster",
+  "properties": {
+    "occludes": false,
+    "hardness": 0.0,
+    "requires_tool": false,
+    "sounds": "minecraft:short_grass",
+    "light": 0
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "item": true,
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "up": [
+        [
+          0.075,
+          0,
+          0.075,
+          0.925,
+          0.4375,
+          0.925
+        ]
+      ],
+      "down": [
+        [
+          0.075,
+          0,
+          0.075,
+          0.925,
+          1,
+          0.925
+        ]
+      ],
+      "north": [
+        [
+          0,
+          0,
+          0.8125,
+          1,
+          1,
+          1
+        ]
+      ],
+      "east": [
+        [
+          0,
+          0,
+          0,
+          0.1875,
+          1,
+          1
+        ]
+      ],
+      "south": [
+        [
+          0,
+          0,
+          0,
+          1,
+          1,
+          0.1875
+        ]
+      ],
+      "west": [
+        [
+          0.8125,
+          0,
+          0,
+          1,
+          1,
+          1
+        ]
+      ]
+    }
+  }
+}

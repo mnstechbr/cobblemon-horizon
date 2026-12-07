@@ -1,0 +1,68 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:note_block"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.construct_note_block_sequencer"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.construct_note_block_sequencer.description"
+    }
+  },
+  "parent": "cobblemon:geological/obtain_tm",
+  "criteria": {
+    "note_block_last": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:match_block",
+              "blocks": "minecraft:note_block"
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": -1,
+              "predicate": {
+                "block": {
+                  "blocks": "cobblemon:disc_shelf"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "disc_shelf_last": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:match_block",
+              "blocks": "cobblemon:disc_shelf"
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 1,
+              "predicate": {
+                "block": {
+                  "blocks": "minecraft:note_block"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "note_block_last",
+      "disc_shelf_last"
+    ]
+  ]
+}

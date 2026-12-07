@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "basic_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:red_apricorn",
+    "l": "cobblemon:red_apricorn",
+    "c": "#cobblemon:tier_1_poke_ball_materials",
+    "r": "cobblemon:red_apricorn",
+    "b": "cobblemon:red_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:poke_ball"
+  }
+}

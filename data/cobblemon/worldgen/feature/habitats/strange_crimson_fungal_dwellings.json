@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:habitats/strange_fungal_dwelling6"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/strange_fungal_dwelling7"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/strange_fungal_dwelling8"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:habitats/strange_crimson_fungal_dwelling"
+}

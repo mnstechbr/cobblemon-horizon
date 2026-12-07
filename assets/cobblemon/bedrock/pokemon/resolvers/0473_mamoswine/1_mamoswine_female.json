@@ -1,0 +1,10 @@
+{
+  "species": "cobblemon:mamoswine",
+  "order": 1,
+  "variations": [
+    {
+      "aspects": ["female"],
+      "model": "cobblemon:mamoswine_female.geo"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "adorn:kitchen_counter",
+  "pattern": [
+    "SS",
+    "PP"
+  ],
+  "key": {
+    "S": "minecraft:polished_andesite_slab",
+    "P": "cobblemon:apricorn_planks"
+  },
+  "result": {
+    "count": 3,
+    "id": "adorn:cobblemon/apricorn_kitchen_counter"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adorn"
+    }
+  ]
+}

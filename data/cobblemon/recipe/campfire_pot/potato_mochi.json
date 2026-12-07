@@ -1,0 +1,15 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    "cobblemon:hearty_grains",
+    "minecraft:honey_bottle",
+    "minecraft:potato"
+  ],
+  "result": {
+    "count": 4,
+    "id": "cobblemon:potato_mochi"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

@@ -1,0 +1,141 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow1",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow2",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow3",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow4",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow5",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow6",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow7",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow8",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow9",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow10",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow11",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow12",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/snowy_burrow13",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/snowy_burrow",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 18,
+      "element": {
+        "element_type": "minecraft:empty_pool_element"
+      }
+    }
+  ]
+}

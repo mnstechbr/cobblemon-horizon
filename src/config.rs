@@ -1,0 +1,433 @@
+//! CobblemonConfig: `config/cobblemon/main.json`, read when the server starts and by `/cobblemonconfig reload`,
+//! then written back with every field (Cobblemon.loadConfig/saveConfig). Same names, defaults, IntConstraint
+//! clamps and LastChangedVersion resets as the Kotlin class; Gson's shapes (enums by name, ItemDropMethod and
+//! IntRange as their strings, identifier sets as string lists). The client reads the same file when it starts;
+//! the server sends the few fields the client must agree on in ServerSettingsPacket.
+use std::sync::{Arc, RwLock};
+
+use mod_api::{ConfigFiles, ConfigPath, IPayloadContext, IPayloadHandler, PayloadBytes, PayloadHandleError, PayloadId, ServerHost, Text};
+use serde_json::{json, Map, Value};
+
+/// Cobblemon.CONFIG_PATH without the `config/` the service adds.
+const FILE: &str = "cobblemon/main.json";
+/// Cobblemon.VERSION, written as lastSavedVersion.
+const VERSION: &str = "1.8.4";
+pub const COMMAND: &str = "cobblemonconfig";
+pub const SETTINGS: &str = "cobblemon:server_settings";
+pub const OPEN_SCREEN: &str = "cobblemon:open_cobblemon_config_screen";
+
+/// One field: its json name, then its default; `clamp(min, max)` is IntConstraint, `since(v)` LastChangedVersion.
+macro_rules! config {
+    ($($field:ident : $ty:ty = $default:expr $(, clamp($lo:expr, $hi:expr))? $(, since($ver:expr))? ;)*) => {
+        #[allow(non_snake_case)]
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct Config {
+            pub lastSavedVersion: String,
+            $(pub $field: $ty,)*
+        }
+
+        impl Default for Config {
+            fn default() -> Config {
+                Config { lastSavedVersion: "0.0.1".into(), $($field: $default.into(),)* }
+            }
+        }
+
+        impl Config {
+            /// Gson's fromJson onto the defaults, then the annotations' rules.
+            pub fn from_json(v: &Value) -> Config {
+                let d = Config::default();
+                let mut c = Config {
+                    lastSavedVersion: v["lastSavedVersion"].as_str().map_or(d.lastSavedVersion.clone(), str::to_owned),
+                    $($field: Field::read(&v[stringify!($field)]).unwrap_or_else(|| d.$field.clone()),)*
+                };
+                $(
+                    $(if is_later_version($ver, &c.lastSavedVersion) { c.$field = d.$field.clone(); })?
+                    $(c.$field = Clamp::clamp(c.$field, $lo, $hi);)?
+                )*
+                c
+            }
+
+            pub fn to_json(&self) -> Value {
+                let mut m = Map::new();
+                m.insert("lastSavedVersion".into(), json!(self.lastSavedVersion));
+                $(m.insert(stringify!($field).into(), Field::write(&self.$field));)*
+                Value::Object(m)
+            }
+        }
+    };
+}
+
+trait Field: Sized {
+    fn read(v: &Value) -> Option<Self>;
+    fn write(&self) -> Value;
+}
+
+impl Field for bool {
+    fn read(v: &Value) -> Option<bool> {
+        v.as_bool()
+    }
+    fn write(&self) -> Value {
+        json!(self)
+    }
+}
+
+impl Field for i32 {
+    fn read(v: &Value) -> Option<i32> {
+        v.as_f64().map(|n| n as i32)
+    }
+    fn write(&self) -> Value {
+        json!(self)
+    }
+}
+
+impl Field for f64 {
+    fn read(v: &Value) -> Option<f64> {
+        v.as_f64()
+    }
+    fn write(&self) -> Value {
+        json!(self)
+    }
+}
+
+impl Field for String {
+    fn read(v: &Value) -> Option<String> {
+        v.as_str().map(str::to_owned)
+    }
+    fn write(&self) -> Value {
+        json!(self)
+    }
+}
+
+/// Sets of identifiers (Gson writes them as string lists).
+impl Field for Vec<String> {
+    fn read(v: &Value) -> Option<Vec<String>> {
+        v.as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect())
+    }
+    fn write(&self) -> Value {
+        json!(self)
+    }
+}
+
+/// Maps kept as Gson wrote them (passiveStatuses: status id to an IntRange string).
+impl Field for Map<String, Value> {
+    fn read(v: &Value) -> Option<Map<String, Value>> {
+        v.as_object().cloned()
+    }
+    fn write(&self) -> Value {
+        Value::Object(self.clone())
+    }
+}
+
+trait Clamp {
+    fn clamp(self, lo: i32, hi: i32) -> Self;
+}
+
+impl Clamp for i32 {
+    fn clamp(self, lo: i32, hi: i32) -> i32 {
+        Ord::clamp(self, lo, hi)
+    }
+}
+
+/// Statuses' configEntry: every persistent status at 180-300 seconds.
+fn passive_statuses() -> Map<String, Value> {
+    ["poison", "poisonbadly", "paralysis", "frozen", "sleep", "burn"].iter().map(|s| (format!("cobblemon:{s}"), json!("180-300"))).collect()
+}
+
+config! {
+    maxPokemonLevel: i32 = 100, clamp(1, 1000);
+    maxPokemonFriendship: i32 = 255, clamp(0, 1000);
+    announceDropItems: bool = true;
+    defaultDropItemMethod: String = "on-entity";
+    dropAfterDeathAnimation: bool = false;
+    ambientPokemonCryTicks: i32 = 1080, since("1.4.0");
+    defaultKeyItems: Vec<String> = Vec::<String>::new();
+    defaultBoxCount: i32 = 40, clamp(1, 1000), since("1.7.0");
+    pokemonSaveIntervalSeconds: i32 = 30, clamp(1, 120);
+    storageFormat: String = "nbt";
+    preventCompletePartyDeposit: bool = false;
+    mongoDBConnectionString: String = "mongodb://localhost:27017";
+    mongoDBDatabaseName: String = "cobblemon";
+    maxVerticalCorrectionBlocks: i32 = 64, clamp(1, 200);
+    minimumLevelRangeMax: i32 = 10, clamp(1, 1000);
+    enableSpawning: bool = true;
+    worldSpawningBlocklist: Vec<String> = Vec::<String>::new();
+    minimumDistanceBetweenEntities: f64 = 8.0;
+    maxNearbyBlocksHorizontalRange: i32 = 4;
+    maxNearbyBlocksVerticalRange: i32 = 2;
+    maxVerticalSpace: i32 = 8;
+    spawningZoneDiameter: i32 = 8;
+    spawningZoneHeight: i32 = 16;
+    ticksBetweenSpawnAttempts: f64 = 20.0;
+    minimumSpawningZoneDistanceFromPlayer: f64 = 16.0;
+    maximumSpawningZoneDistanceFromPlayer: f64 = 64.0;
+    maximumSpawnsPerPass: i32 = 8;
+    exportSpawnConfig: bool = false;
+    savePokemonToWorld: bool = true;
+    exportStarterConfig: bool = false;
+    autoUpdateShowdown: bool = true;
+    defaultFleeDistance: f64 = 32.0;
+    allowExperienceFromPvP: bool = true;
+    experienceShareMultiplier: f64 = 0.5;
+    awardExperienceToFaintedPokemon: bool = false;
+    awardExperienceOnBattleLoss: bool = false;
+    luckyEggMultiplier: f64 = 1.5;
+    allowSpectating: bool = true;
+    experienceMultiplier: f64 = 2.0;
+    predationChance: f64 = 0.05;
+    pokemonPerChunk: f64 = 1.0;
+    pokeSnackPokemonPerChunk: f64 = 2.0;
+    passiveStatuses: Map<String, Value> = passive_statuses();
+    infiniteHealerCharge: bool = false;
+    maxHealerCharge: f64 = 6.0;
+    secondsToChargeHealingMachine: f64 = 900.0;
+    defaultFaintTimer: i32 = 300;
+    faintAwakenHealthPercent: f64 = 0.2;
+    healPercent: f64 = 0.05;
+    healTimer: i32 = 60;
+    baseApricornTreeGenerationChance: f64 = 0.1;
+    displayEntityLevelLabel: bool = true;
+    displayEntityNameLabel: bool = true;
+    displayNameForUnknownPokemon: bool = false;
+    displayEntityLabelsWhenCrouchingOnly: bool = false;
+    shoulderMountArmorOffsetBlacklist: Vec<String> = Vec::<String>::new();
+    shinyRate: f64 = 8192.0;
+    fossilMachineAlphaChance: i32 = 20;
+    fossilMachineShinyChance: i32 = 100;
+    honeySlatherAlphaChance: i32 = 100;
+    honeySlatherShinyChance: i32 = 4000;
+    shinyNoticeParticlesDistance: f64 = 24.0;
+    captureCalculator: String = "cobblemon";
+    playerDamagePokemon: bool = true;
+    pokemonIntrinsicSizeMin: f64 = 0.95;
+    pokemonIntrinsicSizeMax: f64 = 1.05;
+    babyPokemonLevelDuration: i32 = 9;
+    babyPokemonSizeMultiplier: f64 = 0.9;
+    minimumRidingScale: f64 = 0.75;
+    appleLeftoversChance: f64 = 0.025;
+    maxRootsInArea: i32 = 9, since("1.7.0");
+    bigRootPropagationChance: f64 = 0.5, since("1.7.0");
+    energyRootChance: f64 = 0.25;
+    maxDynamaxLevel: i32 = 10, clamp(0, 10);
+    teraTypeRate: f64 = 20.0;
+    defaultPasturedPokemonLimit: i32 = 16;
+    pastureBlockUpdateTicks: i32 = 40;
+    pastureMaxWanderDistance: i32 = 32;
+    pastureMaxPerChunk: f64 = 4.0;
+    maxInsertedFossilItems: i32 = 2;
+    walkingInBattleAnimations: bool = false;
+    battleWildMaxDistance: f64 = 12.0;
+    tradeMaxDistance: f64 = 12.0;
+    battlePvPMaxDistance: f64 = 32.0;
+    battleSpectateMaxDistance: f64 = 64.0;
+    maxPokedexScanningDetectionRange: f64 = 10.0;
+    unlockAllMoveDexMovesByDefault: bool = false;
+    infiniteTmUses: bool = false;
+    hideUnimplementedPokemonInThePokedex: bool = false;
+    summaryPokemonFollowCursor: bool = true;
+    partyPortraitAnimations: String = "NEVER_ANIMATE";
+    pcProfileAnimations: String = "ANIMATE_SELECTED";
+    summaryProfileAnimations: String = "ANIMATE_SELECTED";
+    animateBattleTiles: bool = false;
+    thirdPersonViewBobbing: bool = true;
+    invertPitch: bool = false;
+    invertYaw: bool = false;
+    xAxisSensitivity: f64 = 1.0;
+    yAxisSensitivity: f64 = 1.0;
+    swapXAndYAxes: bool = false;
+    disableRoll: bool = false;
+    displayControlSeconds: i32 = 0;
+    infiniteRideStamina: bool = false;
+    rememberRidingCamera: bool = false;
+    enableInFlightDismounting: bool = false;
+    enableDebugKeys: bool = false;
+    despawnerNearDistance: f64 = 32.0;
+    despawnerFarDistance: f64 = 96.0;
+    despawnerMinAgeTicks: i32 = 600;
+    despawnerMaxAgeTicks: i32 = 3600;
+    monitorAlphaRate: i32 = 40;
+    monitorShinyRate: i32 = 200;
+    typeGemMaxConnected: i32 = 16;
+    typeGemMinGrowth: i32 = 8;
+    typeGemGrowthChance: f64 = 0.1;
+    typeGemInitialExpansionCycles: i32 = 100;
+    typeGemTickChance: f64 = 1.0;
+}
+
+/// Gson's SerializedName alternates: the old names the spawning fields had.
+const ALTERNATES: &[(&str, &str)] = &[
+    ("worldSliceDiameter", "spawningZoneDiameter"),
+    ("worldSliceHeight", "spawningZoneHeight"),
+    ("minimumSliceDistanceFromPlayer", "minimumSpawningZoneDistanceFromPlayer"),
+    ("maximumSliceDistanceFromPlayer", "maximumSpawningZoneDistanceFromPlayer"),
+    ("BattlePvPMaxDistance", "battlePvPMaxDistance"),
+];
+
+/// String.isLaterVersion, including its quirk of answering by length when every shared part is equal.
+fn is_later_version(this: &str, other: &str) -> bool {
+    if this == other {
+        return false;
+    }
+    let (a, b): (Vec<&str>, Vec<&str>) = (this.split('.').collect(), other.split('.').collect());
+    let this_smaller = a.len() <= b.len();
+    for i in 0..a.len().min(b.len()) {
+        let (Ok(v1), Ok(v2)) = (a[i].parse::<i64>(), b[i].parse::<i64>()) else { return false };
+        if v1 > v2 {
+            return true;
+        } else if v2 > v1 {
+            return false;
+        }
+    }
+    !this_smaller
+}
+
+static CONFIG: RwLock<Option<Arc<Config>>> = RwLock::new(None);
+
+/// Cobblemon.config: the loaded config, or the defaults before the server read the file (and on clients).
+pub fn get() -> Arc<Config> {
+    if let Some(c) = CONFIG.read().unwrap().as_ref() {
+        return c.clone();
+    }
+    let c = Arc::new(Config::default());
+    *CONFIG.write().unwrap() = Some(c.clone());
+    c
+}
+
+/// Parses main.json's text; a broken file gives the defaults, as Cobblemon's catch does.
+fn parse(text: &[u8]) -> Config {
+    match serde_json::from_slice::<Value>(text) {
+        Ok(mut v) if v.is_object() => {
+            for (old, new) in ALTERNATES {
+                if v.get(new).is_none() {
+                    if let Some(x) = v.get(old).cloned() {
+                        v[new] = x;
+                    }
+                }
+            }
+            Config::from_json(&v)
+        }
+        _ => {
+            eprintln!("[cobblemon] Failed to load the config! Using default config until the following has been addressed: {FILE} is not a JSON object");
+            Config::default()
+        }
+    }
+}
+
+/// Cobblemon.initializeConfig: read main.json (defaults when missing), then save it with lastSavedVersion set.
+pub fn load_files(files: &dyn ConfigFiles) {
+    let Ok(path) = ConfigPath::new(FILE) else { return };
+    let c = match files.read(&path) {
+        Ok(bytes) => parse(&bytes),
+        Err(_) => Config::default(),
+    };
+    save(files, c.clone());
+    *CONFIG.write().unwrap() = Some(Arc::new(Config { lastSavedVersion: VERSION.into(), ..c }));
+}
+
+/// Cobblemon.saveConfig: the config with every field, lastSavedVersion set.
+pub fn save(files: &dyn ConfigFiles, mut c: Config) {
+    c.lastSavedVersion = VERSION.into();
+    let Ok(path) = ConfigPath::new(FILE) else { return };
+    let text = serde_json::to_string_pretty(&c.to_json()).unwrap_or_default();
+    if let Err(e) = files.write(&path, text.as_bytes()) {
+        eprintln!("[cobblemon] Failed to save the config! {e}");
+    }
+}
+
+/// Cobblemon.reloadConfig on the server: the config, then the best spawner's.
+pub fn load(host: &dyn ServerHost) {
+    load_files(host.config_files());
+    crate::spawn::best_config::load(host.config_files());
+}
+
+pub fn register_commands(out: &mut Vec<mod_api::Command>) {
+    out.push(mod_api::Command::new(COMMAND));
+    out.push(mod_api::Command::op(&format!("{COMMAND} reload"), 2));
+}
+
+/// CobblemonConfigCommand: bare, OpenCobblemonConfigScreenPacket to the player (no feedback); `reload`,
+/// Cobblemon.reloadConfig, the settings to every player, then the feedback line.
+pub fn run_command(host: &mut dyn ServerHost, source: &mod_api::CommandSource, reload: bool) -> Option<Text> {
+    if !reload {
+        let mod_api::CommandSource::Player { player, .. } = source else { return None };
+        if let Some(p) = host.player(player.uuid()) {
+            let _ = p.send_payload(host, &PayloadId(OPEN_SCREEN.into()), PayloadBytes(vec![]));
+        }
+        return None;
+    }
+    load(&*host);
+    for p in host.players().server_players() {
+        send_settings(host, p.uuid());
+    }
+    Some(Text::translate("cobblemon.command.cobblemon_config.reload", vec![]))
+}
+
+/// Cobblemon.sendServerSettingsPacketToPlayer.
+pub fn send_settings(host: &mut dyn ServerHost, player: u128) {
+    let c = get();
+    let msg = json!([c.preventCompletePartyDeposit, c.displayEntityLevelLabel, c.displayEntityNameLabel, c.maxPokemonLevel,
+        c.maxPokemonFriendship, c.maxDynamaxLevel, c.unlockAllMoveDexMovesByDefault,
+        c.pokemonIntrinsicSizeMin as f32, c.pokemonIntrinsicSizeMax as f32]);
+    if let Some(p) = host.player(player) {
+        let _ = p.send_payload(host, &PayloadId(SETTINGS.into()), PayloadBytes(msg.to_string().into_bytes()));
+    }
+}
+
+static SERVER_SETTINGS: RwLock<Option<Arc<Config>>> = RwLock::new(None);
+
+/// ServerSettings: the local config with the server's synced fields over it, once a ServerSettingsPacket came.
+pub fn settings() -> Arc<Config> {
+    SERVER_SETTINGS.read().unwrap().clone().unwrap_or_else(get)
+}
+
+/// ServerSettings with a packet's fields over the local config.
+fn apply_settings(mut c: Config, v: &Value) -> Option<Config> {
+    let b = |i: usize| v[i].as_bool();
+    let n = |i: usize| v[i].as_i64().map(|n| n as i32);
+    let f = |i: usize| v[i].as_f64().map(|x| x as f32 as f64);
+    c.preventCompletePartyDeposit = b(0)?;
+    c.displayEntityLevelLabel = b(1)?;
+    c.displayEntityNameLabel = b(2)?;
+    c.maxPokemonLevel = n(3)?;
+    c.maxPokemonFriendship = n(4)?;
+    c.maxDynamaxLevel = n(5)?;
+    c.unlockAllMoveDexMovesByDefault = b(6)?;
+    c.pokemonIntrinsicSizeMin = f(7)?;
+    c.pokemonIntrinsicSizeMax = f(8)?;
+    Some(c)
+}
+
+pub struct SettingsHandler;
+
+impl IPayloadHandler for SettingsHandler {
+    /// ServerSettingsPacketHandler.
+    fn handle(&self, payload: PayloadBytes, _: &mut dyn IPayloadContext) -> Result<(), PayloadHandleError> {
+        let v: Value = serde_json::from_slice(&payload.0).unwrap_or_default();
+        if let Some(c) = apply_settings((*get()).clone(), &v) {
+            *SERVER_SETTINGS.write().unwrap() = Some(Arc::new(c));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn reads_clamps_and_resets() {
+    let c = parse(br#"{"lastSavedVersion":"1.6.0","maxPokemonLevel":5000,"defaultBoxCount":12,"shinyRate":4096,"worldSliceDiameter":12,"enableSpawning":false}"#);
+    assert_eq!(c.maxPokemonLevel, 1000);
+    // defaultBoxCount changed in 1.7.0, after the 1.6.0 save: back to its default.
+    assert_eq!(c.defaultBoxCount, 40);
+    assert_eq!((c.shinyRate, c.spawningZoneDiameter, c.enableSpawning), (4096.0, 12, false));
+    let c2 = parse(br#"{"lastSavedVersion":"1.8.4","defaultBoxCount":12}"#);
+    assert_eq!(c2.defaultBoxCount, 12);
+    assert_eq!(parse(b"not json"), Config::default());
+    // A full round trip keeps every field.
+    let mut d = Config::default();
+    d.lastSavedVersion = VERSION.into();
+    assert_eq!(Config::from_json(&d.to_json()), d);
+    assert!(is_later_version("1.7.0", "1.6.0") && !is_later_version("1.7.0", "1.8.4") && !is_later_version("1.7.0", "1.7.0"));
+    assert_eq!(d.to_json()["passiveStatuses"]["cobblemon:sleep"], "180-300");
+    let s = apply_settings(Config::default(), &json!([true, false, true, 50, 100, 5, true, 0.9, 1.1])).unwrap();
+    assert!(s.preventCompletePartyDeposit && !s.displayEntityLevelLabel && s.unlockAllMoveDexMovesByDefault);
+    assert_eq!((s.maxPokemonLevel, s.maxDynamaxLevel, s.pokemonIntrinsicSizeMax), (50, 5, 1.1f32 as f64));
+    assert!(apply_settings(Config::default(), &json!([true])).is_none());
+}

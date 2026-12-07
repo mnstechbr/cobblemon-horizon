@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_block/spruce_log",
+  "features": "cobblemon:fossils/prehistoric_spruce_tree",
+  "step": "lakes"
+}

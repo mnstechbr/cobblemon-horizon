@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "evolution_stone_from_block",
+  "ingredients": [
+    "cobblemon:dawn_stone_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "cobblemon:dawn_stone"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_ore/ore_ice_stone_normal",
+  "features": "cobblemon:ore/ice_stone_lower",
+  "step": "underground_ores"
+}

@@ -1,0 +1,25 @@
+{
+  "template": "minecraft:short_grass",
+  "shapes": {
+    "default": [
+      [
+        0,
+        0.0625,
+        0.125,
+        0.9375,
+        1,
+        1
+      ]
+    ]
+  },
+  "properties": {
+    "occludes": false,
+    "hardness": 0.0,
+    "requires_tool": false,
+    "random_ticks": true
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "item": true
+}

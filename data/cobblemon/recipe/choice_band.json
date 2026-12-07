@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QLQ",
+    "RML",
+    "QRQ"
+  ],
+  "key": {
+    "L": "#c:gems/lapis",
+    "R": "#c:dusts/redstone",
+    "M": "cobblemon:muscle_band",
+    "Q": "#c:gems/quartz"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:choice_band"
+  }
+}

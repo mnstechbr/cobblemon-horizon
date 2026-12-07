@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glow_berries",
+    "minecraft:moss_block",
+    "minecraft:bowl"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:luminous_moss"
+  }
+}

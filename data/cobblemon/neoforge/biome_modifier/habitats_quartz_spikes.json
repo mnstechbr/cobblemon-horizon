@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:nether/is_wasteland",
+  "features": "cobblemon:habitats/quartz_spikes",
+  "step": "local_modifications"
+}

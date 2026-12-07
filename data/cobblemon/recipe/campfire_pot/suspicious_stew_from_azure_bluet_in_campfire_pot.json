@@ -1,0 +1,17 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "misc",
+  "group": "suspicious_stew",
+  "ingredients": [
+    "minecraft:bowl",
+    "minecraft:brown_mushroom",
+    "minecraft:red_mushroom",
+    "minecraft:azure_bluet"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:suspicious_stew"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

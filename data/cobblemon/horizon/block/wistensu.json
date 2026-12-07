@@ -1,0 +1,47 @@
+{
+  "template": "minecraft:weeping_vines",
+  "properties": {
+    "light": 11,
+    "occludes": false,
+    "hardness": 0.0,
+    "requires_tool": false,
+    "sounds": "minecraft:short_grass",
+    "random_ticks": true
+  },
+  "state_properties": {
+    "root": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west",
+        "down",
+        "up"
+      ]
+    }
+  },
+  "default_state": {
+    "root": "false",
+    "facing": "north"
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.125,
+        0.0625,
+        0.9375,
+        1.0,
+        0.9375
+      ]
+    ]
+  }
+}

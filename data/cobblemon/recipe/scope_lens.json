@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " GA",
+    "GGA",
+    "II "
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "G": "#c:ingots/gold",
+    "A": "#c:gems/amethyst"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:scope_lens"
+  }
+}

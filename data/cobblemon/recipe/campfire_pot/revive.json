@@ -1,0 +1,14 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "medicines",
+  "ingredients": [
+    "cobblemon:heal_powder",
+    "minecraft:honey_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:revive"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:is_lush",
+  "features": "cobblemon:fossils/prehistoric_enhydro_agate",
+  "step": "lakes"
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "adorn:step",
+  "pattern": [
+    "S",
+    "#"
+  ],
+  "key": {
+    "S": "cobblemon:saccharine_slab",
+    "#": "#c:rods/wooden"
+  },
+  "result": {
+    "count": 1,
+    "id": "adorn:cobblemon/saccharine_step"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adorn"
+    }
+  ]
+}

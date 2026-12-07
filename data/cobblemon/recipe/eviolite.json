@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "AEA",
+    " A "
+  ],
+  "key": {
+    "A": "#c:gems/amethyst",
+    "E": "cobblemon:everstone"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:eviolite"
+  }
+}

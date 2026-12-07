@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "type_gem_blocks",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "cobblemon:flying_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:flying_gem_block"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GCG",
+    "LHL",
+    "I I"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "G": "#c:gems/amethyst",
+    "C": "#c:ingots/gold",
+    "L": "#c:gems/lapis",
+    "H": "minecraft:iron_helmet"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:exp_share"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "template": "minecraft:amethyst_block",
+  "properties": {
+    "requires_tool": false
+  },
+  "state_properties": {
+    "stage": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "up",
+        "north",
+        "south",
+        "west",
+        "east"
+      ]
+    },
+    "growth_type": {
+      "type": "enum",
+      "values": [
+        "none",
+        "full",
+        "stunted"
+      ]
+    }
+  },
+  "default_state": {
+    "stage": "0",
+    "facing": "up",
+    "growth_type": "full"
+  },
+  "item": true
+}

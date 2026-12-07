@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "unremarkable_teacup",
+  "pattern": [
+    "C C",
+    "QCQ"
+  ],
+  "key": {
+    "Q": "#c:gems/quartz",
+    "C": "minecraft:clay_ball"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:unremarkable_teacup"
+  }
+}

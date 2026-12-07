@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:vivichoke",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "cobblemon:vivichoke_seeds",
+            "state": {
+              "age": "7"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:vivichoke_seeds",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "cobblemon:vivichoke_seeds"
+          }
+        }
+      ]
+    }
+  ]
+}

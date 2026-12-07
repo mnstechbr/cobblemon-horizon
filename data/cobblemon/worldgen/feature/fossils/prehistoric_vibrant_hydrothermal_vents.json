@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:fossils/vibrant_hydrothermal_vents_small"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/vibrant_hydrothermal_vents_medium"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/vibrant_hydrothermal_vents_large"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:fossils/prehistoric_vibrant_hydrothermal_vents"
+}

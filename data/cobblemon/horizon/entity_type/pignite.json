@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:wolf",
+  "sounds": {
+    "ambient": "cobblemon:pokemon.pignite.ambient",
+    "hurt": "cobblemon:pokemon.pignite.cry",
+    "death": "cobblemon:pokemon.pignite.cry"
+  }
+}

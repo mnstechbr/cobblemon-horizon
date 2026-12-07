@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:fossils/frozen_spike"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/frozen_spike_tiny"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/frozen_spike_medium"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/frozen_spike_large"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:fossils/prehistoric_frozen_spike"
+}

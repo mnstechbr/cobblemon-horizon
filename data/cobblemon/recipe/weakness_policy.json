@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "GEF",
+    "PIP"
+  ],
+  "key": {
+    "G": "#c:gunpowders",
+    "E": "minecraft:fermented_spider_eye",
+    "I": "minecraft:ink_sac",
+    "F": "#c:feathers",
+    "P": "minecraft:paper",
+    "S": "minecraft:glow_ink_sac"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:weakness_policy"
+  }
+}

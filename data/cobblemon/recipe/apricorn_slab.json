@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "wooden_slab",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "cobblemon:apricorn_planks"
+  },
+  "result": {
+    "count": 6,
+    "id": "cobblemon:apricorn_slab"
+  }
+}

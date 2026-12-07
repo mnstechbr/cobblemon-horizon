@@ -1,0 +1,38 @@
+{
+  "template": "minecraft:heavy_core",
+  "properties": {
+    "hardness": 0.4,
+    "requires_tool": false,
+    "occludes": false,
+    "explosion_resistance": 0.4,
+    "sounds": "minecraft:stone",
+    "map_color": 30
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "south",
+        "west",
+        "north",
+        "east"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north"
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ]
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cobblemon:fine_remedy",
+    "cobblemon:energy_root"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:superb_remedy"
+  }
+}

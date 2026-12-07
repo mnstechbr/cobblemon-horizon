@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:relic_coin",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 20,
+                "max": 64
+              }
+            }
+          ],
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "cobblemon:relic_coin_sack",
+            "state": {
+              "natural": "true"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:relic_coin_sack",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "cobblemon:relic_coin_sack",
+            "state": {
+              "natural": "false"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

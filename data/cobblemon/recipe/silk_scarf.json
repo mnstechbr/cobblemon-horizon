@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " WS",
+    "SGW",
+    "WS "
+  ],
+  "key": {
+    "W": "#minecraft:wool",
+    "S": "#c:strings",
+    "G": "cobblemon:normal_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:silk_scarf"
+  }
+}

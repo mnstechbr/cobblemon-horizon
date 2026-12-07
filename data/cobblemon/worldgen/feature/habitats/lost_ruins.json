@@ -1,0 +1,54 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:habitats/lost_ruins1"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/lost_ruins2"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/lost_ruins3"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/lost_ruins4"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/lost_ruins5"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/lost_ruins6"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/lost_ruins7"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/lost_ruins8"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:habitats/lost_ruins"
+}

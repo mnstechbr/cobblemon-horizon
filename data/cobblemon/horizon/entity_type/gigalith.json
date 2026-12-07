@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:wolf",
+  "sounds": {
+    "ambient": "cobblemon:pokemon.gigalith.ambient",
+    "hurt": "cobblemon:pokemon.gigalith.cry",
+    "death": "cobblemon:pokemon.gigalith.cry"
+  }
+}

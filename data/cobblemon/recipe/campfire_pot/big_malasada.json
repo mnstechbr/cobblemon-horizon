@@ -1,0 +1,16 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    "minecraft:wheat",
+    "#c:drinks/milk",
+    "minecraft:sugar",
+    "minecraft:melon"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:big_malasada"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

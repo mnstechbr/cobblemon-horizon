@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "apricorn_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:red_apricorn",
+    "l": "cobblemon:yellow_apricorn",
+    "c": "#cobblemon:tier_2_poke_ball_materials",
+    "r": "cobblemon:yellow_apricorn",
+    "b": "cobblemon:white_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:fast_ball"
+  }
+}

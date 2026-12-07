@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TS"
+  ],
+  "key": {
+    "T": "minecraft:target",
+    "S": "#minecraft:wooden_slabs"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:ring_target"
+  }
+}

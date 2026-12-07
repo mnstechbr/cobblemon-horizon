@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "pink_mints",
+  "key": {
+    "#": "cobblemon:pink_mint_leaf",
+    "W": "cobblemon:blue_mint_leaf"
+  },
+  "pattern": [
+    "##",
+    "#W"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:gentle_mint"
+  }
+}

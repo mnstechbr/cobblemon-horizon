@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "held_orbs",
+  "pattern": [
+    "PTS",
+    "TET",
+    "STP"
+  ],
+  "key": {
+    "S": [
+      "cobblemon:fire_stone",
+      "cobblemon:fire_gem"
+    ],
+    "T": "minecraft:tinted_glass",
+    "E": "minecraft:ender_pearl",
+    "P": "minecraft:blaze_powder"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:flame_orb"
+  }
+}

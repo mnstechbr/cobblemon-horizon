@@ -1,0 +1,290 @@
+{
+  "type": "minecraft:equipment",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "value": {
+            "pools": [
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "functions": [
+                      {
+                        "components": {
+                          "minecraft:trim": {
+                            "material": "minecraft:lapis",
+                            "pattern": "cobblemon:automaton"
+                          }
+                        },
+                        "function": "minecraft:set_components"
+                      },
+                      {
+                        "add": false,
+                        "enchantments": {
+                          "minecraft:fire_protection": 4.0,
+                          "minecraft:projectile_protection": 4.0,
+                          "minecraft:protection": 4.0
+                        },
+                        "function": "minecraft:set_enchantments"
+                      }
+                    ],
+                    "name": "minecraft:iron_helmet"
+                  }
+                ],
+                "rolls": 1,
+                "condition": {
+                  "type": "minecraft:random_chance",
+                  "chance": 0.5
+                }
+              },
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "functions": [
+                      {
+                        "components": {
+                          "minecraft:trim": {
+                            "material": "minecraft:lapis",
+                            "pattern": "cobblemon:automaton"
+                          }
+                        },
+                        "function": "minecraft:set_components"
+                      },
+                      {
+                        "add": false,
+                        "enchantments": {
+                          "minecraft:fire_protection": 4.0,
+                          "minecraft:projectile_protection": 4.0,
+                          "minecraft:protection": 4.0
+                        },
+                        "function": "minecraft:set_enchantments"
+                      }
+                    ],
+                    "name": "minecraft:iron_chestplate"
+                  }
+                ],
+                "rolls": 1,
+                "condition": {
+                  "type": "minecraft:random_chance",
+                  "chance": 0.5
+                }
+              },
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "functions": [
+                      {
+                        "components": {
+                          "minecraft:trim": {
+                            "material": "minecraft:lapis",
+                            "pattern": "cobblemon:automaton"
+                          }
+                        },
+                        "function": "minecraft:set_components"
+                      },
+                      {
+                        "add": false,
+                        "enchantments": {
+                          "minecraft:fire_protection": 4.0,
+                          "minecraft:projectile_protection": 4.0,
+                          "minecraft:protection": 4.0
+                        },
+                        "function": "minecraft:set_enchantments"
+                      }
+                    ],
+                    "name": "minecraft:iron_leggings"
+                  }
+                ],
+                "rolls": 1,
+                "condition": {
+                  "type": "minecraft:random_chance",
+                  "chance": 0.5
+                }
+              },
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "functions": [
+                      {
+                        "components": {
+                          "minecraft:trim": {
+                            "material": "minecraft:lapis",
+                            "pattern": "cobblemon:automaton"
+                          }
+                        },
+                        "function": "minecraft:set_components"
+                      },
+                      {
+                        "add": false,
+                        "enchantments": {
+                          "minecraft:fire_protection": 4.0,
+                          "minecraft:projectile_protection": 4.0,
+                          "minecraft:protection": 4.0
+                        },
+                        "function": "minecraft:set_enchantments"
+                      }
+                    ],
+                    "name": "minecraft:iron_boots"
+                  }
+                ],
+                "rolls": 1,
+                "condition": {
+                  "type": "minecraft:random_chance",
+                  "chance": 0.5
+                }
+              }
+            ]
+          },
+          "weight": 2
+        },
+        {
+          "type": "minecraft:loot_table",
+          "value": {
+            "pools": [
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "functions": [
+                      {
+                        "components": {
+                          "minecraft:trim": {
+                            "material": "minecraft:lapis",
+                            "pattern": "cobblemon:automaton"
+                          }
+                        },
+                        "function": "minecraft:set_components"
+                      },
+                      {
+                        "add": false,
+                        "enchantments": {
+                          "minecraft:fire_protection": 4.0,
+                          "minecraft:projectile_protection": 4.0,
+                          "minecraft:protection": 4.0
+                        },
+                        "function": "minecraft:set_enchantments"
+                      }
+                    ],
+                    "name": "minecraft:diamond_helmet"
+                  }
+                ],
+                "rolls": 1,
+                "condition": {
+                  "type": "minecraft:random_chance",
+                  "chance": 0.5
+                }
+              },
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "functions": [
+                      {
+                        "components": {
+                          "minecraft:trim": {
+                            "material": "minecraft:lapis",
+                            "pattern": "cobblemon:automaton"
+                          }
+                        },
+                        "function": "minecraft:set_components"
+                      },
+                      {
+                        "add": false,
+                        "enchantments": {
+                          "minecraft:fire_protection": 4.0,
+                          "minecraft:projectile_protection": 4.0,
+                          "minecraft:protection": 4.0
+                        },
+                        "function": "minecraft:set_enchantments"
+                      }
+                    ],
+                    "name": "minecraft:diamond_chestplate"
+                  }
+                ],
+                "rolls": 1,
+                "condition": {
+                  "type": "minecraft:random_chance",
+                  "chance": 0.5
+                }
+              },
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "functions": [
+                      {
+                        "components": {
+                          "minecraft:trim": {
+                            "material": "minecraft:lapis",
+                            "pattern": "cobblemon:automaton"
+                          }
+                        },
+                        "function": "minecraft:set_components"
+                      },
+                      {
+                        "add": false,
+                        "enchantments": {
+                          "minecraft:fire_protection": 4.0,
+                          "minecraft:projectile_protection": 4.0,
+                          "minecraft:protection": 4.0
+                        },
+                        "function": "minecraft:set_enchantments"
+                      }
+                    ],
+                    "name": "minecraft:diamond_leggings"
+                  }
+                ],
+                "rolls": 1,
+                "condition": {
+                  "type": "minecraft:random_chance",
+                  "chance": 0.5
+                }
+              },
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "functions": [
+                      {
+                        "components": {
+                          "minecraft:trim": {
+                            "material": "minecraft:lapis",
+                            "pattern": "cobblemon:automaton"
+                          }
+                        },
+                        "function": "minecraft:set_components"
+                      },
+                      {
+                        "add": false,
+                        "enchantments": {
+                          "minecraft:fire_protection": 4.0,
+                          "minecraft:projectile_protection": 4.0,
+                          "minecraft:protection": 4.0
+                        },
+                        "function": "minecraft:set_enchantments"
+                      }
+                    ],
+                    "name": "minecraft:diamond_boots"
+                  }
+                ],
+                "rolls": 1,
+                "condition": {
+                  "type": "minecraft:random_chance",
+                  "chance": 0.5
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "cobblemon:equipment/shipwreck_coves/submerged_armor"
+}

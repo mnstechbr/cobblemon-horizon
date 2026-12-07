@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "group": "leaf_stone",
+  "ingredient": "cobblemon:deepslate_leaf_stone_ore",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:leaf_stone"
+  },
+  "experience": 0.2,
+  "cookingtime": 100
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:nuggets/iron",
+    "#c:ingots/iron",
+    "cobblemon:psychic_gem"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:twisted_spoon"
+  }
+}

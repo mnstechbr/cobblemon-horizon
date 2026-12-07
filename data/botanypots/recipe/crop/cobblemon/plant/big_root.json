@@ -1,0 +1,44 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "botanypots"
+    }
+  ],
+  "type": "botanypots:crop",
+  "grow_time": 1200,
+  "input": {
+    "item": "cobblemon:big_root"
+  },
+  "soil": {
+    "tag": "botanypots:soil/moss"
+  },
+  "drops": {
+    "type": "botanypots:items",
+    "items": [
+      {
+        "result": {
+          "id": "cobblemon:big_root"
+        },
+        "chance": 1.0
+      },
+      {
+        "result": {
+          "id": "cobblemon:energy_root"
+        },
+        "chance": 0.25
+      }
+    ]
+  },
+  "display": {
+    "type": "botanypots:simple",
+    "block_state": {
+      "block": "cobblemon:big_root"
+    },
+    "options": {
+      "rotation": [
+        "Z_180"
+      ]
+    }
+  }
+}

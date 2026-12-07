@@ -1,0 +1,19 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    "minecraft:bowl",
+    "minecraft:beetroot",
+    "minecraft:beetroot",
+    "minecraft:beetroot",
+    "minecraft:beetroot",
+    "minecraft:beetroot",
+    "minecraft:beetroot"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:beetroot_soup"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

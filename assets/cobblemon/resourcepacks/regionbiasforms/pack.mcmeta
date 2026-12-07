@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "Adds visual differences for region-biased Pok\u00e9mon.",
+    "min_format": 97,
+    "max_format": 97
+  }
+}

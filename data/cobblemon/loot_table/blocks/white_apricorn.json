@@ -1,0 +1,46 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:white_apricorn",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "cobblemon:white_apricorn",
+            "state": {
+              "age": "3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:white_apricorn_seed",
+          "condition": {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:match_block",
+                "blocks": "cobblemon:white_apricorn",
+                "state": {
+                  "age": "3"
+                }
+              },
+              {
+                "type": "minecraft:random_chance",
+                "chance": 0.1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

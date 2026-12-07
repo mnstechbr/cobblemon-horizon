@@ -1,0 +1,54 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:habitats/abandoned_fortress1"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/abandoned_fortress2"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/abandoned_fortress3"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/abandoned_fortress4"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/abandoned_fortress5"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/abandoned_fortress6"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/abandoned_fortress7"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/abandoned_fortress8"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:habitats/abandoned_fortress"
+}

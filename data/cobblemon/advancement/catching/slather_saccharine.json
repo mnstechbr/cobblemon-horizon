@@ -1,0 +1,41 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:saccharine_sapling"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.slather_saccharine"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.slather_saccharine.description"
+    }
+  },
+  "parent": "cobblemon:catching/first_catch",
+  "criteria": {
+    "slather_honey": {
+      "trigger": "minecraft:item_used_on_block",
+      "conditions": {
+        "location": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:match_tool",
+              "predicate": {
+                "items": "minecraft:honey_bottle"
+              }
+            },
+            {
+              "type": "minecraft:match_block",
+              "blocks": "cobblemon:saccharine_log_slathered"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "slather_honey"
+    ]
+  ]
+}

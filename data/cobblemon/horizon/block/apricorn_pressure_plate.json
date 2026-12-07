@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:oak_pressure_plate",
+  "properties": {
+    "hardness": 0.5,
+    "occludes": false
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "item": true
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "pokemon_pcs",
+  "pattern": [
+    "IGI",
+    "ICI",
+    "SCS"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "I": "#c:ingots/iron",
+    "C": "#c:ingots/copper",
+    "S": "minecraft:smooth_stone"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:pc"
+  }
+}

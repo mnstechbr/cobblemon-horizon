@@ -1,0 +1,105 @@
+{
+  "parent": "cobblemon:agriculture/harvest_apricorn",
+  "display": {
+    "icon": {
+      "id": "cobblemon:campfire_pot_black"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.place_campfire_pot"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.place_campfire_pot.description"
+    }
+  },
+  "criteria": {
+    "place_pot": {
+      "trigger": "minecraft:item_used_on_block",
+      "conditions": {
+        "location": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:any_of",
+              "terms": [
+                {
+                  "type": "minecraft:match_tool",
+                  "predicate": {
+                    "items": [
+                      "cobblemon:campfire_pot_red"
+                    ]
+                  }
+                },
+                {
+                  "type": "minecraft:match_tool",
+                  "predicate": {
+                    "items": [
+                      "cobblemon:campfire_pot_yellow"
+                    ]
+                  }
+                },
+                {
+                  "type": "minecraft:match_tool",
+                  "predicate": {
+                    "items": [
+                      "cobblemon:campfire_pot_green"
+                    ]
+                  }
+                },
+                {
+                  "type": "minecraft:match_tool",
+                  "predicate": {
+                    "items": [
+                      "cobblemon:campfire_pot_blue"
+                    ]
+                  }
+                },
+                {
+                  "type": "minecraft:match_tool",
+                  "predicate": {
+                    "items": [
+                      "cobblemon:campfire_pot_pink"
+                    ]
+                  }
+                },
+                {
+                  "type": "minecraft:match_tool",
+                  "predicate": {
+                    "items": [
+                      "cobblemon:campfire_pot_black"
+                    ]
+                  }
+                },
+                {
+                  "type": "minecraft:match_tool",
+                  "predicate": {
+                    "items": [
+                      "cobblemon:campfire_pot_white"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:any_of",
+              "terms": [
+                {
+                  "type": "minecraft:match_block",
+                  "blocks": "cobblemon:campfire"
+                },
+                {
+                  "type": "minecraft:match_block",
+                  "blocks": "cobblemon:soul_campfire"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "place_pot"
+    ]
+  ]
+}

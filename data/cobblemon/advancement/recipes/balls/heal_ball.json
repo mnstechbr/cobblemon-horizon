@@ -1,0 +1,50 @@
+{
+  "parent": "cobblemon:recipes/balls",
+  "criteria": {
+    "has_pink_apricorn": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:pink_apricorn"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_white_apricorn": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:white_apricorn"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "cobblemon:heal_ball"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_pink_apricorn",
+      "has_the_recipe"
+    ],
+    [
+      "has_white_apricorn",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "cobblemon:heal_ball"
+    ]
+  }
+}

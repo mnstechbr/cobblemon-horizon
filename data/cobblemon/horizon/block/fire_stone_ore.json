@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:iron_ore",
+  "properties": {
+    "light": 10
+  },
+  "item": true
+}

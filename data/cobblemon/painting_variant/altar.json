@@ -1,0 +1,13 @@
+{
+  "asset_id": "cobblemon:altar",
+  "width": 4,
+  "height": 2,
+  "title": {
+    "translate": "painting.cobblemon.altar.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.cobblemon.altar.author",
+    "color": "gray"
+  }
+}

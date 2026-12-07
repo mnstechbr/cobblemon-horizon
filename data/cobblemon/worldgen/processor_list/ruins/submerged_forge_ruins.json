@@ -1,0 +1,393 @@
+{
+  "processors": [
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/common/submerged_forge_ruins"
+          },
+          "input_predicate": {
+            "block": "minecraft:gravel",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:suspicious_gravel"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:deepslate",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.4
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:cobbled_deepslate"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:cobbled_deepslate",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.4
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:deepslate"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/chillingwater"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gilded_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/chillingwater"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gilded_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/chillingwater"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gilded_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/gilded_chests/chillingwater"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "cobblemon:gilded_chest"
+            },
+            "predicate_type": "minecraft:random_blockstate_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "cobblemon:gilded_chest"
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "type": "minecraft:append_loot",
+            "loot_table": "cobblemon:ruins/pots/ruins"
+          },
+          "input_predicate": {
+            "block": "minecraft:polished_granite",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.3
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:decorated_pot",
+            "properties": {
+              "waterlogged": "true"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:polished_granite",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:decorated_pot",
+            "properties": {
+              "waterlogged": "true"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:polished_granite",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:polished_andesite",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.5
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:iron_chain",
+            "properties": {
+              "waterlogged": "true"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:polished_andesite",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 1.0
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_brain_coral_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_brain_coral_wall_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_bubble_coral_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_bubble_coral_wall_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_fire_coral_wall_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_fire_coral_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_horn_coral_wall_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_horn_coral_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_tube_coral_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:dead_tube_coral_wall_fan",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:water"
+          }
+        }
+      ]
+    },
+    {
+      "delegate": {
+        "processor_type": "minecraft:rule",
+        "rules": [
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/uncommon/submerged_forge_ruins"
+            },
+            "input_predicate": {
+              "block": "minecraft:suspicious_gravel",
+              "predicate_type": "minecraft:random_block_match",
+              "probability": 0.2
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "minecraft:suspicious_gravel"
+            }
+          }
+        ]
+      },
+      "limit": 6,
+      "processor_type": "minecraft:capped"
+    },
+    {
+      "delegate": {
+        "processor_type": "minecraft:rule",
+        "rules": [
+          {
+            "block_entity_modifier": {
+              "type": "minecraft:append_loot",
+              "loot_table": "cobblemon:ruins/rare/sky_tumblestone"
+            },
+            "input_predicate": {
+              "block": "minecraft:suspicious_gravel",
+              "predicate_type": "minecraft:random_block_match",
+              "probability": 1.0
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "output_state": {
+              "id": "minecraft:suspicious_gravel"
+            }
+          }
+        ]
+      },
+      "limit": 1,
+      "processor_type": "minecraft:capped"
+    },
+    {
+      "processor_type": "gravity",
+      "heightmap": "OCEAN_FLOOR_WG",
+      "offset": -10
+    }
+  ]
+}

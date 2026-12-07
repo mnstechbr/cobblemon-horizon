@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:nether/is_soul_sand",
+  "features": "cobblemon:habitats/skeletal_fall",
+  "step": "local_modifications"
+}

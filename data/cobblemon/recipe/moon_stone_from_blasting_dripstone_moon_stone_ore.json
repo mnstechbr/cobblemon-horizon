@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "group": "moon_stone",
+  "ingredient": "cobblemon:dripstone_moon_stone_ore",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:moon_stone"
+  },
+  "experience": 0.2,
+  "cookingtime": 100
+}

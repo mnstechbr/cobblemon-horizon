@@ -1,0 +1,66 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree1"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree2"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree3"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree4"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree5"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree6"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree7"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree8"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree9"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/spruce_tree10"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:fossils/prehistoric_spruce_tree"
+}

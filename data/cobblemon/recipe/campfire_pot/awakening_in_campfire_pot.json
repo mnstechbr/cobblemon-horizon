@@ -1,0 +1,14 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "medicines",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "cobblemon:chesto_berry"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:awakening"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

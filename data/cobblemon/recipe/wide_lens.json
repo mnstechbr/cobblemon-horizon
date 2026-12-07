@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IA",
+    "CI",
+    "C "
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "C": "#c:ingots/copper",
+    "A": "#c:gems/amethyst"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:wide_lens"
+  }
+}

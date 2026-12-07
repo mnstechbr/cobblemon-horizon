@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:wolf",
+  "sounds": {
+    "ambient": "cobblemon:pokemon.probopass.ambient",
+    "hurt": "cobblemon:pokemon.probopass.cry",
+    "death": "cobblemon:pokemon.probopass.cry"
+  }
+}

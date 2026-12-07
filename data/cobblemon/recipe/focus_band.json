@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "focus_items",
+  "pattern": [
+    "LIL",
+    "D I",
+    "LDL"
+  ],
+  "key": {
+    "L": "#c:leathers",
+    "D": "minecraft:blaze_powder",
+    "I": "#c:ingots/copper"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:focus_band"
+  }
+}

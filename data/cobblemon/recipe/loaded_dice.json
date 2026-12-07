@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SOS",
+    "OCO",
+    "IOI"
+  ],
+  "key": {
+    "S": "#c:slime_balls",
+    "O": "minecraft:obsidian",
+    "C": "minecraft:rabbit_foot",
+    "I": "cobblemon:iron_ball"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:loaded_dice"
+  }
+}

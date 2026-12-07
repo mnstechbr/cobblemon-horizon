@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WW ",
+    "WDS",
+    " SS"
+  ],
+  "key": {
+    "S": "#c:strings",
+    "D": "minecraft:ghast_tear",
+    "W": "#minecraft:wool"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:destiny_knot"
+  }
+}

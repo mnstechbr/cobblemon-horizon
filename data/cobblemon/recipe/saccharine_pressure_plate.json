@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "group": "wooden_pressure_plate",
+  "pattern": [
+    "##"
+  ],
+  "key": {
+    "#": "cobblemon:saccharine_planks"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:saccharine_pressure_plate"
+  }
+}

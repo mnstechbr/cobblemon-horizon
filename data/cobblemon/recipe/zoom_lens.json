@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AGG",
+    "GCC",
+    "  C"
+  ],
+  "key": {
+    "G": "#c:ingots/gold",
+    "C": "#c:ingots/copper",
+    "A": "#c:gems/amethyst"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:zoom_lens"
+  }
+}

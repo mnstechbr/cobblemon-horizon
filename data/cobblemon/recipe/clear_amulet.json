@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SDS",
+    "GAG",
+    " D "
+  ],
+  "key": {
+    "G": "#c:ingots/gold",
+    "D": "#c:gems/diamond",
+    "S": "#c:strings",
+    "A": "#c:gems/amethyst"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:clear_amulet"
+  }
+}

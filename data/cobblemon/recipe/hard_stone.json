@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "SGS",
+    "SSS"
+  ],
+  "key": {
+    "G": "cobblemon:rock_gem",
+    "S": [
+      "minecraft:stone",
+      "minecraft:deepslate",
+      "minecraft:blackstone",
+      "minecraft:tuff"
+    ]
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:hard_stone"
+  }
+}

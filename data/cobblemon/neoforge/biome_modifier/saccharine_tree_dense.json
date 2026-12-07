@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_feature/apricorns_dense",
+  "features": "cobblemon:saccharine_tree_dense",
+  "step": "vegetal_decoration"
+}

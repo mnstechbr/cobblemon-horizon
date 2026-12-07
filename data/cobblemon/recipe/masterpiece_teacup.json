@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "masterpiece_teacup",
+  "pattern": [
+    "CTC",
+    "QCQ"
+  ],
+  "key": {
+    "Q": "#c:gems/quartz",
+    "C": "minecraft:clay_ball",
+    "T": "cobblemon:masterpiece_teacup"
+  },
+  "result": {
+    "count": 2,
+    "id": "cobblemon:masterpiece_teacup"
+  }
+}

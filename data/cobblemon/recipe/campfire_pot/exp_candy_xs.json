@@ -1,0 +1,14 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:sculk",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:exp_candy_xs"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

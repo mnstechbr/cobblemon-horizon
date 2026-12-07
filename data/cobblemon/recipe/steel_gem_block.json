@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "type_gem_blocks",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "cobblemon:steel_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:steel_gem_block"
+  }
+}

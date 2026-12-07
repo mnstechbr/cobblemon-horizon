@@ -1,0 +1,15 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cobblemon:exp_candy_l",
+    "cobblemon:exp_candy_l",
+    "cobblemon:exp_candy_l"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:exp_candy_xl"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

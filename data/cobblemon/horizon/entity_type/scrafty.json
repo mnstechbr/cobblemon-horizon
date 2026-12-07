@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:wolf",
+  "sounds": {
+    "ambient": "cobblemon:pokemon.scrafty.ambient",
+    "hurt": "cobblemon:pokemon.scrafty.cry",
+    "death": "cobblemon:pokemon.scrafty.cry"
+  }
+}

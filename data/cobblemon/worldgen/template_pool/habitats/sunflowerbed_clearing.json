@@ -1,0 +1,91 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/sunflowerbed_clearing1",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/sunflowerbed_clearing",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/sunflowerbed_clearing2",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/sunflowerbed_clearing",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/sunflowerbed_clearing3",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/sunflowerbed_clearing",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/sunflowerbed_clearing4",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/sunflowerbed_clearing",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/sunflowerbed_clearing5",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/sunflowerbed_clearing",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/sunflowerbed_clearing6",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/sunflowerbed_clearing",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/sunflowerbed_clearing7",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/sunflowerbed_clearing",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:habitats/sunflowerbed_clearing8",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:habitats/sunflowerbed_clearing",
+        "projection": "terrain_matching"
+      }
+    },
+    {
+      "weight": 20,
+      "element": {
+        "element_type": "minecraft:empty_pool_element"
+      }
+    }
+  ]
+}

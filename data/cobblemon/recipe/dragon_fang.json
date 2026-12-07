@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cobblemon:razor_fang",
+    "cobblemon:dragon_gem"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:dragon_fang"
+  }
+}

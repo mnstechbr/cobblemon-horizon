@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:short_grass",
+  "properties": {
+    "occludes": false,
+    "requires_tool": false,
+    "random_ticks": true
+  },
+  "state_properties": {
+    "age": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  },
+  "default_state": {
+    "age": "0"
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "item": false
+}

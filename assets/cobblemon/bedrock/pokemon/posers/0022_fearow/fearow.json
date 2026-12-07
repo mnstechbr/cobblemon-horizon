@@ -1,0 +1,170 @@
+{
+  "portraitScale": 1.9,
+  "portraitTranslation": [-1.74, 0.76, 0],
+  "profileScale": 0.6,
+  "profileTranslation": [0, 0.85, 0.0],
+  "rootBone": "fearow",
+  "animations": {"cry": "q.bedrock_stateful('fearow', 'cry')"},
+  "poses": {
+    "standing": {
+      "poseTypes": ["STAND", "NONE", "PORTRAIT", "PROFILE"],
+      "animations": [
+        "q.look('neck', 1, 1, 70, -10, 20, -20)",
+        "q.look('head_ai')",
+        "q.bedrock('fearow', 'ground_idle')",
+        {
+          "condition": "q.is_ridden",
+          "animation": "q.bedrock('fearow', 'ride_ground_walk')"
+        }
+      ],
+      "transformedParts": [
+        {
+          "part": "wing_open_right",
+          "isVisible": false
+        },
+        {
+          "part": "wing_open_left",
+          "isVisible": false
+        },
+        {
+          "part": "wing_closed_right",
+          "isVisible": true
+        },
+        {
+          "part": "wing_closed_left",
+          "isVisible": true
+        }
+      ],
+      "quirks": [
+        "q.bedrock_quirk('fearow', 'blink')"
+      ]
+    },
+    "walking": {
+      "poseTypes": ["WALK", "SWIM"],
+      "animations": [
+        "q.look('neck', 1, 1, 70, -10, 20, -20)",
+        "q.look('head_ai')",
+        "q.bedrock('fearow', 'ground_walk')",
+        {
+          "condition": "q.is_ridden",
+          "animation": "q.bedrock('fearow', 'ride_ground_walk')"
+        }
+      ],
+      "transformedParts": [
+        {
+          "part": "wing_open_right",
+          "isVisible": false
+        },
+        {
+          "part": "wing_open_left",
+          "isVisible": false
+        },
+        {
+          "part": "wing_closed_right",
+          "isVisible": true
+        },
+        {
+          "part": "wing_closed_left",
+          "isVisible": true
+        }
+      ],
+      "quirks": [
+        "q.bedrock_quirk('fearow', 'blink')"
+      ]
+    },
+    "hover": {
+      "poseTypes": ["HOVER"],
+      "animations": [
+        "q.pitch_tilt('body')",
+        "q.look('neck', 1, 1, 70, -10, 20, -20)",
+        "q.look('head_ai')",
+        "q.bedrock('fearow', 'air_idle')",
+        {
+          "condition": "q.is_ridden",
+          "animation": "q.bedrock('fearow', 'ride_air_fly')"
+        }
+      ],
+      "transformedParts": [
+        {
+          "part": "wing_open_right",
+          "isVisible": true
+        },
+        {
+          "part": "wing_open_left",
+          "isVisible": true
+        },
+        {
+          "part": "wing_closed_right",
+          "isVisible": false
+        },
+        {
+          "part": "wing_closed_left",
+          "isVisible": false
+        }
+      ],
+      "quirks": [
+        "q.bedrock_quirk('fearow', 'blink')"
+      ]
+    },
+    "fly": {
+      "poseTypes": ["FLY"],
+      "condition": "!q.is_gliding",
+      "animations": [
+        "q.pitch_tilt('body')",
+        "q.look('neck', 1, 1, 70, -10, 20, -20)",
+        "q.look('head_ai')",
+        "q.bedrock('fearow', 'air_fly')",
+        {
+          "condition": "q.is_ridden",
+          "animation": "q.bedrock('fearow', 'ride_air_fly')"
+        }
+      ],
+      "transformedParts": [
+        {
+          "part": "wing_open_right",
+          "isVisible": true
+        },
+        {
+          "part": "wing_open_left",
+          "isVisible": true
+        },
+        {
+          "part": "wing_closed_right",
+          "isVisible": false
+        },
+        {
+          "part": "wing_closed_left",
+          "isVisible": false
+        }
+      ],
+      "quirks": [
+        "q.bedrock_quirk('fearow', 'blink')"
+      ]
+    },
+    "sleep": {
+      "poseTypes": ["SLEEP"],
+      "animations": ["q.bedrock('fearow', 'sleep')"],
+      "namedAnimations": {"cry": "q.bedrock_stateful('dummy', 'cry')"}
+    },
+    "glide": {
+      "poseTypes": ["FLY"],
+      "condition": "q.is_gliding",
+      "animations": [
+        "q.look('neck', 1, 1, 70, -10, 20, -20)",
+        "q.look('head_ai')",
+        "q.bedrock('fearow', 'air_glide')",
+        {
+          "condition": "q.is_ridden",
+          "animation": "q.bedrock('fearow', 'ride_air_fly')"
+        },
+        {
+          "condition": "q.is_ridden",
+          "animation": "q.bedrock('fearow', 'ride_dive')"
+        }
+      ],
+      "quirks": [
+        "q.bedrock_quirk('fearow', 'blink')"
+      ]
+    }
+  }
+}

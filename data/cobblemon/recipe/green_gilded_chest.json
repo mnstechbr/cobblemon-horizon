@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "gilded_chest",
+  "pattern": [
+    "GKG",
+    "#C#",
+    "GKG"
+  ],
+  "key": {
+    "G": "#c:ingots/gold",
+    "K": "minecraft:dried_kelp",
+    "C": "#c:chests/wooden",
+    "#": "cobblemon:green_apricorn"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:green_gilded_chest"
+  }
+}

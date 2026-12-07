@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I I",
+    "GDG"
+  ],
+  "key": {
+    "G": "minecraft:tinted_glass",
+    "I": "#c:ingots/iron",
+    "D": "cobblemon:dark_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:black_glasses"
+  }
+}

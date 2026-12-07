@@ -1,0 +1,45 @@
+{
+  "template": "minecraft:stone",
+  "shapes": {
+    "default": [
+      [
+        0.4062,
+        0.5,
+        0.8125,
+        0.5938,
+        0.8438,
+        1
+      ]
+    ]
+  },
+  "properties": {
+    "requires_tool": false,
+    "occludes": false,
+    "random_ticks": true
+  },
+  "state_properties": {
+    "age": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "age": "0",
+    "facing": "north"
+  },
+  "item": true
+}

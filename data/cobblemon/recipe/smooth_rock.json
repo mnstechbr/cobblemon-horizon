@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "weather_rock",
+  "pattern": [
+    "DS",
+    "HD"
+  ],
+  "key": {
+    "D": "minecraft:dripstone_block",
+    "S": [
+      "cobblemon:soft_sand",
+      "cobblemon:rock_gem",
+      "cobblemon:ground_gem"
+    ],
+    "H": "cobblemon:hard_stone"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:smooth_rock"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "wants": {
+    "id": "minecraft:emerald",
+    "count": 8
+  },
+  "gives": {
+    "id": "cobblemon:medicinal_brew",
+    "count": 1
+  },
+  "max_uses": 8,
+  "xp": 5,
+  "additional_wants": {
+    "id": "minecraft:glass_bottle",
+    "count": 1
+  },
+  "reputation_discount": 0.05
+}

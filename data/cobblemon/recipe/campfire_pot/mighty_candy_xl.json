@@ -1,0 +1,21 @@
+{
+  "type": "cobblemon:cooking_pot",
+  "group": "iv_candy",
+  "category": "misc",
+  "key": {
+    "K": "cobblemon:kelpsy_berry",
+    "H": "minecraft:honeycomb",
+    "E": "cobblemon:exp_candy_xl"
+  },
+  "pattern": [
+    "KHK",
+    "HEH",
+    "KHK"
+  ],
+  "result": {
+    "count": 3,
+    "id": "cobblemon:mighty_candy"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

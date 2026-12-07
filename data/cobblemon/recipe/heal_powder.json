@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cobblemon:revival_herb"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:heal_powder"
+  },
+  "experience": 0
+}

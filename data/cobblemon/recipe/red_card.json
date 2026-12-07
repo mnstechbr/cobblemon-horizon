@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "PRP",
+    " P "
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "R": "#c:dyes/red"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:red_card"
+  }
+}

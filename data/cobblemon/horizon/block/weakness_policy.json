@@ -1,0 +1,76 @@
+{
+  "template": "minecraft:heavy_core",
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [
+          0.0625,
+          0.125,
+          0.9375,
+          0.9375,
+          0.875,
+          1.0
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          0.125,
+          0.0625,
+          0.0625,
+          0.875,
+          0.9375
+        ]
+      ],
+      "south": [
+        [
+          0.0625,
+          0.125,
+          0.0,
+          0.9375,
+          0.875,
+          0.0625
+        ]
+      ],
+      "west": [
+        [
+          0.9375,
+          0.125,
+          0.0625,
+          1.0,
+          0.875,
+          0.9375
+        ]
+      ]
+    }
+  },
+  "properties": {
+    "occludes": false,
+    "requires_tool": false,
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:stone",
+    "map_color": 0
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north"
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "item": true
+}

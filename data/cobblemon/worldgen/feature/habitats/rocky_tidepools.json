@@ -1,0 +1,54 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_tidepool1"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_tidepool2"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_tidepool3"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_tidepool4"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_tidepool5"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_tidepool6"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_tidepool7"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/rocky_tidepool8"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:habitats/rocky_tidepool"
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:is_frozen_ocean",
+  "features": "cobblemon:fossils/prehistoric_submerged_spike",
+  "step": "underground_structures"
+}

@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:oak_log",
+  "properties": {
+    "hardness": 2.0
+  },
+  "item": true
+}

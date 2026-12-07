@@ -1,0 +1,43 @@
+{
+  "template": "minecraft:stone",
+  "shapes": {
+    "default": [
+      [
+        0,
+        0,
+        0.125,
+        1,
+        0.4375,
+        0.875
+      ]
+    ]
+  },
+  "properties": {
+    "hardness": 0.5,
+    "occludes": false,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    },
+    "open": {
+      "type": "boolean"
+    },
+    "occupied": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "open": "false",
+    "occupied": "false"
+  },
+  "item": true
+}

@@ -1,0 +1,135 @@
+{
+  "type": "minecraft:tree",
+  "below_trunk_provider": "minecraft:soil_beneath_tree",
+  "ignore_vines": true,
+  "trunk_provider": {
+    "id": "cobblemon:apricorn_log",
+    "properties": {
+      "axis": "y"
+    }
+  },
+  "trunk_placer": {
+    "type": "minecraft:straight_trunk_placer",
+    "base_height": 5,
+    "height_rand_a": 0,
+    "height_rand_b": 0
+  },
+  "foliage_provider": {
+    "id": "cobblemon:apricorn_leaves"
+  },
+  "foliage_placer": {
+    "type": "minecraft:blob_foliage_placer",
+    "radius": 2,
+    "offset": 0,
+    "height": 4
+  },
+  "minimum_size": {
+    "type": "minecraft:two_layers_feature_size"
+  },
+  "decorators": [
+    {
+      "type": "minecraft:attached_to_leaves",
+      "directions": [
+        "north"
+      ],
+      "probability": 0.05,
+      "exclusion_radius_xz": 1,
+      "exclusion_radius_y": 0,
+      "required_empty_blocks": 1,
+      "block_provider": {
+        "type": "minecraft:randomized_int",
+        "property": "age",
+        "source": {
+          "id": "cobblemon:white_apricorn",
+          "properties": {
+            "age": "0",
+            "facing": "south"
+          }
+        },
+        "values": {
+          "type": "minecraft:uniform",
+          "min_inclusive": 0,
+          "max_inclusive": 3
+        }
+      }
+    },
+    {
+      "type": "minecraft:attached_to_leaves",
+      "directions": [
+        "south"
+      ],
+      "probability": 0.05,
+      "exclusion_radius_xz": 1,
+      "exclusion_radius_y": 0,
+      "required_empty_blocks": 1,
+      "block_provider": {
+        "type": "minecraft:randomized_int",
+        "property": "age",
+        "source": {
+          "id": "cobblemon:white_apricorn",
+          "properties": {
+            "age": "0",
+            "facing": "north"
+          }
+        },
+        "values": {
+          "type": "minecraft:uniform",
+          "min_inclusive": 0,
+          "max_inclusive": 3
+        }
+      }
+    },
+    {
+      "type": "minecraft:attached_to_leaves",
+      "directions": [
+        "east"
+      ],
+      "probability": 0.05,
+      "exclusion_radius_xz": 1,
+      "exclusion_radius_y": 0,
+      "required_empty_blocks": 1,
+      "block_provider": {
+        "type": "minecraft:randomized_int",
+        "property": "age",
+        "source": {
+          "id": "cobblemon:white_apricorn",
+          "properties": {
+            "age": "0",
+            "facing": "west"
+          }
+        },
+        "values": {
+          "type": "minecraft:uniform",
+          "min_inclusive": 0,
+          "max_inclusive": 3
+        }
+      }
+    },
+    {
+      "type": "minecraft:attached_to_leaves",
+      "directions": [
+        "west"
+      ],
+      "probability": 0.05,
+      "exclusion_radius_xz": 1,
+      "exclusion_radius_y": 0,
+      "required_empty_blocks": 1,
+      "block_provider": {
+        "type": "minecraft:randomized_int",
+        "property": "age",
+        "source": {
+          "id": "cobblemon:white_apricorn",
+          "properties": {
+            "age": "0",
+            "facing": "east"
+          }
+        },
+        "values": {
+          "type": "minecraft:uniform",
+          "min_inclusive": 0,
+          "max_inclusive": 3
+        }
+      }
+    }
+  ]
+}

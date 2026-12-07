@@ -1,0 +1,90 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#travelersbackpack:back",
+      "required": false
+    },
+    {
+      "id": "packedup:copperbackpack",
+      "required": false
+    },
+    {
+      "id": "packedup:ironbackpack",
+      "required": false
+    },
+    {
+      "id": "packedup:goldbackpack",
+      "required": false
+    },
+    {
+      "id": "packedup:diamondbackpack",
+      "required": false
+    },
+    {
+      "id": "packedup:obsidianbackpack",
+      "required": false
+    },
+    {
+      "id": "packedup:basicbackpack",
+      "required": false
+    },
+    {
+      "id": "packedup:silverbackpack",
+      "required": false
+    },
+    {
+      "id": "#supplementaries:shulker_blacklist",
+      "required": false
+    },
+    {
+      "id": "supplementaries:quiver",
+      "required": false
+    },
+    {
+      "id": "supplementaries:jar",
+      "required": false
+    },
+    {
+      "id": "#supplementaries:presents",
+      "required": false
+    },
+    {
+      "id": "#supplementaries:trapped_presents",
+      "required": false
+    },
+    {
+      "id": "supplementaries:lunch_basket",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:cooking_pot",
+      "required": false
+    },
+    {
+      "id": "#create:packages",
+      "required": false
+    },
+    {
+      "id": "#create:toolboxes",
+      "required": false
+    },
+    "minecraft:shulker_box",
+    "minecraft:black_shulker_box",
+    "minecraft:blue_shulker_box",
+    "minecraft:brown_shulker_box",
+    "minecraft:cyan_shulker_box",
+    "minecraft:gray_shulker_box",
+    "minecraft:green_shulker_box",
+    "minecraft:light_blue_shulker_box",
+    "minecraft:light_gray_shulker_box",
+    "minecraft:lime_shulker_box",
+    "minecraft:magenta_shulker_box",
+    "minecraft:orange_shulker_box",
+    "minecraft:pink_shulker_box",
+    "minecraft:purple_shulker_box",
+    "minecraft:red_shulker_box",
+    "minecraft:white_shulker_box",
+    "minecraft:yellow_shulker_box"
+  ]
+}

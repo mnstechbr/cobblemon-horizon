@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "adorn:post",
+  "pattern": [
+    "/",
+    "/",
+    "#"
+  ],
+  "key": {
+    "#": "cobblemon:saccharine_planks",
+    "/": "#c:rods/wooden"
+  },
+  "result": {
+    "count": 4,
+    "id": "adorn:cobblemon/saccharine_post"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adorn"
+    }
+  ]
+}

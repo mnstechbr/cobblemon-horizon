@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:fossils/frozen_pond"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:fossils/frozen_pond2"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:fossils/prehistoric_frozen_pond"
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_ore/ore_shiny_stone_rare",
+  "features": "cobblemon:ore/shiny_stone_lower_rare",
+  "step": "underground_ores"
+}

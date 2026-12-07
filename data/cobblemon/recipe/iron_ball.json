@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:stonecutting",
+  "count": 1,
+  "ingredient": "#c:storage_blocks/iron",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:iron_ball"
+  }
+}

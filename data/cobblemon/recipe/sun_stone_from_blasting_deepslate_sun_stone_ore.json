@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "group": "sun_stone",
+  "ingredient": "cobblemon:deepslate_sun_stone_ore",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:sun_stone"
+  },
+  "experience": 0.2,
+  "cookingtime": 100
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_ore/ore_water_stone_rare",
+  "features": "cobblemon:ore/water_stone_lower_rare",
+  "step": "underground_ores"
+}

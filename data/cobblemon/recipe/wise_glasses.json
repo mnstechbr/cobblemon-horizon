@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I I",
+    "GIG"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "I": "#c:ingots/iron"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:wise_glasses"
+  }
+}

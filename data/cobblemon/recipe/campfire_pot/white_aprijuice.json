@@ -1,0 +1,18 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "group": "aprijuice",
+  "category": "complex_dishes",
+  "ingredients": [
+    "cobblemon:white_apricorn",
+    "cobblemon:pep_up_flower",
+    "cobblemon:energy_root"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:aprijuice_white"
+  },
+  "seasoningTag": "cobblemon:recipe_filters/flavour_seasoning",
+  "seasoningProcessors": [
+    "ride_boosts"
+  ]
+}

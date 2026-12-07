@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "type_gem_blocks",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "cobblemon:psychic_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:psychic_gem_block"
+  }
+}

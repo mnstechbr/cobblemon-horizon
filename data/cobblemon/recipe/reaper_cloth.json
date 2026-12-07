@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "PGP",
+    "WPW"
+  ],
+  "key": {
+    "P": "minecraft:phantom_membrane",
+    "W": "#minecraft:wool",
+    "G": "minecraft:ghast_tear"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:reaper_cloth"
+  }
+}

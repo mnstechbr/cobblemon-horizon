@@ -1,0 +1,16 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    "cobblemon:hearty_grains",
+    "cobblemon:tasty_tail",
+    "minecraft:carrot",
+    "cobblemon:galarica_nuts"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:smoked_tail_curry"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

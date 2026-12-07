@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "group": "ice_stone",
+  "ingredient": "cobblemon:deepslate_ice_stone_ore",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:ice_stone"
+  },
+  "experience": 0.2,
+  "cookingtime": 200
+}

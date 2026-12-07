@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "type_gem_blocks",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "cobblemon:grass_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:grass_gem_block"
+  }
+}

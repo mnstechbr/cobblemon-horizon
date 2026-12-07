@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:oak_planks",
+  "properties": {
+    "hardness": 2.5,
+    "requires_tool": false,
+    "dynamic_light": true
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    },
+    "emit_light": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "emit_light": "false"
+  },
+  "item": false
+}

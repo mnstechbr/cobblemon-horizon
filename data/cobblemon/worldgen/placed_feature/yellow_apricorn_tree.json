@@ -1,0 +1,14 @@
+{
+  "feature": "cobblemon:yellow_apricorn_tree",
+  "placement": [
+    {
+      "type": "minecraft:block_predicate_filter",
+      "predicate": {
+        "type": "minecraft:would_survive",
+        "state": {
+          "id": "cobblemon:yellow_apricorn_sapling"
+        }
+      }
+    }
+  ]
+}

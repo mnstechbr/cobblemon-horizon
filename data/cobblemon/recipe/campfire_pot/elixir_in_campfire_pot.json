@@ -1,0 +1,14 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "medicines",
+  "ingredients": [
+    "cobblemon:medicinal_brew",
+    "cobblemon:hopo_berry"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:elixir"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

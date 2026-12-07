@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "relic_pouch",
+  "key": {
+    "#": "cobblemon:relic_coin"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:relic_coin_pouch"
+  },
+  "show_notification": true
+}

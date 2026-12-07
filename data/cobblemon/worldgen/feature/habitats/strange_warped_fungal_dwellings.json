@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:habitats/strange_fungal_dwelling1"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/strange_fungal_dwelling2"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/strange_fungal_dwelling3"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/strange_fungal_dwelling4"
+      },
+      "weight": 1
+    },
+    {
+      "data": {
+        "id": "cobblemon:habitats/strange_fungal_dwelling5"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:habitats/strange_warped_fungal_dwelling"
+}

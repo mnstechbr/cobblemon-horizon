@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "LHL",
+    "G G"
+  ],
+  "key": {
+    "G": "#c:ingots/gold",
+    "L": "minecraft:turtle_scute",
+    "S": "cobblemon:hard_stone",
+    "H": "minecraft:golden_helmet"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:rocky_helmet"
+  }
+}

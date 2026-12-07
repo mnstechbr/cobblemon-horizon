@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "group": "dawn_stone",
+  "ingredient": "cobblemon:deepslate_dawn_stone_ore",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:dawn_stone"
+  },
+  "experience": 0.2,
+  "cookingtime": 200
+}

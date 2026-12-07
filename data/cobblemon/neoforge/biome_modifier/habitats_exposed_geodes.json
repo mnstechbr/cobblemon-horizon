@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "cobblemon:habitats/exposed_geodes",
+  "step": "local_modifications"
+}

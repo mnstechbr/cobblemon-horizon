@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "basic_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:pink_apricorn",
+    "l": "cobblemon:pink_apricorn",
+    "c": "#cobblemon:tier_1_poke_ball_materials",
+    "r": "cobblemon:pink_apricorn",
+    "b": "cobblemon:pink_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:roseate_ball"
+  }
+}

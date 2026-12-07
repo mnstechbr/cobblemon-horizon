@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_ore/ore_dusk_stone_normal",
+  "features": "cobblemon:ore/dusk_stone_upper",
+  "step": "underground_ores"
+}

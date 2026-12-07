@@ -1,0 +1,21 @@
+{
+  "type": "cobblemon:cooking_pot",
+  "group": "iv_candy_bad",
+  "category": "misc",
+  "key": {
+    "T": "cobblemon:tamato_berry",
+    "B": "cobblemon:enigma_berry",
+    "E": "cobblemon:exp_candy_l"
+  },
+  "pattern": [
+    "TBT",
+    "BEB",
+    "TBT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:slow_candy"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

@@ -1,0 +1,17 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "medicines",
+  "ingredients": [
+    [
+      "minecraft:glass_bottle",
+      "minecraft:potion"
+    ],
+    "cobblemon:medicinal_leek"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:medicinal_brew"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

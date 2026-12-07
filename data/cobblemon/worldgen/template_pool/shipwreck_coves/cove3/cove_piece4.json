@@ -1,0 +1,14 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:shipwreck_coves/cove3/cove_piece4",
+        "element_type": "minecraft:single_pool_element",
+        "processors": "cobblemon:shipwreck_coves/cove3",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

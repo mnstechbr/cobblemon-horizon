@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "requires_tool": false
+  },
+  "item": true
+}

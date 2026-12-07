@@ -1,0 +1,17 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "group": "x_items",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "cobblemon:pep_up_flower",
+    "minecraft:bone_meal",
+    "cobblemon:salac_berry"
+  ],
+  "result": {
+    "count": 4,
+    "id": "cobblemon:x_speed"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

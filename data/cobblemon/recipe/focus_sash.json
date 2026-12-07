@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "focus_items",
+  "pattern": [
+    "D  ",
+    "LTL",
+    "  D"
+  ],
+  "key": {
+    "L": "#c:leathers",
+    "D": "minecraft:blaze_powder",
+    "T": "minecraft:ghast_tear"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:focus_sash"
+  }
+}

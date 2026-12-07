@@ -1,0 +1,14 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "medicines",
+  "ingredients": [
+    "cobblemon:medicinal_brew",
+    "cobblemon:oran_berry"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:potion"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "cobblemon:habitats/treasure_hoard",
+  "step": "local_modifications"
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "ISI",
+    " I "
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "S": "cobblemon:thunder_stone"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:metal_alloy"
+  }
+}

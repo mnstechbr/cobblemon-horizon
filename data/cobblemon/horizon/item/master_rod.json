@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:fishing_rod",
+  "rarity": "epic",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.cobblemon.poke_rod"
+    }
+  }
+}

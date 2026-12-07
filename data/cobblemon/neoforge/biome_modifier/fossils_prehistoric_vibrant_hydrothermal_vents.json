@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:is_warm_ocean",
+  "features": "cobblemon:fossils/prehistoric_vibrant_hydrothermal_vents",
+  "step": "lakes"
+}

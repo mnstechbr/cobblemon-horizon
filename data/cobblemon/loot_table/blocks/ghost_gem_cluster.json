@@ -1,0 +1,127 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "cobblemon:ghost_gem_cluster",
+              "condition": "minecraft:tool/can_silk_touch"
+            },
+            {
+              "type": "minecraft:item",
+              "functions": [
+                {
+                  "add": false,
+                  "count": {
+                    "type": "minecraft:uniform",
+                    "max": 4,
+                    "min": 2
+                  },
+                  "function": "minecraft:set_count"
+                },
+                {
+                  "function": "minecraft:set_count",
+                  "count": {
+                    "type": "minecraft:constant",
+                    "value": 1
+                  },
+                  "add": true,
+                  "condition": {
+                    "type": "minecraft:table_bonus",
+                    "enchantment": "minecraft:fortune",
+                    "chances": [
+                      0,
+                      0.33333333,
+                      0.66666666,
+                      1
+                    ]
+                  }
+                },
+                {
+                  "function": "minecraft:explosion_decay"
+                }
+              ],
+              "name": "cobblemon:ghost_gem",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "cobblemon:ghost_gem_cluster",
+                "state": {
+                  "stage": "3"
+                }
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "functions": [
+                {
+                  "add": false,
+                  "count": {
+                    "type": "minecraft:uniform",
+                    "max": 2,
+                    "min": 1
+                  },
+                  "function": "minecraft:set_count"
+                },
+                {
+                  "function": "minecraft:set_count",
+                  "count": {
+                    "type": "minecraft:constant",
+                    "value": 1
+                  },
+                  "add": true,
+                  "condition": {
+                    "type": "minecraft:table_bonus",
+                    "enchantment": "minecraft:fortune",
+                    "chances": [
+                      0,
+                      0.33333333,
+                      0.66666666,
+                      1
+                    ]
+                  }
+                },
+                {
+                  "function": "minecraft:explosion_decay"
+                }
+              ],
+              "name": "cobblemon:ghost_gem",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "cobblemon:ghost_gem_cluster",
+                "state": {
+                  "stage": "2"
+                }
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "functions": [
+                {
+                  "add": false,
+                  "count": 1,
+                  "function": "minecraft:set_count"
+                },
+                {
+                  "function": "minecraft:explosion_decay"
+                }
+              ],
+              "name": "cobblemon:ghost_gem",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "cobblemon:ghost_gem_cluster",
+                "state": {
+                  "stage": "1"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}

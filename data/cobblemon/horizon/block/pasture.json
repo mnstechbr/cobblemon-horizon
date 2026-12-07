@@ -1,0 +1,47 @@
+{
+  "template": "minecraft:oak_planks",
+  "shapes": {
+    "default": [
+      [
+        0.125,
+        0,
+        0.0625,
+        0.875,
+        0.75,
+        0.9375
+      ]
+    ]
+  },
+  "properties": {
+    "hardness": 2.0,
+    "occludes": false,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "south",
+        "west",
+        "north",
+        "east"
+      ]
+    },
+    "part": {
+      "type": "enum",
+      "values": [
+        "top",
+        "bottom"
+      ]
+    },
+    "on": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "part": "top",
+    "on": "false"
+  },
+  "item": true
+}

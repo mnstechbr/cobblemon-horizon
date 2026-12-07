@@ -1,0 +1,46 @@
+{
+  "template": "minecraft:oak_planks",
+  "properties": {
+    "hardness": 2.0,
+    "light": 14,
+    "occludes": false,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    },
+    "item_facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    },
+    "powered": {
+      "type": "boolean"
+    },
+    "cooking": {
+      "type": "boolean"
+    },
+    "lid": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "item_facing": "north",
+    "powered": "false",
+    "cooking": "false",
+    "lid": "false"
+  },
+  "item": false
+}

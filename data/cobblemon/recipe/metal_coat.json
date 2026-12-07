@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "CGH",
+    "III"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "C": "minecraft:clay_ball",
+    "H": "minecraft:honeycomb",
+    "G": "cobblemon:steel_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:metal_coat"
+  }
+}

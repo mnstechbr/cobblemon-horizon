@@ -1,0 +1,56 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "add": false,
+              "count": 2.0,
+              "function": "minecraft:set_count",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "cobblemon:max_elixir",
+                "state": {
+                  "amount": "2"
+                }
+              }
+            },
+            {
+              "add": false,
+              "count": 3.0,
+              "function": "minecraft:set_count",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "cobblemon:max_elixir",
+                "state": {
+                  "amount": "3"
+                }
+              }
+            },
+            {
+              "add": false,
+              "count": 4.0,
+              "function": "minecraft:set_count",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "cobblemon:max_elixir",
+                "state": {
+                  "amount": "4"
+                }
+              }
+            },
+            {
+              "function": "minecraft:explosion_decay"
+            }
+          ],
+          "name": "cobblemon:max_elixir"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "cobblemon:blocks/max_elixir"
+}

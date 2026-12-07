@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": "cobblemon:black_augurite",
+    "S": "#c:rods/wooden"
+  },
+  "pattern": [
+    " A",
+    " S",
+    " S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:stone_axe"
+  },
+  "show_notification": true
+}

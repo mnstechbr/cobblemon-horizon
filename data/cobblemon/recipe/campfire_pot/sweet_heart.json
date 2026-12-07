@@ -1,0 +1,17 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "group": "sweet_heart",
+  "category": "misc",
+  "ingredients": [
+    "cobblemon:eggant_berry",
+    "minecraft:cocoa_beans",
+    "minecraft:cocoa_beans",
+    "minecraft:sugar"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:sweet_heart"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

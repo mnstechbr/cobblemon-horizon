@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "K  ",
+    "KGK",
+    "  K"
+  ],
+  "key": {
+    "G": "cobblemon:fighting_gem",
+    "K": "minecraft:dried_kelp"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:black_belt"
+  }
+}

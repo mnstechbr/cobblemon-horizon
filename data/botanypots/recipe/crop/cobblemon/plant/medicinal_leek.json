@@ -1,0 +1,33 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "botanypots"
+    }
+  ],
+  "type": "botanypots:crop",
+  "input": {
+    "item": "cobblemon:medicinal_leek"
+  },
+  "soil": {
+    "tag": "botanypots:soil/water"
+  },
+  "grow_time": 1200,
+  "display": {
+    "type": "botanypots:aging",
+    "block": "cobblemon:medicinal_leek"
+  },
+  "drops": [
+    {
+      "type": "botanypots:items",
+      "items": [
+        {
+          "result": {
+            "id": "cobblemon:medicinal_leek"
+          },
+          "chance": 1.0
+        }
+      ]
+    }
+  ]
+}

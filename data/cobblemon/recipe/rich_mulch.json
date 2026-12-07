@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "mulches",
+  "ingredients": [
+    "minecraft:blaze_powder",
+    "cobblemon:mulch_base"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:rich_mulch"
+  }
+}

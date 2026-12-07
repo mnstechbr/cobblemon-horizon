@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:mud",
+    "minecraft:dirt",
+    "minecraft:moss_block",
+    "minecraft:clay"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:peat_block"
+  }
+}

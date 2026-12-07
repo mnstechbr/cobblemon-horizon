@@ -1,0 +1,13 @@
+{
+  "asset_id": "cobblemon:nomad",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.cobblemon.nomad.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.cobblemon.nomad.author",
+    "color": "gray"
+  }
+}

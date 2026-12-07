@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "group": "roasted_leek",
+  "ingredient": "cobblemon:medicinal_leek",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:roasted_leek"
+  },
+  "experience": 0.1,
+  "cookingtime": 600
+}

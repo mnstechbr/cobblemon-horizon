@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "weather_rock",
+  "pattern": [
+    "DS",
+    "HD"
+  ],
+  "key": {
+    "D": "minecraft:dripstone_block",
+    "S": [
+      "cobblemon:fire_stone",
+      "cobblemon:fire_gem"
+    ],
+    "H": "cobblemon:hard_stone"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:heat_rock"
+  }
+}

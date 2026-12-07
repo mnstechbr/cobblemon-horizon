@@ -1,0 +1,17 @@
+{
+  "wants": {
+    "id": "minecraft:emerald",
+    "count": 22
+  },
+  "gives": {
+    "id": "cobblemon:vivichoke_dip",
+    "count": 1
+  },
+  "max_uses": 4,
+  "xp": 30,
+  "additional_wants": {
+    "id": "minecraft:bowl",
+    "count": 1
+  },
+  "reputation_discount": 0.05
+}

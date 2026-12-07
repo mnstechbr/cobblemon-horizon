@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "held_orbs",
+  "pattern": [
+    "QTG",
+    "TET",
+    "GTQ"
+  ],
+  "key": {
+    "Q": "#c:gems/quartz",
+    "T": "minecraft:tinted_glass",
+    "E": "minecraft:ender_pearl",
+    "G": [
+      "cobblemon:thunder_stone",
+      "cobblemon:electric_gem"
+    ]
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:light_ball"
+  }
+}

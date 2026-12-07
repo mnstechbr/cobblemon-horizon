@@ -1,0 +1,47 @@
+{
+  "portraitScale": 2.2,
+  "portraitTranslation": [-0.07, -0.28, 0],
+  "profileScale": 0.75,
+  "profileTranslation": [0, 0.6, 0],
+  "rootBone": "magby",
+  "animations": {
+    "faint": "q.bedrock_primary('magby', 'faint', q.curve('one'))",
+    "recoil": "q.bedrock_stateful('magby', 'recoil')",
+    "physical": "q.bedrock_primary('magby', 'physical', q.curve('symmetrical_wide'))",
+    "special": "q.bedrock_primary('magby', 'special', q.curve('symmetrical_wide'))",
+    "status": "q.bedrock_primary('magby', 'status', q.curve('symmetrical_wide'))",
+    "cry": "q.bedrock_stateful('magby', 'cry')"
+  },
+  "poses": {
+  "battle-standing": {
+     "poseTypes": ["STAND"],
+     "isBattle": true,
+     "isTouchingWater": false,
+     "animations": [
+       "q.look('head')",
+       "q.bedrock('magby', 'battle_idle')"
+     ],
+     "quirks": ["q.bedrock_quirk('magby', 'blink')"],
+        "namedAnimations": {
+            "cry": "q.bedrock_primary('magby', 'battle_cry', q.curve('symmetrical_wide'))"
+          }
+   },
+    "standing": {
+      "isBattle": false,
+      "isTouchingWater": false,
+      "poseTypes": ["STAND", "FLOAT", "NONE", "PORTRAIT", "PROFILE"],
+      "animations": ["q.look('head')", "q.bedrock('magby', 'ground_idle')"],
+      "quirks": ["q.bedrock_quirk('magby', 'blink')",
+      "q.bedrock_quirk('magby', 'quirk_noot', 30, 60, 1, q.curve('symmetrical_wide'))"
+    ]
+    },
+    "walking": {
+      "poseTypes": ["WALK", "SWIM"],
+      "animations": [
+        "q.look('head')",
+        "q.bedrock('magby', 'ground_walk')"
+      ],
+      "quirks": ["q.bedrock_quirk('magby', 'blink')"]
+    }
+  }
+}

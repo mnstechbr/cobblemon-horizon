@@ -1,0 +1,50 @@
+{
+  "parent": "cobblemon:recipes/balls",
+  "criteria": {
+    "has_yellow_apricorn": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:yellow_apricorn"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_green_apricorn": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:green_apricorn"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "cobblemon:nest_ball"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_green_apricorn",
+      "has_the_recipe"
+    ],
+    [
+      "has_yellow_apricorn",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "cobblemon:nest_ball"
+    ]
+  }
+}

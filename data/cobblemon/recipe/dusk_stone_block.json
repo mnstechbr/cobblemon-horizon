@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "evo_stone_blocks",
+  "key": {
+    "#": "cobblemon:dusk_stone"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:dusk_stone_block"
+  }
+}

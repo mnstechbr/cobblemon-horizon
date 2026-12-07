@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "black_tumblestone_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:black_apricorn",
+    "l": "cobblemon:black_tumblestone",
+    "c": "#cobblemon:tier_2_poke_ball_materials",
+    "r": "cobblemon:black_tumblestone",
+    "b": "cobblemon:black_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:ancient_leaden_ball"
+  }
+}

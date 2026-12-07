@@ -1,0 +1,39 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:pokemon_model"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.ride_pokemon"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.ride_pokemon.description"
+    }
+  },
+  "parent": "cobblemon:catching/first_catch",
+  "criteria": {
+    "check_inv": {
+      "trigger": "minecraft:started_riding",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:vehicle": {
+              "minecraft:entity_type": "#cobblemon:pokemon"
+            }
+          }
+        }
+      }
+    },
+    "ride": {
+      "trigger": "cobblemon:ride_pokemon"
+    }
+  },
+  "requirements": [
+    [
+      "check_inv",
+      "ride"
+    ]
+  ]
+}

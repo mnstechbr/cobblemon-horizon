@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AG",
+    "GA"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "A": "minecraft:amethyst_shard"
+  },
+  "result": {
+    "count": 2,
+    "id": "cobblemon:blank_tm"
+  }
+}

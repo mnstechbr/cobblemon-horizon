@@ -1,0 +1,14 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "medicines",
+  "ingredients": [
+    "cobblemon:medicinal_brew",
+    "#cobblemon:super_potion_ingredients"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:super_potion"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

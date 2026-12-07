@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "basic_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:yellow_apricorn",
+    "l": "cobblemon:yellow_apricorn",
+    "c": "#cobblemon:tier_1_poke_ball_materials",
+    "r": "cobblemon:yellow_apricorn",
+    "b": "cobblemon:yellow_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:citrine_ball"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "cobblemon:habitats/lost_ruins",
+  "step": "underground_decoration"
+}

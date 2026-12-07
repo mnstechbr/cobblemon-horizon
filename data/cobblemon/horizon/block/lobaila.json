@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:sunflower",
+  "shapes": {
+    "default": [
+      [
+        0.125,
+        0.0,
+        0.125,
+        0.875,
+        1.0,
+        0.875
+      ]
+    ]
+  },
+  "properties": {
+    "occludes": false,
+    "hardness": 0.0,
+    "requires_tool": false,
+    "sounds": "minecraft:short_grass",
+    "light": 0
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "item": true
+}

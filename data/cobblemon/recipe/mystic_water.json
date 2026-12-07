@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "mystic_water",
+  "pattern": [
+    " S ",
+    "S S",
+    "WS "
+  ],
+  "key": {
+    "S": "#c:strings",
+    "W": "cobblemon:water_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:mystic_water"
+  }
+}

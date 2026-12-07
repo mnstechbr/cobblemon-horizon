@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "cobblemon:pokerod_smithing_template",
+  "base": "#minecraft:enchantable/fishing",
+  "addition": "cobblemon:ancient_ivory_ball",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:ancient_ivory_rod"
+  }
+}

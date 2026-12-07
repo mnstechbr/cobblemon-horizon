@@ -1,0 +1,21 @@
+{
+  "type": "cobblemon:cooking_pot",
+  "group": "iv_candy",
+  "category": "misc",
+  "key": {
+    "G": "cobblemon:grepa_berry",
+    "H": "minecraft:honeycomb",
+    "E": "cobblemon:exp_candy_xl"
+  },
+  "pattern": [
+    "GHG",
+    "HEH",
+    "GHG"
+  ],
+  "result": {
+    "count": 3,
+    "id": "cobblemon:courage_candy"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:wolf",
+  "sounds": {
+    "ambient": "cobblemon:pokemon.maushold.ambient"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    "cobblemon:hearty_grains",
+    "cobblemon:hearty_grains",
+    "minecraft:honey_bottle",
+    "minecraft:pumpkin_seeds"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:pewter_crunchies"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

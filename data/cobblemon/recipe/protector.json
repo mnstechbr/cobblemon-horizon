@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " B ",
+    "SCS",
+    "B B"
+  ],
+  "key": {
+    "B": "#c:bricks/normal",
+    "S": "minecraft:armadillo_scute",
+    "C": "#c:ingots/copper"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:protector"
+  }
+}

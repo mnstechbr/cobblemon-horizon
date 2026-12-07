@@ -1,0 +1,16 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    "minecraft:potato",
+    "minecraft:beetroot",
+    "minecraft:honey_bottle",
+    "minecraft:sugar"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:old_gateau"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

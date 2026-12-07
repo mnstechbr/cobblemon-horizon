@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "adorn:shelf",
+  "pattern": [
+    "---",
+    "/ /"
+  ],
+  "key": {
+    "-": "cobblemon:saccharine_slab",
+    "/": "#c:rods/wooden"
+  },
+  "result": {
+    "count": 3,
+    "id": "adorn:cobblemon/saccharine_shelf"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "adorn"
+    }
+  ]
+}

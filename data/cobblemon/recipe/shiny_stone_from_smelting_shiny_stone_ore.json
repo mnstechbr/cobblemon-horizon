@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "group": "shiny_stone",
+  "ingredient": "cobblemon:shiny_stone_ore",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:shiny_stone"
+  },
+  "experience": 0.2,
+  "cookingtime": 200
+}

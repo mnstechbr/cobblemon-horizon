@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "plaque_redye",
+  "ingredients": [
+    "#cobblemon:plaques",
+    "#c:dyes/pink"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:pink_plaque"
+  }
+}

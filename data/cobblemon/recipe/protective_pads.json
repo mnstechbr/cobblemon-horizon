@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WW ",
+    "WHI",
+    " IW"
+  ],
+  "key": {
+    "W": "#minecraft:wool",
+    "I": "#c:ingots/iron",
+    "H": "minecraft:rabbit_hide"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:protective_pads"
+  }
+}

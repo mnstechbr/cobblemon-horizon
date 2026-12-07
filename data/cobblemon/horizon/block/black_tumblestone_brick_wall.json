@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:cobblestone_wall",
+  "properties": {
+    "hardness": 1.0
+  },
+  "item": true
+}

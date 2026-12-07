@@ -1,0 +1,35 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:ruins/meteor_battleground_ruins_floor2a",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:ruins/meteor_battleground_ruins",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:ruins/meteor_battleground_ruins_floor2b",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:ruins/meteor_battleground_ruins",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:ruins/meteor_battleground_ruins_floor2c",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "apply_waterlogging",
+        "processors": "cobblemon:ruins/meteor_battleground_ruins",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

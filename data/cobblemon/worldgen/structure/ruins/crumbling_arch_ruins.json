@@ -1,0 +1,20 @@
+{
+  "biomes": "#cobblemon:is_cave",
+  "spawn_overrides": {},
+  "type": "minecraft:jigsaw",
+  "start_pool": "minecraft:empty",
+  "size": 7,
+  "step": "underground_structures",
+  "start_height": {
+    "type": "minecraft:uniform",
+    "max_inclusive": {
+      "absolute": 10
+    },
+    "min_inclusive": {
+      "absolute": -37
+    }
+  },
+  "max_distance_from_center": 100,
+  "use_expansion_hack": true,
+  "terrain_adaptation": "none"
+}

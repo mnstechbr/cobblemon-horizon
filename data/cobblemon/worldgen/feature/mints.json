@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:simple_random_selector",
+  "features": [
+    {
+      "feature": "cobblemon:red_mint",
+      "placement": []
+    },
+    {
+      "feature": "cobblemon:blue_mint",
+      "placement": []
+    },
+    {
+      "feature": "cobblemon:cyan_mint",
+      "placement": []
+    },
+    {
+      "feature": "cobblemon:pink_mint",
+      "placement": []
+    },
+    {
+      "feature": "cobblemon:green_mint",
+      "placement": []
+    },
+    {
+      "feature": "cobblemon:white_mint",
+      "placement": []
+    }
+  ]
+}

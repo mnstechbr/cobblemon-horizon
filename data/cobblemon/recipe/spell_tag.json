@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:ink_sac",
+    "minecraft:paper",
+    "cobblemon:ghost_gem"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:spell_tag"
+  }
+}

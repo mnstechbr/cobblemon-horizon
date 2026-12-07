@@ -1,0 +1,29 @@
+{
+  "parent": "cobblemon:recipes/misc",
+  "rewards": {
+    "recipes": [
+      "cobblemon:relic_coin_from_pouch",
+      "cobblemon:gold_nugget_from_blasting_coin",
+      "cobblemon:gold_nugget_from_smelting_coin"
+    ]
+  },
+  "criteria": {
+    "has_pouch": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:relic_coin_pouch"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_pouch"
+    ]
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:oak_sign",
+  "item": true,
+  "components": {
+    "minecraft:max_stack_size": 16
+  },
+  "wood_type": "cobblemon:apricorn",
+  "wall_block": "cobblemon:apricorn_wall_sign"
+}

@@ -1,0 +1,17 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    "#cobblemon:berries",
+    "#cobblemon:berries",
+    "#cobblemon:berries",
+    "minecraft:stick",
+    "minecraft:sugar"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:candied_berry"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

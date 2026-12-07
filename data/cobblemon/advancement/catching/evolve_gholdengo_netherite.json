@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:pokemon_model"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.evolve_gholdengo_netherite"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.evolve_gholdengo_netherite.description"
+    },
+    "hidden": true,
+    "frame": "challenge"
+  },
+  "parent": "cobblemon:catching/first_evolution",
+  "criteria": {
+    "evolve_gholdengo_netherite": {
+      "trigger": "cobblemon:aspects_collected",
+      "conditions": {
+        "species": "cobblemon:gholdengo",
+        "aspects": [
+          "netherite-coating-full"
+        ]
+      }
+    }
+  }
+}

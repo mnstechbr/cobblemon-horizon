@@ -1,0 +1,50 @@
+{
+  "parent": "cobblemon:recipes/balls",
+  "criteria": {
+    "has_black_apricorn": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:black_apricorn"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_green_apricorn": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:green_apricorn"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "cobblemon:dusk_ball"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_black_apricorn",
+      "has_the_recipe"
+    ],
+    [
+      "has_green_apricorn",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "cobblemon:dusk_ball"
+    ]
+  }
+}

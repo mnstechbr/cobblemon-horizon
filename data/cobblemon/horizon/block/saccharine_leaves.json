@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:oak_leaves",
+  "properties": {
+    "hardness": 0.2,
+    "occludes": false,
+    "random_ticks": true
+  },
+  "state_properties": {
+    "age": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  },
+  "default_state": {
+    "age": "0"
+  },
+  "item": true
+}

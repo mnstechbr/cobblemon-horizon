@@ -15,4 +15,14 @@ Também dá para abrir uma issue direto aqui: **Issues → New issue**.
 In game, press **Esc** and click **Report a bug** in the bottom-left corner. The mod uploads the game log and opens
 this page prefilled. You only need a GitHub account. You can also open an issue here directly.
 
-Este repositório é só para bugs; o código não fica aqui. / This repository only tracks bugs; the source is not here.
+## Código / Source
+
+Licença MPL 2.0, a mesma do Cobblemon (veja `LICENSE`). / Licensed under MPL 2.0, like Cobblemon (see `LICENSE`).
+
+- `src/`: o mod em Rust / the Rust mod.
+- `assets/`, `data/`: recursos convertidos do Cobblemon 1.8.4 / resources converted from Cobblemon 1.8.4.
+- `tools/`: scripts Python que geram os dados a partir do Cobblemon original. Eles leem uma pasta `java-original` ao lado desta:
+  / Python scripts that generate the data from the original Cobblemon. They read a `java-original` folder next to this one:
+  `git clone --depth 1 --branch 1.8.4 https://gitlab.com/cable-mc/cobblemon.git ../java-original`
+
+Build: `horizon-launcher native-build . --trust-native-code`

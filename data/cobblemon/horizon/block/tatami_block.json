@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:short_grass",
+  "properties": {
+    "hardness": 0.1,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north"
+  },
+  "item": true
+}

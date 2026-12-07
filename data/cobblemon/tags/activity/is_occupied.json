@@ -1,0 +1,21 @@
+{
+  "values": [
+    "minecraft:fight",
+    {
+      "id": "cobblemon:pokemon_sleeping",
+      "required": false
+    },
+    {
+      "id": "cobblemon:pokemon_grow_crop",
+      "required": false
+    },
+    {
+      "id": "cobblemon:pokemon_pollination",
+      "required": false
+    },
+    {
+      "id": "cobblemon:battling",
+      "required": false
+    }
+  ]
+}

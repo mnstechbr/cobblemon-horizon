@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "held_orbs",
+  "pattern": [
+    "GTA",
+    "TET",
+    "ATG"
+  ],
+  "key": {
+    "A": "minecraft:golden_apple",
+    "T": "minecraft:tinted_glass",
+    "E": "minecraft:ender_pearl",
+    "G": "minecraft:ghast_tear"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:life_orb"
+  }
+}

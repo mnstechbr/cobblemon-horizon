@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "group": "sun_stone",
+  "ingredient": "cobblemon:terracotta_sun_stone_ore",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:sun_stone"
+  },
+  "experience": 0.2,
+  "cookingtime": 200
+}

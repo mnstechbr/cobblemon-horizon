@@ -1,0 +1,16 @@
+{
+  "feature": "cobblemon:berry_grove/kebia_berry",
+  "placement": [
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 488
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:heightmap",
+      "heightmap": "MOTION_BLOCKING_NO_LEAVES"
+    }
+  ]
+}

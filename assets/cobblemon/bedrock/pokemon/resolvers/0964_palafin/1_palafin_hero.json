@@ -1,0 +1,29 @@
+{
+  "species": "cobblemon:palafin",
+  "order": 1,
+  "variations": [
+    {
+      "aspects": ["hero-form"],
+      "poser": "cobblemon:palafin_hero",
+      "model": "cobblemon:palafin_hero.geo",
+      "texture": "cobblemon:textures/pokemon/0964_palafin/palafin_hero.png",
+      "layers": []
+    },
+    {
+      "aspects": ["hero-form", "shiny"],
+      "texture": "cobblemon:textures/pokemon/0964_palafin/palafin_hero_shiny.png"
+    },
+	    {
+      "aspects": [
+        "alpha_eyes", "hero-form"
+      ],
+      "layers": [
+        {
+          "name": "alpha_eyes",
+          "texture": "cobblemon:textures/pokemon/0964_palafin/palafin_hero_alpha.png",
+          "emissive": true
+        }
+      ]
+    }
+  ]
+}

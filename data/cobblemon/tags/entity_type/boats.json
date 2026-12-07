@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "cobblemon:boat",
+      "required": false
+    },
+    {
+      "id": "cobblemon:chest_boat",
+      "required": false
+    }
+  ]
+}

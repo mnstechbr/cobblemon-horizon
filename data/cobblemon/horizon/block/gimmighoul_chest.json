@@ -1,0 +1,77 @@
+{
+  "template": "minecraft:heavy_core",
+  "properties": {
+    "occludes": false,
+    "hardness": 2.5,
+    "explosion_resistance": 2.5,
+    "map_color": 13,
+    "sounds": "minecraft:oak_planks",
+    "requires_tool": false
+  },
+  "item": true,
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [
+          0.0,
+          0.0,
+          0.0625,
+          1.0,
+          1.0,
+          0.75
+        ]
+      ],
+      "east": [
+        [
+          0.25,
+          0.0,
+          0.0,
+          0.9375,
+          1.0,
+          1.0
+        ]
+      ],
+      "south": [
+        [
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          0.9375
+        ]
+      ],
+      "west": [
+        [
+          0.0625,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "south",
+    "open": "false"
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "south",
+        "west",
+        "north",
+        "east"
+      ]
+    },
+    "open": {
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cobblemon:remedy",
+    "#cobblemon:remedy_berries"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:fine_remedy"
+  }
+}

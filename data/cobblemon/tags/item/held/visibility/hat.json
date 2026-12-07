@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:banners",
+    "cobblemon:rocky_helmet",
+    "cobblemon:exp_share",
+    "cobblemon:kings_rock",
+    "cobblemon:choice_band",
+    "cobblemon:focus_band",
+    "cobblemon:muscle_band",
+    "cobblemon:covert_cloak",
+    "cobblemon:shell_helmet",
+    "cobblemon:galarica_wreath",
+    "cobblemon:never_melt_ice"
+  ]
+}

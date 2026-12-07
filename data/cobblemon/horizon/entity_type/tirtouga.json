@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:wolf",
+  "sounds": {
+    "ambient": "cobblemon:pokemon.tirtouga.ambient",
+    "hurt": "cobblemon:pokemon.tirtouga.cry",
+    "death": "cobblemon:pokemon.tirtouga.cry"
+  }
+}

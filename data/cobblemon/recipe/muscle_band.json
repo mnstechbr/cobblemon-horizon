@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LIL",
+    "D I",
+    "LDL"
+  ],
+  "key": {
+    "L": "#c:leathers",
+    "D": "#c:dusts/redstone",
+    "I": "#c:ingots/gold"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:muscle_band"
+  }
+}

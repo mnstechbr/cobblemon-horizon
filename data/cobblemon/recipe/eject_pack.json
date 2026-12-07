@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "WBW",
+    "LRL"
+  ],
+  "key": {
+    "W": "#minecraft:wool",
+    "L": "#c:leathers",
+    "B": "cobblemon:eject_button",
+    "R": "#c:dusts/redstone"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:eject_pack"
+  }
+}

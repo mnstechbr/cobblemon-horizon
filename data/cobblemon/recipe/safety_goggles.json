@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "S S",
+    "GGG"
+  ],
+  "key": {
+    "G": "#c:gems/amethyst",
+    "S": "minecraft:turtle_scute"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:safety_goggles"
+  }
+}

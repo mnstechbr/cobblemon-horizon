@@ -1,0 +1,11 @@
+generic/heal_circles.particle.json: no texture blocks/wool_colored_white, missing texture drawn
+generic/heal_sparkles.particle.json: no texture blocks/wool_colored_white, missing texture drawn
+metal_sparks.particle.json: no texture blocks/wool_colored_white, missing texture drawn
+pokemon/greninja/greninja_cloud.particle.json: no texture particle/vanilla/big_smoke_white, missing texture drawn
+pokemon/greninja/greninja_cloud_fade.particle.json: no texture particle/vanilla/big_smoke_white, missing texture drawn
+pokemon/greninja/greninja_smoke.particle.json: no texture particle/vanilla/generic, missing texture drawn
+pokemon/torkoal/torkoal_particle_handler.particle.json: no texture blocks/wool_colored_white, missing texture drawn
+shiny_sparkle_ambient.particle.json: no texture shine_sparkle_white, missing texture drawn
+tailflame_large.particle.json: no texture tailflame, missing texture drawn
+tailflame_medium.particle.json: no texture tailflame, missing texture drawn
+tailflame_small.particle.json: no texture tailflame, missing texture drawn

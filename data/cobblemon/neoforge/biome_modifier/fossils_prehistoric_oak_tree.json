@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_block/oak_log",
+  "features": "cobblemon:fossils/prehistoric_oak_tree",
+  "step": "lakes"
+}

@@ -1,0 +1,13 @@
+{
+  "asset_id": "cobblemon:premonition",
+  "width": 2,
+  "height": 1,
+  "title": {
+    "translate": "painting.cobblemon.premonition.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.cobblemon.premonition.author",
+    "color": "gray"
+  }
+}

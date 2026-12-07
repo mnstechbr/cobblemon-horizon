@@ -1,0 +1,103 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:green_apricorn_seed"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.plant_all_apricorn_sprouts"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.plant_all_apricorn_sprouts.description"
+    },
+    "frame": "goal"
+  },
+  "parent": "cobblemon:agriculture/harvest_apricorn",
+  "criteria": {
+    "place_black": {
+      "conditions": {
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "cobblemon:black_apricorn_sapling"
+        }
+      },
+      "trigger": "minecraft:placed_block"
+    },
+    "place_blue": {
+      "conditions": {
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "cobblemon:blue_apricorn_sapling"
+        }
+      },
+      "trigger": "minecraft:placed_block"
+    },
+    "place_green": {
+      "conditions": {
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "cobblemon:green_apricorn_sapling"
+        }
+      },
+      "trigger": "minecraft:placed_block"
+    },
+    "place_pink": {
+      "conditions": {
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "cobblemon:pink_apricorn_sapling"
+        }
+      },
+      "trigger": "minecraft:placed_block"
+    },
+    "place_red": {
+      "conditions": {
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "cobblemon:red_apricorn_sapling"
+        }
+      },
+      "trigger": "minecraft:placed_block"
+    },
+    "place_white": {
+      "conditions": {
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "cobblemon:white_apricorn_sapling"
+        }
+      },
+      "trigger": "minecraft:placed_block"
+    },
+    "place_yellow": {
+      "conditions": {
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "cobblemon:yellow_apricorn_sapling"
+        }
+      },
+      "trigger": "minecraft:placed_block"
+    }
+  },
+  "requirements": [
+    [
+      "place_black"
+    ],
+    [
+      "place_blue"
+    ],
+    [
+      "place_green"
+    ],
+    [
+      "place_pink"
+    ],
+    [
+      "place_red"
+    ],
+    [
+      "place_white"
+    ],
+    [
+      "place_yellow"
+    ]
+  ]
+}

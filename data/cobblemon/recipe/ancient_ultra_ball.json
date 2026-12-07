@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "ultra_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:yellow_apricorn",
+    "l": "cobblemon:tumblestone",
+    "c": "#cobblemon:tier_3_poke_ball_materials",
+    "r": "cobblemon:tumblestone",
+    "b": "cobblemon:black_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:ancient_ultra_ball"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:stone_button",
+  "properties": {
+    "occludes": false
+  },
+  "item": true
+}

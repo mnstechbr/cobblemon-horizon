@@ -1,0 +1,18 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "foods",
+  "ingredients": [
+    [
+      "minecraft:apple",
+      "#cobblemon:apples"
+    ],
+    "minecraft:sugar",
+    "minecraft:stick"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:candied_apple"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "ev_feather_items",
+  "ingredients": [
+    "minecraft:feather",
+    "minecraft:feather",
+    "minecraft:feather",
+    "cobblemon:cyan_mint_leaf"
+  ],
+  "result": {
+    "count": 3,
+    "id": "cobblemon:genius_feather"
+  }
+}

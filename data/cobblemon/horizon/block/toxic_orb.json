@@ -1,0 +1,47 @@
+{
+  "template": "minecraft:heavy_core",
+  "shapes": {
+    "default": [
+      [
+        0.3125,
+        0.625,
+        0.3125,
+        0.6875,
+        1,
+        0.6875
+      ]
+    ]
+  },
+  "properties": {
+    "occludes": false,
+    "requires_tool": false,
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:glass",
+    "map_color": 0
+  },
+  "state_properties": {
+    "face": {
+      "type": "enum",
+      "values": [
+        "ceiling",
+        "floor",
+        "wall"
+      ]
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "face": "ceiling",
+    "facing": "north"
+  },
+  "item": true
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "cobblemon:sky_tumblestone_bricks",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:chiseled_sky_tumblestone_bricks"
+  }
+}

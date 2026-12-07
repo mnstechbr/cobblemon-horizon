@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "plaque",
+  "pattern": [
+    "CC",
+    "ID",
+    "II"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "C": "#c:chains",
+    "D": "#c:dyes/light_gray"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:light_gray_plaque"
+  }
+}

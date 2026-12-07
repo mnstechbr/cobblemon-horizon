@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:stone_slab",
+  "properties": {
+    "hardness": 1.0
+  },
+  "item": true
+}

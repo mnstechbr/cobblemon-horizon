@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:has_ore/ore_sun_stone_rare",
+  "features": "cobblemon:ore/sun_stone_upper_rare",
+  "step": "underground_ores"
+}

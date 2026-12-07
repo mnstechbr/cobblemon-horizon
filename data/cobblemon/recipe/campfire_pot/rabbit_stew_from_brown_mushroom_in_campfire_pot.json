@@ -1,0 +1,18 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "group": "rabbit_stew",
+  "category": "foods",
+  "ingredients": [
+    "minecraft:baked_potato",
+    "minecraft:cooked_rabbit",
+    "minecraft:bowl",
+    "minecraft:carrot",
+    "minecraft:brown_mushroom"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:rabbit_stew"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

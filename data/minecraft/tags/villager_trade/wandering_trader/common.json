@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "cobblemon:wandering_trader/0/0",
+    "cobblemon:wandering_trader/0/1",
+    "cobblemon:wandering_trader/0/2",
+    "cobblemon:wandering_trader/0/3",
+    "cobblemon:wandering_trader/0/4"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:template",
+  "templates": [
+    {
+      "data": {
+        "id": "cobblemon:ruins/rooted_arch"
+      },
+      "weight": 1
+    }
+  ],
+  "processors": "cobblemon:ruins/rooted_arch_ruins"
+}

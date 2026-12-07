@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "GSG",
+    "SGS"
+  ],
+  "key": {
+    "C": "minecraft:chiseled_sandstone",
+    "G": "#c:raw_materials/gold",
+    "S": "minecraft:sandstone"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:kings_rock"
+  }
+}

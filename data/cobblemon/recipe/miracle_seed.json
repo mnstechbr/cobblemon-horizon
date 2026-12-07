@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "miracle_seed",
+  "pattern": [
+    " S ",
+    "SLS",
+    " S "
+  ],
+  "key": {
+    "S": "#c:seeds",
+    "L": "cobblemon:grass_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:miracle_seed"
+  }
+}

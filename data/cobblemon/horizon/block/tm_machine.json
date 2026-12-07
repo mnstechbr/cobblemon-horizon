@@ -1,0 +1,79 @@
+{
+  "template": "minecraft:heavy_core",
+  "shapes": {
+    "properties": [
+      "open"
+    ],
+    "values": {
+      "true": [
+        [
+          0,
+          0,
+          0,
+          1,
+          0.3125,
+          1
+        ]
+      ],
+      "false": [
+        [
+          0,
+          0,
+          0,
+          1,
+          0.375,
+          1
+        ]
+      ]
+    },
+    "default": [
+      [
+        0,
+        0,
+        0,
+        1,
+        0.375,
+        1
+      ]
+    ]
+  },
+  "properties": {
+    "hardness": 2.0,
+    "occludes": false,
+    "requires_tool": false,
+    "explosion_resistance": 2.0,
+    "sounds": "minecraft:iron_block",
+    "map_color": 27
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "empty": {
+      "type": "boolean"
+    },
+    "open": {
+      "type": "boolean"
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "dispensed": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "empty": "false",
+    "open": "false",
+    "active": "false",
+    "dispensed": "false"
+  },
+  "item": true
+}

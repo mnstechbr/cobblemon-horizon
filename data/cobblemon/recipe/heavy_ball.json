@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "apricorn_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:black_apricorn",
+    "l": "cobblemon:blue_apricorn",
+    "c": "#cobblemon:tier_2_poke_ball_materials",
+    "r": "cobblemon:blue_apricorn",
+    "b": "cobblemon:black_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:heavy_ball"
+  }
+}

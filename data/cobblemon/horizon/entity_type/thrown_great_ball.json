@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "cobblemon:great_ball",
+  "damage": 0
+}

@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:oak_door",
+  "properties": {
+    "hardness": 3.0,
+    "occludes": false
+  },
+  "item": true
+}

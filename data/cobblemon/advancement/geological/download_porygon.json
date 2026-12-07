@@ -1,0 +1,64 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:upgrade"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.download_porygon"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.download_porygon.description"
+    },
+    "hidden": true
+  },
+  "parent": "cobblemon:geological/obtain_tm",
+  "criteria": {
+    "upgrade": {
+      "trigger": "minecraft:item_used_on_block",
+      "conditions": {
+        "location": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:match_block",
+              "blocks": "cobblemon:monitor"
+            },
+            {
+              "type": "minecraft:match_tool",
+              "predicate": {
+                "items": "cobblemon:upgrade"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "dubious": {
+      "trigger": "minecraft:item_used_on_block",
+      "conditions": {
+        "location": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:match_block",
+              "blocks": "cobblemon:monitor"
+            },
+            {
+              "type": "minecraft:match_tool",
+              "predicate": {
+                "items": "cobblemon:dubious_disc"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "upgrade",
+      "dubious"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

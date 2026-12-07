@@ -1,0 +1,35 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:ruins/old_gardens_ruins_lwall3_1",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:ruins/old_garden_ruins_pieces",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:ruins/old_gardens_ruins_lwall3_2",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:ruins/old_garden_ruins_pieces",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "location": "cobblemon:ruins/old_gardens_ruins_lwall3_3",
+        "element_type": "minecraft:single_pool_element",
+        "override_liquid_settings": "ignore_waterlogging",
+        "processors": "cobblemon:ruins/old_garden_ruins_pieces",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

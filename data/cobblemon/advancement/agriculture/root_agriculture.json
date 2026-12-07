@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:miracle_seed"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.root_agriculture"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.root_agriculture.description"
+    },
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "parent": "cobblemon:root",
+  "criteria": {
+    "check_inv": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#cobblemon:plants"
+          }
+        ]
+      }
+    }
+  }
+}

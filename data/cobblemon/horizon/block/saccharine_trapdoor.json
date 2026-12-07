@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:oak_trapdoor",
+  "properties": {
+    "hardness": 3.0,
+    "occludes": false
+  },
+  "item": true
+}

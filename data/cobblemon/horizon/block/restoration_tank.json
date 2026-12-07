@@ -1,0 +1,82 @@
+{
+  "template": "minecraft:amethyst_block",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 6.0,
+    "occludes": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "part": {
+      "type": "enum",
+      "values": [
+        "bottom",
+        "top"
+      ]
+    },
+    "on": {
+      "type": "boolean"
+    },
+    "triggered": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "part": "bottom",
+    "on": "false",
+    "triggered": "false"
+  },
+  "item": true,
+  "shapes": {
+    "properties": [
+      "part"
+    ],
+    "values": {
+      "top": [
+        [
+          0.0625,
+          0.0,
+          0.0625,
+          0.9375,
+          0.8125,
+          0.9375
+        ],
+        [
+          0.0,
+          0.8125,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "bottom": [
+        [
+          0.0625,
+          0.1875,
+          0.0625,
+          0.9375,
+          1.0,
+          0.9375
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.1875,
+          1.0
+        ]
+      ]
+    }
+  }
+}

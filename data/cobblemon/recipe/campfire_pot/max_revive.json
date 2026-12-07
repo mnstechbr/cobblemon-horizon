@@ -1,0 +1,15 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "medicines",
+  "ingredients": [
+    "cobblemon:revive",
+    "cobblemon:revive",
+    "cobblemon:vivichoke"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:max_revive"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

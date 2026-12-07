@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "campfire_pots",
+  "pattern": [
+    "CGC",
+    "A A",
+    "CCC"
+  ],
+  "key": {
+    "C": "#c:ingots/copper",
+    "G": "minecraft:glass",
+    "A": "cobblemon:blue_apricorn"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:campfire_pot_blue"
+  }
+}

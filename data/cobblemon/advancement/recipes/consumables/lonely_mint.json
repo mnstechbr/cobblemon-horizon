@@ -1,0 +1,50 @@
+{
+  "parent": "cobblemon:recipes/consumables",
+  "criteria": {
+    "has_benefit_mint": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:red_mint_leaf"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_detriment_mint": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:blue_mint_leaf"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "cobblemon:lonely_mint"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_benefit_mint",
+      "has_the_recipe"
+    ],
+    [
+      "has_detriment_mint",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "cobblemon:lonely_mint"
+    ]
+  }
+}

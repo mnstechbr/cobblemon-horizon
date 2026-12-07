@@ -1,0 +1,13 @@
+{
+  "asset_id": "cobblemon:slumber",
+  "width": 3,
+  "height": 2,
+  "title": {
+    "translate": "painting.cobblemon.slumber.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.cobblemon.slumber.author",
+    "color": "gray"
+  }
+}

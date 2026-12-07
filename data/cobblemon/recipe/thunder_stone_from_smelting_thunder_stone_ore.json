@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "group": "thunder_stone",
+  "ingredient": "cobblemon:thunder_stone_ore",
+  "result": {
+    "count": 1,
+    "id": "cobblemon:thunder_stone"
+  },
+  "experience": 0.2,
+  "cookingtime": 200
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:is_savanna",
+  "features": "cobblemon:berry_grove/payapa_berry_is_savanna",
+  "step": "vegetal_decoration"
+}

@@ -1,0 +1,21 @@
+{
+  "type": "cobblemon:cooking_pot",
+  "category": "foods",
+  "key": {
+    "M": "#c:drinks/milk",
+    "S": "minecraft:sugar",
+    "E": "minecraft:egg",
+    "W": "minecraft:wheat"
+  },
+  "pattern": [
+    "MMM",
+    "SES",
+    "WWW"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:cake"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

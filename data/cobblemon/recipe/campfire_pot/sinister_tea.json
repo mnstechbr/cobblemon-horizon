@@ -1,0 +1,24 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "category": "complex_dishes",
+  "group": "sinister_tea",
+  "ingredients": [
+    "minecraft:bowl",
+    "minecraft:bowl",
+    "minecraft:bowl",
+    [
+      "minecraft:water_bucket",
+      "#c:drinks/milk"
+    ]
+  ],
+  "result": {
+    "count": 3,
+    "id": "cobblemon:sinister_tea"
+  },
+  "seasoningTag": "cobblemon:recipe_filters/tea_seasoning",
+  "seasoningProcessors": [
+    "ingredient",
+    "food_colour",
+    "mob_effects"
+  ]
+}

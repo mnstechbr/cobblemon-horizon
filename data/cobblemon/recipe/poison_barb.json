@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "  G",
+    " I ",
+    "I  "
+  ],
+  "key": {
+    "G": "cobblemon:poison_gem",
+    "I": "#c:ingots/iron"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:poison_barb"
+  }
+}

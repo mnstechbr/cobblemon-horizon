@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "basic_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:green_apricorn",
+    "l": "cobblemon:green_apricorn",
+    "c": "#cobblemon:tier_1_poke_ball_materials",
+    "r": "cobblemon:green_apricorn",
+    "b": "cobblemon:green_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:verdant_ball"
+  }
+}

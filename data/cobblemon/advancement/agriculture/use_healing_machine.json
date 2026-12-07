@@ -1,0 +1,34 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:healing_machine"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.use_healing_machine"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.use_healing_machine.description"
+    },
+    "frame": "task"
+  },
+  "parent": "cobblemon:agriculture/use_revive",
+  "criteria": {
+    "use_healing_machine": {
+      "trigger": "minecraft:any_block_use",
+      "conditions": {
+        "location": {
+          "type": "minecraft:location_check",
+          "predicate": {
+            "block": {
+              "blocks": "cobblemon:healing_machine",
+              "state": {
+                "charge": "6"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "sends_telemetry_event": false
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "cyan_mints",
+  "key": {
+    "#": "cobblemon:cyan_mint_leaf",
+    "W": "cobblemon:pink_mint_leaf"
+  },
+  "pattern": [
+    "##",
+    "#W"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:rash_mint"
+  }
+}

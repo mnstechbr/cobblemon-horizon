@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "basic_ancient_balls",
+  "pattern": [
+    " t ",
+    "lcr",
+    " b "
+  ],
+  "key": {
+    "t": "cobblemon:green_apricorn",
+    "l": "cobblemon:tumblestone",
+    "c": "#cobblemon:tier_1_poke_ball_materials",
+    "r": "cobblemon:tumblestone",
+    "b": "cobblemon:green_apricorn"
+  },
+  "result": {
+    "count": 4,
+    "id": "cobblemon:ancient_verdant_ball"
+  }
+}

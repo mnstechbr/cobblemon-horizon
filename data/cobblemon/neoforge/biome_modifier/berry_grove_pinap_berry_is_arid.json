@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:is_arid",
+  "features": "cobblemon:berry_grove/pinap_berry_is_arid",
+  "step": "vegetal_decoration"
+}

@@ -1,0 +1,84 @@
+{
+  "template": "minecraft:amethyst_cluster",
+  "properties": {
+    "requires_tool": false,
+    "random_ticks": true,
+    "hardness": 1.5,
+    "explosion_resistance": 1.5,
+    "light": 0,
+    "map_color": 51,
+    "occludes": false,
+    "push_reaction": "POPPED"
+  },
+  "default_state": {
+    "facing": "down"
+  },
+  "item": true,
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "up": [
+        [
+          0.1875,
+          0.0,
+          0.1875,
+          0.8125,
+          0.25,
+          0.8125
+        ]
+      ],
+      "down": [
+        [
+          0.1875,
+          0.75,
+          0.1875,
+          0.8125,
+          1.0,
+          0.8125
+        ]
+      ],
+      "north": [
+        [
+          0.1875,
+          0.1875,
+          0.75,
+          0.8125,
+          0.8125,
+          1.0
+        ]
+      ],
+      "south": [
+        [
+          0.1875,
+          0.1875,
+          0.0,
+          0.8125,
+          0.8125,
+          0.25
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          0.1875,
+          0.1875,
+          0.25,
+          0.8125,
+          0.8125
+        ]
+      ],
+      "west": [
+        [
+          0.75,
+          0.1875,
+          0.1875,
+          1.0,
+          0.8125,
+          0.8125
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "cobblemon:cooking_pot_shapeless",
+  "group": "ev_mochi",
+  "category": "misc",
+  "ingredients": [
+    "cobblemon:hearty_grains",
+    "minecraft:honey_bottle",
+    "cobblemon:enigma_berry"
+  ],
+  "result": {
+    "count": 3,
+    "id": "cobblemon:fresh_start_mochi"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

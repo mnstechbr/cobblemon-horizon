@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:crushing",
+  "ingredients": [
+    {
+      "item": "cobblemon:electric_gem_block"
+    }
+  ],
+  "processing_time": 150,
+  "results": [
+    {
+      "count": 1,
+      "id": "cobblemon:electric_gem"
+    },
+    {
+      "chance": 0.5,
+      "id": "cobblemon:electric_gem"
+    }
+  ]
+}

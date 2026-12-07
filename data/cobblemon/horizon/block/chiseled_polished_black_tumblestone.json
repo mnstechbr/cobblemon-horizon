@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 1.0
+  },
+  "item": true
+}

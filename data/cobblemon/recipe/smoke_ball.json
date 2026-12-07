@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "held_orbs",
+  "pattern": [
+    "ATM",
+    "TET",
+    "MTA"
+  ],
+  "key": {
+    "A": "#c:gems/amethyst",
+    "T": "minecraft:tinted_glass",
+    "E": "minecraft:ender_pearl",
+    "M": "minecraft:phantom_membrane"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:smoke_ball"
+  }
+}

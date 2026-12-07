@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "InI",
+    "INI"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "n": "#c:nuggets/iron",
+    "N": "minecraft:note_block"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:metronome"
+  }
+}

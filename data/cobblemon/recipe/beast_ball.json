@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GEG",
+    "EDE",
+    "GEG"
+  ],
+  "key": {
+    "G": "#c:ingots/gold",
+    "E": "minecraft:echo_shard",
+    "D": "#cobblemon:tier_4_poke_ball_materials"
+  },
+  "result": {
+    "count": 8,
+    "id": "cobblemon:beast_ball"
+  }
+}

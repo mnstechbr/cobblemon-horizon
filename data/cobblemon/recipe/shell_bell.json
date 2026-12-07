@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:nautilus_shell",
+    "#c:gems/prismarine",
+    "#c:ingots/iron"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:shell_bell"
+  }
+}

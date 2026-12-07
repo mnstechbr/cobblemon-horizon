@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:wolf",
+  "sounds": {
+    "ambient": "cobblemon:pokemon.runerigus.ambient",
+    "hurt": "cobblemon:pokemon.runerigus.cry",
+    "death": "cobblemon:pokemon.runerigus.cry"
+  }
+}

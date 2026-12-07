@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "cracked_pot",
+  "pattern": [
+    "CN ",
+    "CCG",
+    "GG "
+  ],
+  "key": {
+    "G": "#c:ingots/gold",
+    "N": "#c:nuggets/gold",
+    "C": "minecraft:clay_ball"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:cracked_pot"
+  }
+}

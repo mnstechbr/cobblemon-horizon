@@ -1,0 +1,60 @@
+{
+  "template": "minecraft:stone",
+  "shapes": {
+    "default": [
+      [
+        0.25,
+        0,
+        0.25,
+        0.75,
+        0.0625,
+        0.75
+      ]
+    ]
+  },
+  "properties": {
+    "requires_tool": false,
+    "occludes": false,
+    "random_ticks": true
+  },
+  "state_properties": {
+    "age": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ]
+    },
+    "rooted": {
+      "type": "boolean"
+    },
+    "mulch": {
+      "type": "enum",
+      "values": [
+        "coarse",
+        "growth",
+        "humid",
+        "loamy",
+        "peat",
+        "rich",
+        "sandy",
+        "surprise",
+        "none"
+      ]
+    },
+    "generated": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "age": "0",
+    "rooted": "false",
+    "mulch": "none",
+    "generated": "false"
+  },
+  "item": true
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "ev_power_items",
+  "pattern": [
+    "MCD",
+    "C C",
+    "DCM"
+  ],
+  "key": {
+    "M": "cobblemon:cyan_mint_leaf",
+    "C": "#c:concretes",
+    "D": "#c:gems/diamond"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:power_lens"
+  }
+}

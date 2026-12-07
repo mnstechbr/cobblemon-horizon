@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:is_ocean",
+  "features": "cobblemon:berry_grove/passho_berry_is_ocean",
+  "step": "vegetal_decoration"
+}

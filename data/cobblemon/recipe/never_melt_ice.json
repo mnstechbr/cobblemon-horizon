@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "never_melt_ice",
+  "pattern": [
+    " I ",
+    "III",
+    "IGI"
+  ],
+  "key": {
+    "I": [
+      "minecraft:blue_ice",
+      "minecraft:packed_ice",
+      "minecraft:ice"
+    ],
+    "G": "cobblemon:ice_gem"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:never_melt_ice"
+  }
+}

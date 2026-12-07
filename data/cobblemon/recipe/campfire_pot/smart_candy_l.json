@@ -1,0 +1,21 @@
+{
+  "type": "cobblemon:cooking_pot",
+  "group": "iv_candy",
+  "category": "misc",
+  "key": {
+    "B": "cobblemon:hondew_berry",
+    "H": "minecraft:honeycomb",
+    "E": "cobblemon:exp_candy_l"
+  },
+  "pattern": [
+    "BHB",
+    "HEH",
+    "BHB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:smart_candy"
+  },
+  "seasoningTag": "cobblemon:empty",
+  "seasoningProcessors": []
+}

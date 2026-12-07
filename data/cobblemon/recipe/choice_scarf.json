@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " WD",
+    "DSW",
+    "WD "
+  ],
+  "key": {
+    "W": "#minecraft:wool",
+    "D": "#c:gems/diamond",
+    "S": "cobblemon:silk_scarf"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:choice_scarf"
+  }
+}

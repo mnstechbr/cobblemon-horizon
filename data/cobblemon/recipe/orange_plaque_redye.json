@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "plaque_redye",
+  "ingredients": [
+    "#cobblemon:plaques",
+    "#c:dyes/orange"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon:orange_plaque"
+  }
+}

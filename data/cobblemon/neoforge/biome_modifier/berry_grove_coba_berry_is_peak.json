@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:is_peak",
+  "features": "cobblemon:berry_grove/coba_berry_is_peak",
+  "step": "vegetal_decoration"
+}

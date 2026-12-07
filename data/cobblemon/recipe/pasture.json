@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "PCP",
+    "WHW"
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "C": "cobblemon:pc",
+    "W": "#c:crops/wheat",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "count": 1,
+    "id": "cobblemon:pasture"
+  }
+}

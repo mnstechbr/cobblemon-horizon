@@ -1,0 +1,28 @@
+{
+  "species": "cobblemon:rockruff",
+  "order": 1,
+  "variations": [
+    {
+      "aspects": ["dusk-form"],
+      "poser": "cobblemon:rockruff",
+      "model": "cobblemon:rockruff.geo",
+      "texture": "cobblemon:textures/pokemon/0744_rockruff/rockruff.png",
+      "layers": []
+    },
+    {
+      "aspects": ["dusk-form", "shiny"],
+      "texture": "cobblemon:textures/pokemon/0744_rockruff/rockruff_shiny.png",
+      "layers": []
+    },
+    {
+      "aspects": ["dusk-form", "alpha_eyes"],
+      "layers": [
+        {
+          "name": "alpha_eyes",
+          "texture": "cobblemon:textures/pokemon/0744_rockruff/rockruff_alpha.png",
+          "emissive": true
+        }
+      ]
+    }
+  ]
+}

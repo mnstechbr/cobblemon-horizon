@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cobblemon:nether/is_wasteland",
+  "features": "cobblemon:habitats/strange_warped_fungal_dwellings",
+  "step": "local_modifications"
+}

@@ -1,0 +1,80 @@
+{
+  "parent": "cobblemon:recipes/campfire_pot",
+  "criteria": {
+    "has_bowl": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:bowl"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_leek": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:roasted_leek"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_stew": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon:leek_and_potato_stew"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_potato": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:baked_potato"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "cobblemon:campfire_pot/leek_and_potato_stew_in_campfire_pot"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_crafting_recipe": {
+      "conditions": {
+        "recipe": "cobblemon:leek_and_potato_stew"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_stew",
+      "has_bowl",
+      "has_leek",
+      "has_potato",
+      "has_the_recipe",
+      "has_crafting_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "cobblemon:campfire_pot/leek_and_potato_stew_in_campfire_pot"
+    ]
+  }
+}

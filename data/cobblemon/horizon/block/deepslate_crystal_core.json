@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 4.0,
+    "explosion_resistance": 10.0,
+    "random_ticks": true
+  },
+  "item": true
+}

@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "requires_tool": false,
+    "render_shape": "INVISIBLE",
+    "occludes": false
+  },
+  "state_properties": {
+    "activated_style": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    },
+    "cancels_regular_spawns": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "activated_style": "false",
+    "facing": "north",
+    "cancels_regular_spawns": "false"
+  },
+  "item": true
+}

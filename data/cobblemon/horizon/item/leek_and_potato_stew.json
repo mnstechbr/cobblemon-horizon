@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:apple",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 6,
+      "saturation": 7.2
+    }
+  },
+  "max_stack_size": 1
+}
