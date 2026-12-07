@@ -1404,11 +1404,9 @@ pub fn visuals(host: &dyn ClientHost, lights: &mut Vec<mod_api::ColoredLight>) {
     })
     .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (_, at, level, rgb, size) in found.into_iter().take(8) {
-        // shortcut: LambDynamicLights lights `level` blocks around; Horizon's soft coloured light looked far bigger at that
-        // reach, so a third of it, grown with the Pokémon's size. Tune if it reads too small next to torches.
-        let radius = (f32::from(level) / 3.0 * size.clamp(0.6, 2.0)).clamp(1.5, 16.0);
-        lights.push(mod_api::ColoredLight::new(at, rgb, radius, 0.85));
+    for (_, at, level, rgb, _) in found.into_iter().take(8) {
+        // LambDynamicLights lights `level` blocks around, as Horizon's own held-item lights (radius = level, full strength).
+        lights.push(mod_api::ColoredLight::new(at, rgb, f32::from(level).clamp(1.0, 16.0), 1.0));
     }
 }
 
