@@ -54,6 +54,7 @@ mod packs;
 mod world;
 mod toast;
 mod sound;
+mod safe_pos;
 
 use std::sync::Arc;
 

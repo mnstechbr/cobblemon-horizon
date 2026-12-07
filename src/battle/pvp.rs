@@ -625,8 +625,8 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
                     let ent = |host: &dyn ServerHost, u: &str| crate::party::sendout::entity_of(player, u).and_then(|id| host.entity(id));
                     if let (Some(ea), Some(eb)) = (ent(&*host, &ua), ent(&*host, &ub)) {
                         if let (Some(pa), Some(pb)) = (ea.position(&*host), eb.position(&*host)) {
-                            ea.teleport_to(host, pb, None);
-                            eb.teleport_to(host, pa, None);
+                            crate::safe_pos::place(host, ea, pb);
+                            crate::safe_pos::place(host, eb, pa);
                         }
                     }
                     if super::wild::opt(&f, "silent").is_none() {

@@ -217,6 +217,11 @@ pub fn sent_out(entity: u32, owner: u128) {
     o.push((entity, owner));
 }
 
+/// A sent-out (owned) Pokémon.
+pub fn owned(entity: u32) -> bool {
+    OWNED.lock().unwrap().iter().any(|&(e, _)| e == entity)
+}
+
 pub fn left(entity: u32) {
     OWNED.lock().unwrap().retain(|&(e, _)| e != entity);
     brains(|m| m.remove(&entity));

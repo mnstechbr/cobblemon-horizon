@@ -613,7 +613,7 @@ fn take(id: u32) -> Option<Capture> {
 /// The Pokémon is visible again, at `at` if given; its AI wakes unless a battle holds it.
 fn release(host: &mut dyn ServerHost, t: EntityRef, at: Option<[f64; 3]>) {
     if let Some(p) = at {
-        t.teleport_to(host, p, None);
+        crate::safe_pos::place(host, t, p);
     }
     t.set_invisible(host, false);
     t.set_silent(host, false);

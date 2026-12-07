@@ -717,6 +717,7 @@ fn land(host: &mut dyn ServerHost, f: &mut Fight) {
         let Some(m) = f.foe.iter().find(|m| m.uuid == uuid).cloned() else { continue };
         let Some(level) = host.entity(f.npc).and_then(|npc| npc.level(&*host)) else { continue };
         let Some(e) = level.spawn_mob(host, &format!("cobblemon:{}", m.species), at, SpawnReason::MobSummoned) else { continue };
+        crate::safe_pos::place(host, e, at);
         let mut nbt = Compound::new();
         nbt.insert("Tags".into(), Tag::List(vec![Tag::String(OUT_TAG.into()), Tag::String(NPC_OUT_TAG.into())]));
         e.merge_nbt(host, nbt);

@@ -528,6 +528,7 @@ fn summon(host: &mut dyn ServerHost, o: &Out) -> Option<u32> {
     // host.summon answers None from a server tick; spawn_mob works there, and the NBT merges after.
     let e = o.level.spawn_mob(host, &format!("cobblemon:{}", o.species), o.last, SpawnReason::MobSummoned)?;
     e.merge_nbt(host, nbt);
+    crate::safe_pos::place(host, e, o.last);
     // Owned Pokémon never pick fights: the wolf's target goals (owner-hurt, hurt-by, wild prey) go; follow-owner stays.
     if let Some(mob) = host.mob(e) {
         for g in mob.target_goals(&*host).unwrap_or_default() {

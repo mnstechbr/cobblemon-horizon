@@ -64,6 +64,10 @@ pub fn invulnerability(side: mod_api::LevelSide, ev: &mut mod_api::EntityInvulne
     if matches!(side, mod_api::LevelSide::Server(_)) && BATTLERS.lock().unwrap().0.contains(&(ev.entity as u32)) {
         ev.invulnerable = true;
     }
+    // PokemonEntity.isInvulnerableTo: an owned Pokémon never suffocates in a wall.
+    if matches!(side, mod_api::LevelSide::Server(_)) && ev.source.damage_type == "minecraft:in_wall" && crate::ai::owned(ev.entity as u32) {
+        ev.invulnerable = true;
+    }
 }
 
 /// TargetingConditionsMixin.test: with mobTargetInBattle off, no mob may target a battling player.

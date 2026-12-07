@@ -973,6 +973,8 @@ fn complete(host: &mut dyn ServerHost, level: LevelRef, s: &Spot, action: &Actio
     party::marks::on_spawn(&*host, level, at, &mut mon);
     adjust(&mut mon);
     let e = level.spawn_mob(host, &format!("cobblemon:{}", mon.species), at, SpawnReason::Natural)?;
+    // Not in Cobblemon (its spot checks the hitbox fits): a spot too small for the hitbox would suffocate the Pokémon.
+    crate::safe_pos::place(host, e, at);
     for &i in &s.on {
         infl[i].affect(host, level, e.id(), &mut mon);
     }
