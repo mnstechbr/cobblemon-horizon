@@ -1,0 +1,74 @@
+{
+ "portraitScale": 2.57,
+ "profileScale": 0.71,
+ "portraitTranslation": [
+  -0.24,
+  -1.84,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.71,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('budew', 'cry')",
+  "faint": "q.bedrock_primary('budew', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('budew', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT",
+    "SHOULDER_LEFT",
+    "SHOULDER_RIGHT"
+   ],
+   "condition": "!q.is_in_battle",
+   "animations": [
+    "q.bedrock('budew', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('budew', 'blink', 8, 30)",
+    "q.bedrock_quirk('budew', 'quirk_idle', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.bedrock('budew', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('budew', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "animations": [
+    "q.bedrock('budew', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('budew', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

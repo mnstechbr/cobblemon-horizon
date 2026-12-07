@@ -1,0 +1,80 @@
+{
+ "portraitScale": 0.85,
+ "profileScale": 0.45,
+ "portraitTranslation": [
+  -0.55,
+  1.45,
+  0.0
+ ],
+ "profileTranslation": [
+  0.08,
+  1.12,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('dracozolt', 'cry')"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('dracozolt', 'sleep')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracozolt', 'blink', 8, 30)"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracozolt', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracozolt', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracozolt', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracozolt', 'blink', 8, 30)"
+   ]
+  },
+  "battleidle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracozolt', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracozolt', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

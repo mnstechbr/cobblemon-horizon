@@ -1,0 +1,128 @@
+{
+ "portraitScale": 3.3,
+ "profileScale": 1.0,
+ "portraitTranslation": [
+  -0.1,
+  -2.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.25,
+  0.0
+ ],
+ "animations": {
+  "faint": "q.bedrock_primary('kricketot', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('kricketot', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('kricketot', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('kricketot', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('kricketot', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('kricketot', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('kricketot', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('kricketot', 'blink', 8, 30)"
+   ]
+  },
+  "pose4": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('kricketot', 'shoulder_left')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('kricketot', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "kricketot",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose5": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('kricketot', 'shoulder_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('kricketot', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "kricketot",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

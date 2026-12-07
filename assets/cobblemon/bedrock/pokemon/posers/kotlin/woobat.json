@@ -1,0 +1,73 @@
+{
+ "portraitScale": 1.8,
+ "profileScale": 0.75,
+ "portraitTranslation": [
+  -0.23,
+  -0.73,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.57,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('woobat', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.bedrock('woobat', 'air_idle')",
+    "q.sine_wing_flap(0.6, 0.9, -0.174533, 'y', 'left_wing', 'right_wing')"
+   ],
+   "transformedParts": [
+    {
+     "part": "woobat",
+     "position": [
+      0,
+      -4.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.bedrock('woobat', 'air_fly')",
+    "q.sine_wing_flap(0.9, 0.9, -0.244346, 'y', 'left_wing', 'right_wing')"
+   ],
+   "transformedParts": [
+    {
+     "part": "woobat",
+     "position": [
+      0,
+      -4.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

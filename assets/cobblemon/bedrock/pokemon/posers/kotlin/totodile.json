@@ -1,0 +1,235 @@
+{
+ "portraitScale": 1.4,
+ "profileScale": 0.65,
+ "portraitTranslation": [
+  -0.15,
+  0.3,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.71,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('totodile', 'cry')",
+  "faint": "q.bedrock_primary('totodile', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "sleeping": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_touching_water",
+   "animations": [
+    "q.bedrock('totodile', 'sleep')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'sleep_quirk', 60, 120)"
+   ]
+  },
+  "water_sleeping": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_touching_water",
+   "animations": [
+    "q.bedrock('totodile', 'water_sleep')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'sleep_quirk', 60, 120)"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "STAND"
+   ],
+   "condition": "!q.is_in_battle && !q.is_touching_water && !q.is_underwater",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)",
+    "q.bedrock_quirk('totodile', 'bitey_quirk', 60, 120)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK"
+   ],
+   "condition": "!q.is_touching_water && !q.is_underwater",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)"
+   ]
+  },
+  "floating": {
+   "poseTypes": [
+    "FLOAT"
+   ],
+   "condition": "q.is_underwater",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)",
+    "q.bedrock_quirk('totodile', 'bitey_quirk', 60, 120)"
+   ]
+  },
+  "swimming": {
+   "poseTypes": [
+    "SWIM"
+   ],
+   "condition": "q.is_underwater",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle && !q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)"
+   ]
+  },
+  "surface_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'surfacewater_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)",
+    "q.bedrock_quirk('totodile', 'bitey_quirk', 60, 120)"
+   ],
+   "transformedParts": [
+    {
+     "part": "totodile",
+     "position": [
+      0,
+      -10.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "surface_swim": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'surfacewater_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "totodile",
+     "position": [
+      0,
+      -10.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose9": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'shoulder_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "totodile",
+     "position": [
+      5.5,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose10": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('totodile', 'shoulder_left')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('totodile', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "totodile",
+     "position": [
+      0.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

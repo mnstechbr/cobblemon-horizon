@@ -1,0 +1,362 @@
+{
+ "portraitScale": 1.5200002,
+ "profileScale": 0.46999997,
+ "portraitTranslation": [
+  -0.28,
+  2.5300000000000047,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  1.0299999999999998,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('decidueye', 'hisuian_cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('decidueye', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('decidueye', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wing_closed_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "wing_closed_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "wing_open_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "wing_open_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "arrow",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.biped_walk(0.6662, 1.4, 'thigh_left', 'thigh_right')",
+    "q.bedrock('decidueye', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('decidueye', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wing_closed_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "wing_closed_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "wing_open_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "wing_open_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "arrow",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "hover": {
+   "poseTypes": [
+    "HOVER"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('decidueye', 'air_idle')",
+    "q.sine_wing_flap(0.6, 0.9, -0.174533, 'y', 'wing_open_left1', 'wing_open_right1')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('decidueye', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wing_closed_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "wing_closed_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "wing_open_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "wing_open_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "arrow",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "fly": {
+   "poseTypes": [
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('decidueye', 'air_fly')",
+    "q.sine_wing_flap(0.9, 0.9, -0.244346, 'y', 'wing_open_left1', 'wing_open_right1')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('decidueye', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wing_closed_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "wing_closed_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "wing_open_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "wing_open_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "arrow",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  }
+ }
+}

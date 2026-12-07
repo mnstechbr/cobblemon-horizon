@@ -1,0 +1,121 @@
+{
+ "portraitScale": 2.2,
+ "profileScale": 0.35,
+ "portraitTranslation": [
+  -2.5,
+  2.4,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  1.2,
+  -6.0
+ ],
+ "animations": {
+  "faint": "q.bedrock_primary('walkingwake', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('walkingwake', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_touching_water",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('walkingwake', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('walkingwake', 'blink', 8, 30)"
+   ]
+  },
+  "waterstanding": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "q.is_touching_water",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('walkingwake', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('walkingwake', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "walkingwake",
+     "position": [
+      0,
+      -6.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "!q.is_touching_water",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('walkingwake', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('walkingwake', 'blink', 8, 30)"
+   ]
+  },
+  "waterwalk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "q.is_touching_water",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('walkingwake', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('walkingwake', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "walkingwake",
+     "position": [
+      0,
+      -6.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

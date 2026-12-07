@@ -1,0 +1,134 @@
+{
+ "portraitScale": 2.0,
+ "profileScale": 0.75,
+ "portraitTranslation": [
+  -0.15,
+  -0.65,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.6,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('wooper', 'cry')",
+  "faint": "q.bedrock_primary('wooper', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('wooper', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('wooper', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wooper', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('wooper', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wooper', 'blink', 8, 30)"
+   ]
+  },
+  "pose3": {
+   "poseTypes": [
+    "FLOAT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('wooper', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wooper', 'blink', 8, 30)"
+   ]
+  },
+  "pose4": {
+   "poseTypes": [
+    "SWIM"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('wooper', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wooper', 'blink', 8, 30)"
+   ]
+  },
+  "pose5": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('wooper', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wooper', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wooper",
+     "position": [
+      2.5,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose6": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('wooper', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wooper', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wooper",
+     "position": [
+      0.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

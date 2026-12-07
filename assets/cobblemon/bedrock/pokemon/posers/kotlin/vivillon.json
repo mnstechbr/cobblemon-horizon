@@ -1,0 +1,87 @@
+{
+ "portraitScale": 2.8,
+ "profileScale": 0.7,
+ "portraitTranslation": [
+  -0.3,
+  0.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.8,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('vivillon', 'cry')"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('vivillon', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('vivillon', 'air_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('vivillon', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "vivillon",
+     "position": [
+      0,
+      -10.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('vivillon', 'air_fly')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('vivillon', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "vivillon",
+     "position": [
+      0,
+      -10.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

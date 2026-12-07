@@ -1,0 +1,165 @@
+{
+ "portraitScale": 3.0,
+ "profileScale": 0.85,
+ "portraitTranslation": [
+  -0.2,
+  -2.8,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.5,
+  0.0
+ ],
+ "poses": {
+  "non_water_sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_touching_water",
+   "animations": [
+    "q.bedrock('wingull', 'sleep')"
+   ]
+  },
+  "water_surface_sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_touching_water",
+   "animations": [
+    "q.bedrock('wingull', 'surfacewater_sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "wingull",
+     "position": [
+      0,
+      -9.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "SHOULDER_LEFT",
+    "SHOULDER_RIGHT",
+    "PROFILE",
+    "PORTRAIT",
+    "STAND",
+    "FLOAT"
+   ],
+   "condition": "!q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('wingull', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wingull', 'blink', 8, 30)"
+   ]
+  },
+  "hover": {
+   "poseTypes": [
+    "HOVER"
+   ],
+   "condition": "!q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('pelipper', 'air_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wingull', 'blink', 8, 30)"
+   ]
+  },
+  "fly": {
+   "poseTypes": [
+    "FLY"
+   ],
+   "condition": "!q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('pelipper', 'air_fly')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wingull', 'blink', 8, 30)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM"
+   ],
+   "condition": "!q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('wingull', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wingull', 'blink', 8, 30)"
+   ]
+  },
+  "surface_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_touching_water",
+   "animations": [
+    "q.bedrock('wingull', 'surfacewater_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wingull', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wingull",
+     "position": [
+      0,
+      -9.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "surface_swim": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "q.is_touching_water",
+   "animations": [
+    "q.bedrock('wingull', 'surfacewater_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('wingull', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wingull",
+     "position": [
+      0,
+      -9.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

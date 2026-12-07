@@ -1,0 +1,134 @@
+{
+ "portraitScale": 0.55,
+ "profileScale": 0.3,
+ "portraitTranslation": [
+  -0.25,
+  1.9,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  1.35,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('dracovish', 'water_cry')"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('dracovish', 'sleep')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracovish', 'blink', 8, 30)"
+   ]
+  },
+  "watersleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('dracovish', 'watersleep')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracovish', 'blink', 8, 30)"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracovish', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracovish', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracovish', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracovish', 'blink', 8, 30)"
+   ]
+  },
+  "float": {
+   "poseTypes": [
+    "FLOAT"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracovish', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracovish', 'blink', 8, 30)"
+   ]
+  },
+  "swim": {
+   "poseTypes": [
+    "SWIM"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracovish', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracovish', 'blink', 8, 30)"
+   ]
+  },
+  "battleidle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracovish', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracovish', 'blink', 8, 30)"
+   ]
+  },
+  "waterbattleidle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle && q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('dracovish', 'water_battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('dracovish', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

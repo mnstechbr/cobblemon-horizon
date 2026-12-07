@@ -1,0 +1,67 @@
+{
+ "portraitScale": 1.91,
+ "profileScale": 0.69,
+ "portraitTranslation": [
+  -0.04,
+  1.16,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.75,
+  0.0
+ ],
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('xatu', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 0, -15, 45, -45)",
+    "q.bedrock('xatu', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('xatu', 'blink', 8, 30)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 0, -15, 45, -45)",
+    "q.bedrock('xatu', 'air_idle')",
+    "q.sine_wing_flap(0.6, 0.9, -0.174533, 'y', 'wing_open_left', 'wing_open_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('xatu', 'blink', 8, 30)"
+   ]
+  },
+  "hover": {
+   "poseTypes": [
+    "HOVER"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 0, -15, 45, -45)",
+    "q.bedrock('xatu', 'air_idle')",
+    "q.sine_wing_flap(0.6, 0.9, -0.174533, 'y', 'wing_open_left', 'wing_open_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('xatu', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

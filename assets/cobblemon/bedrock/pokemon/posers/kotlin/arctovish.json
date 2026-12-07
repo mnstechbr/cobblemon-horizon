@@ -1,0 +1,104 @@
+{
+ "portraitScale": 0.66,
+ "profileScale": 0.35,
+ "portraitTranslation": [
+  -0.36,
+  1.98,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  1.25,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('arctovish', 'water_cry')"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('arctovish', 'sleep')"
+   ]
+  },
+  "water_sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('arctovish', 'water_sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "HOVER"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('arctovish', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('arctovish', 'blink', 8, 30)"
+   ]
+  },
+  "ui_poses": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('arctovish', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('arctovish', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('arctovish', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('arctovish', 'blink', 8, 30)"
+   ]
+  },
+  "float": {
+   "poseTypes": [
+    "FLOAT"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('arctovish', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('arctovish', 'blink', 8, 30)",
+    "q.bedrock_quirk('arctovish', 'water_quirk', 30, 60)"
+   ]
+  },
+  "swim": {
+   "poseTypes": [
+    "SWIM"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('arctovish', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('arctovish', 'blink', 8, 30)",
+    "q.bedrock_quirk('arctovish', 'water_quirk', 30, 60)"
+   ]
+  }
+ }
+}

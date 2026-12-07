@@ -1,0 +1,43 @@
+{
+ "portraitScale": 1.8,
+ "profileScale": 0.8,
+ "portraitTranslation": [
+  0.0,
+  -0.4,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.5,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('komala', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "WALK",
+    "SLEEP",
+    "HOVER",
+    "FLY",
+    "FLOAT",
+    "SWIM",
+    "GLIDE",
+    "SHOULDER_LEFT",
+    "SHOULDER_RIGHT",
+    "PROFILE",
+    "PORTRAIT",
+    "OPEN",
+    "NONE"
+   ],
+   "animations": [
+    "q.bedrock('komala', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('komala', 'quirk_doze_off', 60, 120)"
+   ]
+  }
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "portraitScale": 2.0,
+ "profileScale": 1.1,
+ "portraitTranslation": [
+  -0.15,
+  -1.25,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.1,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('metapod', 'cry')",
+  "faint": "q.bedrock_primary('metapod', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('metapod', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "WALK",
+    "HOVER",
+    "FLY",
+    "FLOAT",
+    "SWIM",
+    "GLIDE",
+    "SHOULDER_LEFT",
+    "SHOULDER_RIGHT",
+    "PROFILE",
+    "PORTRAIT",
+    "OPEN",
+    "NONE"
+   ],
+   "animations": [
+    "q.bedrock('metapod', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('metapod', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

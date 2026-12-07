@@ -1,0 +1,62 @@
+{
+ "portraitScale": 1.99,
+ "profileScale": 0.61,
+ "portraitTranslation": [
+  -0.15,
+  2.15,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.89,
+  -6.0
+ ],
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('salazzle', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('salazzle', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('salazzle', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('salazzle', 'blink', 8, 30)"
+   ]
+  },
+  "battleidle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('salazzle', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('salazzle', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

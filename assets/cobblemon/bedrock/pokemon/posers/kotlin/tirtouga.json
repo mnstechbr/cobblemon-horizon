@@ -1,0 +1,89 @@
+{
+ "portraitScale": 2.0,
+ "profileScale": 0.6,
+ "portraitTranslation": [
+  -0.9,
+  -1.65,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.65,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('tirtouga', 'cry')"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_touching_water",
+   "animations": [
+    "q.bedrock('tirtouga', 'sleep')"
+   ]
+  },
+  "water_sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_touching_water",
+   "animations": [
+    "q.bedrock('tirtouga', 'water_sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('tirtouga', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('tirtouga', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('tirtouga', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('tirtouga', 'blink', 8, 30)"
+   ]
+  },
+  "float": {
+   "poseTypes": [
+    "FLOAT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('tirtouga', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('tirtouga', 'blink', 8, 30)"
+   ]
+  },
+  "swim": {
+   "poseTypes": [
+    "SWIM"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('tirtouga', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('tirtouga', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

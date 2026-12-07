@@ -1,0 +1,70 @@
+{
+ "portraitScale": 2.2,
+ "profileScale": 0.8,
+ "portraitTranslation": [
+  -0.05,
+  -0.8,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.6,
+  0.0
+ ],
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('emolga', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('emolga', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('emolga', 'ground_idle')",
+    "q.biped_walk(1, 0.7, 'foot_left', 'foot_right')",
+    "q.bimanual_swing(1, 0.7, 'arm_left', 'arm_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('emolga', 'blink', 8, 30)"
+   ]
+  },
+  "hovering": {
+   "poseTypes": [
+    "HOVER"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('emolga', 'air_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('emolga', 'blink', 8, 30)"
+   ]
+  },
+  "flying": {
+   "poseTypes": [
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('emolga', 'air_fly')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('emolga', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

@@ -1,0 +1,323 @@
+{
+ "portraitScale": 1.73,
+ "profileScale": 0.63,
+ "portraitTranslation": [
+  -0.46,
+  1.5,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.77,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('armaldo', 'cry')"
+ },
+ "poses": {
+  "ui_poses": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.bedrock('armaldo', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ]
+  },
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_touching_water",
+   "animations": [
+    "q.bedrock('armaldo', 'sleep')"
+   ]
+  },
+  "water_surface_sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water",
+   "animations": [
+    "q.bedrock('armaldo', 'water_sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "armaldo",
+     "position": [
+      0,
+      10.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "water_sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_underwater && q.is_touching_water",
+   "animations": [
+    "q.bedrock('armaldo', 'water_sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "armaldo",
+     "position": [
+      0,
+      -4.5,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_in_battle && !q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ]
+  },
+  "water_surface_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water && !q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "armaldo",
+     "position": [
+      0,
+      10.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "water_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_underwater && q.is_touching_water && !q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "armaldo",
+     "position": [
+      0,
+      -4.5,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle && !q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ]
+  },
+  "surface_battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water && q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'water_battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "armaldo",
+     "position": [
+      0,
+      10.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "water_battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_underwater && q.is_touching_water && q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'water_battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "armaldo",
+     "position": [
+      0,
+      -4.5,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "!q.is_underwater && !q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ]
+  },
+  "surface_swim": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "armaldo",
+     "position": [
+      0,
+      10.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "water_swim": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "q.is_underwater && q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('armaldo', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('armaldo', 'blink', 8, 30)",
+    "q.bedrock_quirk('armaldo', 'look_quirk', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "armaldo",
+     "position": [
+      0,
+      -4.5,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

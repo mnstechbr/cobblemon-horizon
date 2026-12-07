@@ -1,0 +1,182 @@
+{
+ "portraitScale": 1.81,
+ "profileScale": 0.58,
+ "portraitTranslation": [
+  -0.32,
+  -0.07,
+  0.0
+ ],
+ "profileTranslation": [
+  -0.02,
+  0.87,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('archen', 'battle_cry')"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('archen', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_falling && !q.is_touching_water && !q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('archen', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('archen', 'blink', 8, 30)",
+    "q.bedrock_quirk('archen', 'idle_quirk', 8, 30)",
+    "q.bedrock_quirk('archen', 'quirk', 8, 30)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "FLY"
+   ],
+   "condition": "!q.is_falling && !q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('archen', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('archen', 'blink', 8, 30)"
+   ]
+  },
+  "swim": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('archen', 'surfacewater_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('archen', 'blink', 8, 30)"
+   ]
+  },
+  "float": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('archen', 'surfacewater_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('archen', 'blink', 8, 30)",
+    "q.bedrock_quirk('archen', 'idle_quirk', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('archen', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('archen', 'blink', 8, 30)",
+    "q.bedrock_quirk('archen', 'quirk', 8, 30)"
+   ]
+  },
+  "falling": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_falling",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('archen', 'chicken_fall')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('archen', 'blink', 8, 30)"
+   ]
+  },
+  "pose7": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('archen', 'shoulder_left')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('archen', 'blink', 8, 30)",
+    "q.bedrock_quirk('archen', 'quirk', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "archen",
+     "position": [
+      0.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose8": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('archen', 'shoulder_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('archen', 'blink', 8, 30)",
+    "q.bedrock_quirk('archen', 'quirk', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "archen",
+     "position": [
+      0.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

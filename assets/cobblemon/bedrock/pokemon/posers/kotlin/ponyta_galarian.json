@@ -1,0 +1,55 @@
+{
+ "portraitScale": 2.2,
+ "profileScale": 0.9,
+ "portraitTranslation": [
+  -0.4,
+  0.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.43,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('ponyta_galar', 'cry')",
+  "faint": "q.bedrock_primary('ponyta_galar', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('ponyta_galar', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "STAND"
+   ],
+   "animations": [
+    "q.look('neck', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ponyta_galar', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ponyta_galar', 'blink', 8, 30)",
+    "q.bedrock_quirk('ponyta_galar', 'quirk', 60, 360)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK"
+   ],
+   "animations": [
+    "q.look('neck', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ponyta_galar', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ponyta_galar', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

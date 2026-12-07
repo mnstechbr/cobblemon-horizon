@@ -1,0 +1,95 @@
+{
+ "portraitScale": 2.2,
+ "profileScale": 0.82,
+ "portraitTranslation": [
+  -0.25,
+  -0.9,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.53,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('hoothoot', 'cry')"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('hoothoot', 'sleep')"
+   ]
+  },
+  "stand": {
+   "poseTypes": [
+    "STAND",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('hoothoot', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hoothoot', 'blink', 8, 30)",
+    "q.bedrock_quirk('hoothoot', 'quirk_foot', 8, 30)"
+   ]
+  },
+  "hover": {
+   "poseTypes": [
+    "HOVER",
+    "FLOAT"
+   ],
+   "animations": [
+    "q.bedrock('hoothoot', 'air_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hoothoot', 'blink', 8, 30)"
+   ]
+  },
+  "fly": {
+   "poseTypes": [
+    "FLY",
+    "SWIM"
+   ],
+   "animations": [
+    "q.bedrock('hoothoot', 'air_fly')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hoothoot', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK"
+   ],
+   "transformTicks": 5.0,
+   "animations": [
+    "q.bedrock('hoothoot', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hoothoot', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('hoothoot', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hoothoot', 'blink', 8, 30)",
+    "q.bedrock_quirk('hoothoot', 'quirk_foot', 8, 30)"
+   ]
+  }
+ }
+}

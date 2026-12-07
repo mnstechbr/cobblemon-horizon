@@ -1,0 +1,50 @@
+{
+ "portraitScale": 1.44,
+ "profileScale": 0.9,
+ "portraitTranslation": [
+  -0.4,
+  -0.6,
+  0.0
+ ],
+ "profileTranslation": [
+  0.12,
+  0.33,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('trapinch', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('trapinch', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('trapinch', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.quadruped_walk(1.1, 1.4, 'leg_front_left', 'leg_front_right', 'leg_back_left', 'leg_back_right')",
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('trapinch', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('trapinch', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

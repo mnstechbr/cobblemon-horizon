@@ -1,0 +1,81 @@
+{
+ "portraitScale": 1.66,
+ "profileScale": 0.86,
+ "portraitTranslation": [
+  -0.08,
+  -0.66,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.43,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('venonat', 'cry')"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('venonat', 'sleep')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('venonat', 'quirk1', 8, 30)",
+    "q.bedrock_quirk('venonat', 'quirk2', 8, 30)"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "animations": [
+    "q.bedrock('venonat', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('venonat', 'blink', 8, 30)",
+    "q.bedrock_quirk('venonat', 'quirk1', 8, 30)",
+    "q.bedrock_quirk('venonat', 'quirk2', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.bedrock('venonat', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('venonat', 'blink', 8, 30)",
+    "q.bedrock_quirk('venonat', 'quirk1', 8, 30)",
+    "q.bedrock_quirk('venonat', 'quirk2', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('venonat', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('venonat', 'blink', 8, 30)",
+    "q.bedrock_quirk('venonat', 'quirk1', 8, 30)",
+    "q.bedrock_quirk('venonat', 'quirk2', 8, 30)"
+   ]
+  }
+ }
+}

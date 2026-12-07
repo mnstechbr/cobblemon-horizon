@@ -1,0 +1,73 @@
+{
+ "portraitScale": 0.6,
+ "profileScale": 0.3,
+ "portraitTranslation": [
+  -0.67,
+  1.62,
+  0.0
+ ],
+ "profileTranslation": [
+  -0.02,
+  1.2,
+  0.0
+ ],
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('copperajah', 'sleep')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('copperajah', 'blink', 8, 30)"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "animations": [
+    "q.bedrock('copperajah', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('copperajah', 'blink', 8, 30)",
+    "q.bedrock_quirk('copperajah', 'quirk_idle', 30, 60)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.bedrock('copperajah', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('copperajah', 'blink', 8, 30)",
+    "q.bedrock_quirk('copperajah', 'quirk_idle', 30, 60)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "animations": [
+    "q.bedrock('copperajah', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('copperajah', 'blink', 8, 30)",
+    "q.bedrock_quirk('copperajah', 'quirk_idle', 30, 60)"
+   ]
+  }
+ }
+}

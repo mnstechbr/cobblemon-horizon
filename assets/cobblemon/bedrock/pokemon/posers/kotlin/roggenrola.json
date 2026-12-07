@@ -1,0 +1,120 @@
+{
+ "portraitScale": 2.5,
+ "profileScale": 0.8,
+ "portraitTranslation": [
+  -0.15,
+  -1.75,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.5,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('roggenrola', 'cry')",
+  "faint": "q.bedrock_primary('roggenrola', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('roggenrola', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('roggenrola', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('roggenrola', 'quirk_twitch', 60, 120)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('roggenrola', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('roggenrola', 'quirk_twitch', 60, 120)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('roggenrola', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('roggenrola', 'quirk_twitch', 60, 120)"
+   ]
+  },
+  "pose4": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.bedrock('roggenrola', 'shoulder_left')"
+   ],
+   "transformedParts": [
+    {
+     "part": "roggenrola",
+     "position": [
+      1.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose5": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.bedrock('roggenrola', 'shoulder_right')"
+   ],
+   "transformedParts": [
+    {
+     "part": "roggenrola",
+     "position": [
+      0.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

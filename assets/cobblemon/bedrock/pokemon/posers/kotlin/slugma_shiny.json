@@ -1,0 +1,54 @@
+{
+ "portraitScale": 1.7,
+ "profileScale": 0.75,
+ "portraitTranslation": [
+  -0.35,
+  -0.3,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.575,
+  0.0
+ ],
+ "poses": {
+  "shiny_sleeping": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('slugma_shiny', 'sleep')"
+   ]
+  },
+  "shiny_standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('slugma_shiny', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('slugma_shiny', 'blink', 8, 30)"
+   ]
+  },
+  "shiny_walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('slugma_shiny', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('slugma_shiny', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

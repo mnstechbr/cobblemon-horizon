@@ -1,0 +1,49 @@
+{
+ "portraitScale": 1.69,
+ "profileScale": 0.39,
+ "portraitTranslation": [
+  -0.65,
+  3.56,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  1.16,
+  -6.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('kommo-o', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.bedrock('kommo-o', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('kommo-o', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.bedrock('kommo-o', 'ground_idle')",
+    "q.biped_walk(0.6662, 1.4, 'leg_right', 'leg_left')",
+    "q.bimanual_swing(0.6662, 1, 'arm_right', 'arm_left')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('kommo-o', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

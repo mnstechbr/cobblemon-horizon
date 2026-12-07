@@ -1,0 +1,306 @@
+{
+ "portraitScale": 2.1,
+ "profileScale": 0.7,
+ "portraitTranslation": [
+  -0.5,
+  1.5,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.7,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('unfezant', 'cry')"
+ },
+ "poses": {
+  "stand": {
+   "poseTypes": [
+    "STAND",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('unfezant', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('unfezant', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "open_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "open_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "closed_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "closed_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK"
+   ],
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('unfezant', 'ground_idle')",
+    "q.biped_walk(0.6662, 1.4, 'leg_left', 'leg_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('unfezant', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "open_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "open_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "closed_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "closed_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    }
+   ]
+  },
+  "floating": {
+   "poseTypes": [
+    "FLOAT",
+    "HOVER"
+   ],
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('unfezant', 'air_idle')",
+    "q.sine_wing_flap(0.6, 0.9, -0.174533, 'z', 'wing_left', 'wing_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('unfezant', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "open_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "open_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "closed_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "closed_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "flying": {
+   "poseTypes": [
+    "FLY",
+    "SWIM"
+   ],
+   "animations": [
+    "q.look('head_ai', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('unfezant', 'air_idle')",
+    "q.sine_wing_flap(0.9, 0.9, -0.244346, 'z', 'wing_left', 'wing_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('unfezant', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "open_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "open_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "closed_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "closed_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  }
+ }
+}

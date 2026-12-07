@@ -1,0 +1,36 @@
+{
+ "portraitScale": 3.0,
+ "profileScale": 1.2,
+ "portraitTranslation": [
+  -0.1,
+  -2.5,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": []
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.biped_walk(1, 0.5, 'left_foot', 'right_foot')"
+   ]
+  }
+ }
+}

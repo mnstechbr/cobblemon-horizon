@@ -1,0 +1,74 @@
+{
+ "portraitScale": 0.55,
+ "profileScale": 0.4,
+ "portraitTranslation": [
+  -0.4,
+  1.0,
+  0.0
+ ],
+ "profileTranslation": [
+  -0.1,
+  1.1,
+  -6.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('cetitan', 'cry')",
+  "faint": "q.bedrock_primary('cetitan', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('cetitan', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('cetitan', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('cetitan', 'blink', 8, 30)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('cetitan', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('cetitan', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('cetitan', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('cetitan', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

@@ -1,0 +1,73 @@
+{
+ "portraitScale": 2.2,
+ "profileScale": 0.9,
+ "portraitTranslation": [
+  -0.2,
+  0.3,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.47,
+  0.0
+ ],
+ "animations": {
+  "faint": "q.bedrock_primary('hitmonlee', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('hitmonlee', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 5.0,
+   "animations": [
+    "q.bedrock('hitmonlee', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hitmonlee', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('hitmonlee', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hitmonlee', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('hitmonlee', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hitmonlee', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

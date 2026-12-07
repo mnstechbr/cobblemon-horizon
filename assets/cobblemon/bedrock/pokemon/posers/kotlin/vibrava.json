@@ -1,0 +1,122 @@
+{
+ "portraitScale": 1.36,
+ "profileScale": 0.54,
+ "portraitTranslation": [
+  -0.37,
+  -0.55,
+  0.0
+ ],
+ "profileTranslation": [
+  -0.01,
+  0.71,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('vibrava', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "transformTicks": 30.0,
+   "animations": [
+    "q.look('head', 0.6, 0.3, 70, -45, 45, -45)",
+    "q.bedrock('vibrava', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('vibrava', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wing_front_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      -75.0,
+      0
+     ]
+    },
+    {
+     "part": "wing_front_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      75.0,
+      0
+     ]
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY",
+    "HOVER"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 0.6, 0.3, 70, -45, 45, -45)",
+    "q.bedrock('vibrava', 'ground_idle')",
+    "q.sine_wing_flap(0.6, 0.08, 0, 'z', 'wing_front_left', 'wing_front_right')",
+    "q.sine_wing_flap(0.4, 0.1, 0, 'z', 'wing_back_left', 'wing_back_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('vibrava', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "vibrava",
+     "position": [
+      0,
+      -4.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "wing_front_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      -30.0
+     ]
+    },
+    {
+     "part": "wing_front_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      30.0
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "portraitScale": 1.65,
+ "profileScale": 1.0,
+ "portraitTranslation": [
+  -0.1,
+  -0.8,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.2,
+  0.0
+ ],
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "WALK",
+    "SLEEP",
+    "HOVER",
+    "FLY",
+    "FLOAT",
+    "SWIM",
+    "GLIDE",
+    "SHOULDER_LEFT",
+    "SHOULDER_RIGHT",
+    "PROFILE",
+    "PORTRAIT",
+    "OPEN",
+    "NONE"
+   ],
+   "animations": []
+  }
+ }
+}

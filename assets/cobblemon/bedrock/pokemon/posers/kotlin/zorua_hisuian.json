@@ -1,0 +1,50 @@
+{
+ "portraitScale": 2.3,
+ "profileScale": 0.82,
+ "portraitTranslation": [
+  -0.22,
+  -0.96,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.62,
+  -6.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('zorua_hisuian', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('zorua_hisuian', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('zorua_hisuian', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.quadruped_walk(1.1, 1.4, 'leg_front_left', 'leg_front_right', 'leg_back_left', 'leg_back_right')",
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('zorua_hisuian', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('zorua_hisuian', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

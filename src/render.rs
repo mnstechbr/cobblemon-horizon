@@ -672,6 +672,7 @@ impl molang::Query for Ctx<'_> {
             "q.is_touching_water" => b(self.touching),
             "q.is_in_water" | "q.is_underwater" => b(self.under),
             "q.is_flying" => b(self.flying),
+            "q.is_dusk" => b(self.dusk),
             "q.is_sleeping" => b(self.sleeping),
             "q.is_ridden" => b(self.ridden),
             "q.is_wild" => b(!self.owned),

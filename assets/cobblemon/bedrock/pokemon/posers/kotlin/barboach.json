@@ -1,0 +1,92 @@
+{
+ "portraitScale": 2.0,
+ "profileScale": 0.8,
+ "portraitTranslation": [
+  -0.55,
+  -1.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.4,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('barboach', 'cry')"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_touching_water",
+   "animations": [
+    "q.bedrock('barboach', 'water_sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "WALK"
+   ],
+   "condition": "!q.is_in_battle",
+   "animations": [
+    "q.bedrock('barboach', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('barboach', 'blink', 8, 30)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "FLY"
+   ],
+   "animations": [
+    "q.bedrock('barboach', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('barboach', 'blink', 8, 30)"
+   ]
+  },
+  "floating": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "FLOAT"
+   ],
+   "animations": [
+    "q.bedrock('barboach', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('barboach', 'blink', 8, 30)"
+   ]
+  },
+  "swimming": {
+   "poseTypes": [
+    "SWIM"
+   ],
+   "animations": [
+    "q.bedrock('barboach', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('barboach', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('barboach', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('barboach', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

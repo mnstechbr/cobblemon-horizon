@@ -1,0 +1,46 @@
+{
+ "portraitScale": 2.6,
+ "profileScale": 0.9,
+ "portraitTranslation": [
+  -1.3,
+  -2.5,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "WALK"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('huntail', 'ground_idle')"
+   ]
+  },
+  "floating": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "FLOAT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('huntail', 'water_idle')"
+   ]
+  },
+  "swimming": {
+   "poseTypes": [
+    "SWIM"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('huntail', 'water_swim')"
+   ]
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "portraitScale": 1.5,
+ "profileScale": 0.7,
+ "portraitTranslation": [
+  -0.65,
+  -0.6,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.65,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('quilava_hisui_bias', 'battle_cry')"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('quilava_hisui_bias', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('quilava_hisui_bias', 'fire_idle')",
+    "q.bedrock('quilava_hisui_bias', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('quilava_hisui_bias', 'blink', 8, 30)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('quilava_hisui_bias', 'fire_idle')",
+    "q.bedrock('quilava_hisui_bias', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('quilava_hisui_bias', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('quilava_hisui_bias', 'fire_idle')",
+    "q.bedrock('quilava_hisui_bias', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('quilava_hisui_bias', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

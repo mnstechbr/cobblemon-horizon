@@ -1,0 +1,94 @@
+{
+ "portraitScale": 2.0,
+ "profileScale": 0.9,
+ "portraitTranslation": [
+  -0.1,
+  -0.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.5,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('phantump', 'cry')",
+  "faint": "q.bedrock_primary('phantump', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('phantump', 'sleep')"
+   ]
+  },
+  "stand": {
+   "poseTypes": [
+    "STAND",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('phantump', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('phantump', 'blink', 8, 30)"
+   ]
+  },
+  "hover": {
+   "poseTypes": [
+    "HOVER",
+    "FLOAT"
+   ],
+   "animations": [
+    "q.bedrock('phantump', 'air_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('phantump', 'blink', 8, 30)"
+   ]
+  },
+  "fly": {
+   "poseTypes": [
+    "FLY",
+    "SWIM"
+   ],
+   "animations": [
+    "q.bedrock('phantump', 'air_fly')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('phantump', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK"
+   ],
+   "transformTicks": 5.0,
+   "animations": [
+    "q.bedrock('phantump', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('phantump', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('phantump', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('phantump', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

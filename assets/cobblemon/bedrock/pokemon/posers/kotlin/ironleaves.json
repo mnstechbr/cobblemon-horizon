@@ -1,0 +1,188 @@
+{
+ "portraitScale": 3.0,
+ "profileScale": 0.65,
+ "portraitTranslation": [
+  -0.9,
+  2.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.8,
+  0.0
+ ],
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ironleaves', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ironleaves', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "neck_sword_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "neck_sword_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "sword_head",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "pose1": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('ironleaves', 'sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "neck_sword_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "neck_sword_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "sword_head",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ironleaves', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ironleaves', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "neck_sword_left",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "neck_sword_right",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "sword_head",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,138 @@
+{
+ "portraitScale": 2.0,
+ "profileScale": 0.85,
+ "portraitTranslation": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.65,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('flittle', 'cry')",
+  "faint": "q.bedrock_primary('flittle', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('flittle', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "STAND"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('body', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('flittle', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('flittle', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('body', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('flittle', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('flittle', 'blink', 8, 30)"
+   ]
+  },
+  "hovering": {
+   "poseTypes": [
+    "FLOAT",
+    "HOVER"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('body', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('flittle', 'air_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('flittle', 'blink', 8, 30)"
+   ]
+  },
+  "flying": {
+   "poseTypes": [
+    "FLY",
+    "SWIM"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('body', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('flittle', 'air_fly')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('flittle', 'blink', 8, 30)"
+   ]
+  },
+  "pose5": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.look('body', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('flittle', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('flittle', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "flittle",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose6": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.look('body', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('flittle', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('flittle', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "flittle",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

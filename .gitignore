@@ -1,1 +1,7 @@
 target/
+.horizon-cache/
+saves/
+config/
+horizon-graphics.txt
+horizon-player.txt
+options.txt

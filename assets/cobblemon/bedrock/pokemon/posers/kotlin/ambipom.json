@@ -1,0 +1,74 @@
+{
+ "portraitScale": 1.8,
+ "profileScale": 0.65,
+ "portraitTranslation": [
+  -0.45,
+  1.15,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.85,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('ambipom', 'cry')"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('ambipom', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ambipom', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ambipom', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ambipom', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ambipom', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ambipom', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ambipom', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

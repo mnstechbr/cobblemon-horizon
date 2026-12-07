@@ -1,0 +1,45 @@
+{
+ "portraitScale": 1.49,
+ "profileScale": 0.44,
+ "portraitTranslation": [
+  -0.89,
+  2.09,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  1.08,
+  -6.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('zoroark', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('zoroark', 'ground_idle')"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('zoroark', 'ground_walk')"
+   ]
+  }
+ }
+}

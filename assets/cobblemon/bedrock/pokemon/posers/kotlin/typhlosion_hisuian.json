@@ -1,0 +1,308 @@
+{
+ "portraitScale": 1.4,
+ "profileScale": 0.5,
+ "portraitTranslation": [
+  -0.45,
+  2.37,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  1.0,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('typhlosion_hisuian', 'battle_cry')"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('typhlosion_hisuian', 'sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "fire_main",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_middle1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, 0, 45, -45)",
+    "q.bedrock('typhlosion_hisuian', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('typhlosion_hisuian', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "fire_main",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_middle1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, 0, 45, -45)",
+    "q.bedrock('typhlosion_hisuian', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('typhlosion_hisuian', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "fire_main",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_middle1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "fire_orb_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, 0, 45, -45)",
+    "q.bedrock('typhlosion_hisuian', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('typhlosion_hisuian', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "fire_main",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "fire_orb_right1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "fire_orb_middle1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "fire_orb_left1",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,110 @@
+{
+ "portraitScale": 2.6,
+ "profileScale": 0.98,
+ "portraitTranslation": [
+  -0.2,
+  -1.9,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.28,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('scatterbug', 'cry')",
+  "faint": "q.bedrock_primary('scatterbug', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('scatterbug', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('scatterbug', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('scatterbug', 'blink', 8, 30)",
+    "q.bedrock_quirk('scatterbug', 'quirk', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.bedrock('scatterbug', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('scatterbug', 'blink', 8, 30)"
+   ]
+  },
+  "pose3": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.bedrock('scatterbug', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('scatterbug', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "scatterbug",
+     "position": [
+      2.4,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose4": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.bedrock('scatterbug', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('scatterbug', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "scatterbug",
+     "position": [
+      0.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

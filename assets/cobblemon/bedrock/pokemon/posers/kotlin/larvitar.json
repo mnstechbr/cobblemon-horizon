@@ -1,0 +1,105 @@
+{
+ "portraitScale": 2.14,
+ "profileScale": 1.05,
+ "portraitTranslation": [
+  0.18,
+  -0.64,
+  0.0
+ ],
+ "profileTranslation": [
+  0.04,
+  0.22,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('larvitar', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('larvitar', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('larvitar', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('larvitar', 'ground_idle')",
+    "q.biped_walk(0.6, 0.9, 'leg_left', 'leg_right')",
+    "q.bimanual_swing(0.6, 0.9, 'arm_left', 'arm_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('larvitar', 'blink', 8, 30)"
+   ]
+  },
+  "pose2": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('larvitar', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('larvitar', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "larvitar",
+     "position": [
+      0.8,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose3": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('larvitar', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('larvitar', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "larvitar",
+     "position": [
+      0.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

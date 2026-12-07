@@ -1,0 +1,150 @@
+{
+ "portraitScale": 1.7,
+ "profileScale": 0.58,
+ "portraitTranslation": [
+  -0.15,
+  0.08,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.91,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('charcadet', 'cry')",
+  "faint": "q.bedrock_primary('charcadet', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('charcadet', 'sleep')",
+    "q.bedrock('charcadet', 'eye_flame_overlay')",
+    "q.bedrock('charcadet', 'head_flame_overlay')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('charcadet', 'ground_idle')",
+    "q.bedrock('charcadet', 'eye_flame_overlay')",
+    "q.bedrock('charcadet', 'head_flame_overlay')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('charcadet', 'blink', 8, 30)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('charcadet', 'ground_walk')",
+    "q.bedrock('charcadet', 'eye_flame_overlay')",
+    "q.bedrock('charcadet', 'head_flame_overlay')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('charcadet', 'blink', 8, 30)"
+   ]
+  },
+  "pose3": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('charcadet', 'shoulder_left')",
+    "q.bedrock('charcadet', 'eye_flame_overlay')",
+    "q.bedrock('charcadet', 'head_flame_overlay')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('charcadet', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "charcadet",
+     "position": [
+      0,
+      -0.1,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "charcadet",
+     "position": [
+      0,
+      0,
+      -1.1
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose4": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('charcadet', 'shoulder_right')",
+    "q.bedrock('charcadet', 'eye_flame_overlay')",
+    "q.bedrock('charcadet', 'head_flame_overlay')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('charcadet', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "charcadet",
+     "position": [
+      0,
+      -0.1,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "charcadet",
+     "position": [
+      0,
+      0,
+      -1.1
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

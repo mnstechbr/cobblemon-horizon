@@ -1,0 +1,192 @@
+{
+ "portraitScale": 1.77,
+ "profileScale": 0.76,
+ "portraitTranslation": [
+  -0.3,
+  -0.34,
+  0.0
+ ],
+ "profileTranslation": [
+  -0.04,
+  0.58,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('rowlet_hisui_bias', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.bedrock('rowlet_hisui_bias', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('rowlet_hisui_bias', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wings_open",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "wings_folded",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    }
+   ]
+  },
+  "hover": {
+   "poseTypes": [
+    "HOVER"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('rowlet_hisui_bias', 'flying_idle')",
+    "q.sine_wing_flap(0.4, 1, -0.139626, 'z', 'wing_open_left_main', 'wing_open_right_main')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('rowlet_hisui_bias', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wings_open",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "wings_folded",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "fly": {
+   "poseTypes": [
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('rowlet_hisui_bias', 'flying_idle')",
+    "q.sine_wing_flap(0.9, 0.9, -0.244346, 'z', 'wing_open_left_main', 'wing_open_right_main')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('rowlet_hisui_bias', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wings_open",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "wings_folded",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM"
+   ],
+   "animations": [
+    "q.bedrock('rowlet_hisui_bias', 'ground_idle')",
+    "q.biped_walk(0.8, 0.7, 'foot_left', 'foot_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('rowlet_hisui_bias', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wings_open",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "wings_folded",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    }
+   ]
+  }
+ }
+}

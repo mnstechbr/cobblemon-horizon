@@ -1,0 +1,138 @@
+{
+ "portraitScale": 2.3,
+ "profileScale": 0.9,
+ "portraitTranslation": [
+  -0.5,
+  -1.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.4,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('mareep', 'cry')"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('mareep', 'sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "wool",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('mareep', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('mareep', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wool",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('mareep', 'ground_walk')",
+    "q.bedrock('mareep', 'ground_walk_sheared')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('mareep', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wool",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('mareep', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('mareep', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "wool",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  }
+ }
+}

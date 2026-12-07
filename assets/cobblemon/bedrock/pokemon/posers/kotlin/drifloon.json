@@ -1,0 +1,80 @@
+{
+ "portraitScale": 1.5,
+ "profileScale": 0.5,
+ "portraitTranslation": [
+  -0.1,
+  1.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.9,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('drifloon', 'cry')",
+  "faint": "q.bedrock_primary('drifloon', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('drifloon', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('drifloon', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('drifloon', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('drifloon', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('drifloon', 'blink', 8, 30)"
+   ]
+  },
+  "hovering": {
+   "poseTypes": [
+    "HOVER"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('drifloon', 'air_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('drifloon', 'blink', 8, 30)"
+   ]
+  },
+  "flying": {
+   "poseTypes": [
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('drifloon', 'air_fly')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('drifloon', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

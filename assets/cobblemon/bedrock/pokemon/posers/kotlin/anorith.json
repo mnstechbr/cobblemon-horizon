@@ -1,0 +1,417 @@
+{
+ "portraitScale": 1.8,
+ "profileScale": 1.03,
+ "portraitTranslation": [
+  -0.14,
+  -1.56,
+  0.0
+ ],
+ "profileTranslation": [
+  -0.05,
+  -0.19,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('anorith', 'cry')"
+ },
+ "poses": {
+  "ui_poses": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.bedrock('anorith', 'summary_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ]
+  },
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_touching_water",
+   "animations": [
+    "q.bedrock('anorith', 'sleep')"
+   ]
+  },
+  "water_surface_sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water",
+   "animations": [
+    "q.bedrock('anorith', 'water_sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      1.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "water_sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_underwater && q.is_touching_water",
+   "animations": [
+    "q.bedrock('anorith', 'water_sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      -4.5,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_in_battle && !q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ]
+  },
+  "water_surface_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water && !q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      1.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "water_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_underwater && q.is_touching_water && !q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      -4.5,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle && !q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ]
+  },
+  "surface_battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water && q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'water_battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      1.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "water_battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_underwater && q.is_touching_water && q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'water_battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      -4.5,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "!q.is_underwater && !q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ]
+  },
+  "surface_swim": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "!q.is_underwater && q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      1.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "water_swim": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "q.is_underwater && q.is_touching_water",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.bedrock('anorith', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      -4.5,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose13": {
+   "poseTypes": [
+    "SHOULDER_LEFT"
+   ],
+   "animations": [
+    "q.bedrock('anorith', 'shoulder_left')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      5.5,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      2.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      0,
+      2.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "pose14": {
+   "poseTypes": [
+    "SHOULDER_RIGHT"
+   ],
+   "animations": [
+    "q.bedrock('anorith', 'shoulder_right')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('anorith', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "anorith",
+     "position": [
+      0.0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      2.0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "anorith",
+     "position": [
+      0,
+      0,
+      2.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

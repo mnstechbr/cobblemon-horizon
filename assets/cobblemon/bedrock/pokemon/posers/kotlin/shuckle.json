@@ -1,0 +1,66 @@
+{
+ "portraitScale": 2.2,
+ "profileScale": 0.6,
+ "portraitTranslation": [
+  -0.7,
+  0.1,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.8,
+  0.0
+ ],
+ "animations": {
+  "faint": "q.bedrock_primary('shuckle', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('shuckle', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ditto', 'blink', 8, 30)"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 5.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('shuckle', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ditto', 'blink', 8, 30)"
+   ]
+  },
+  "sleep": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 5.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('shuckle', 'sleep')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ditto', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

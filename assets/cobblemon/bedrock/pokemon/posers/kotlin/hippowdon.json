@@ -1,0 +1,507 @@
+{
+ "portraitScale": 0.6,
+ "profileScale": 0.4,
+ "portraitTranslation": [
+  -0.63,
+  0.73,
+  0.0
+ ],
+ "profileTranslation": [
+  -0.1,
+  1.0,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('hippowdon', 'sand_cry')"
+ },
+ "poses": {
+  "sleep": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "!q.is_standing_on_blocks(2, 'minecraft:sand')",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "sleepsand": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "condition": "q.is_standing_on_blocks(2, 'minecraft:red_sand')",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'sand_sleep')"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_in_battle && !q.is_standing_on_blocks(2, 'minecraft:sand', 'minecraft:red_sand')",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)",
+    "q.bedrock_quirk('hippowdon', 'quirk_idle', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "!q.is_standing_on_blocks(2, 'minecraft:sand', 'minecraft:red_sand')",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "standingsand": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_in_battle && q.is_standing_on_blocks(2, 'minecraft:sand')",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'sand_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)",
+    "q.bedrock_quirk('hippowdon', 'quirk_idle', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "standingredsand": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "!q.is_in_battle && q.is_standing_on_blocks(2, 'minecraft:red_sand')",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'sand_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)",
+    "q.bedrock_quirk('hippowdon', 'quirk_idle', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "walksand": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "q.is_standing_on_blocks(2, 'minecraft:sand')",
+   "animations": [
+    "q.bedrock('hippowdon', 'sand_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "walkredsand": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "condition": "q.is_standing_on_blocks(2, 'minecraft:red_sand')",
+   "animations": [
+    "q.bedrock('hippowdon', 'sand_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "battleidle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle && !q.is_standing_on_blocks(2, 'minecraft:sand', 'minecraft:red_sand')",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "battleidlesand": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_standing_on_blocks(2, 'minecraft:sand') && q.is_in_battle",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'sand_battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    }
+   ]
+  },
+  "battleidleredsand": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_standing_on_blocks(2, 'minecraft:red_sand') && q.is_in_battle",
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('hippowdon', 'sand_battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('hippowdon', 'blink', 8, 30)"
+   ],
+   "transformedParts": [
+    {
+     "part": "sand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": false
+    },
+    {
+     "part": "redsand",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "isVisible": true
+    }
+   ]
+  }
+ }
+}

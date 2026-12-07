@@ -1,0 +1,77 @@
+{
+ "portraitScale": 2.1,
+ "profileScale": 0.8,
+ "portraitTranslation": [
+  -0.1,
+  0.55,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.54,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('golduck', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "PROFILE",
+    "PORTRAIT",
+    "STAND"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('golduck', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('golduck', 'blink', 8, 30)"
+   ]
+  },
+  "pose1": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('golduck', 'sleep')"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('golduck', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('golduck', 'blink', 8, 30)"
+   ]
+  },
+  "float": {
+   "poseTypes": [
+    "FLOAT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('golduck', 'water_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('golduck', 'blink', 8, 30)"
+   ]
+  },
+  "swim": {
+   "poseTypes": [
+    "SWIM"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('golduck', 'water_swim')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('golduck', 'blink', 8, 30)"
+   ]
+  }
+ }
+}

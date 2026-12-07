@@ -1,0 +1,42 @@
+{
+ "portraitScale": 2.0,
+ "profileScale": 0.4,
+ "portraitTranslation": [
+  0.0,
+  4.3,
+  0.0
+ ],
+ "profileTranslation": [
+  0.05,
+  1.3,
+  0.0
+ ],
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('naganadel', 'ground_idle')",
+    "q.sine_wing_flap(0.4, 0.9, -0.174533, 'y', 'wing_left', 'wing_right')"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('naganadel', 'ground_idle')",
+    "q.sine_wing_flap(0.4, 0.9, -0.174533, 'y', 'wing_left', 'wing_right')"
+   ]
+  }
+ }
+}

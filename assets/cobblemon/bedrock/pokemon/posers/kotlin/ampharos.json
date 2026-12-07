@@ -1,0 +1,80 @@
+{
+ "portraitScale": 1.9,
+ "profileScale": 0.55,
+ "portraitTranslation": [
+  -0.15,
+  2.2,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.9,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('ampharos', 'cry')",
+  "faint": "q.bedrock_primary('ampharos', 'faint', q.curve('one'))"
+ },
+ "poses": {
+  "pose0": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('ampharos', 'sleep')"
+   ]
+  },
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "condition": "!q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ampharos', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ampharos', 'blink', 8, 30)",
+    "q.bedrock_quirk('ampharos', 'quirk_glow', 8, 30)",
+    "q.bedrock_quirk('ampharos', 'quirk_toes', 60, 120)"
+   ]
+  },
+  "walking": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ampharos', 'ground_walk')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ampharos', 'blink', 8, 30)"
+   ]
+  },
+  "battle_idle": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER"
+   ],
+   "condition": "q.is_in_battle",
+   "transformTicks": 10.0,
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('ampharos', 'battle_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('ampharos', 'blink', 8, 30)",
+    "q.bedrock_quirk('ampharos', 'quirk_glow', 8, 30)"
+   ]
+  }
+ }
+}

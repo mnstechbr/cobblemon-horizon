@@ -1,0 +1,60 @@
+{
+ "portraitScale": 1.56,
+ "profileScale": 0.8,
+ "portraitTranslation": [
+  -0.33,
+  0.78,
+  0.0
+ ],
+ "profileTranslation": [
+  0.0,
+  0.5,
+  0.0
+ ],
+ "animations": {
+  "cry": "q.bedrock_stateful('nidoqueen', 'cry')"
+ },
+ "poses": {
+  "standing": {
+   "poseTypes": [
+    "STAND",
+    "FLOAT",
+    "HOVER",
+    "PROFILE",
+    "PORTRAIT"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('nidoqueen', 'ground_idle')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('nidoqueen', 'blink', 8, 30)",
+    "q.bedrock_quirk('nidoqueen', 'spgs_happy_place', 600, 900)"
+   ]
+  },
+  "pose1": {
+   "poseTypes": [
+    "SLEEP"
+   ],
+   "animations": [
+    "q.bedrock('nidoqueen', 'ground_idle')"
+   ]
+  },
+  "walk": {
+   "poseTypes": [
+    "WALK",
+    "SWIM",
+    "FLY"
+   ],
+   "animations": [
+    "q.look('head', 1, 1, 70, -45, 45, -45)",
+    "q.bedrock('nidoqueen', 'ground_idle')",
+    "q.biped_walk(0.6662, 1.4, 'left_upper_leg', 'right_upper_leg')",
+    "q.bimanual_swing(0.6662, 1, 'left_shoulder', 'right_shoulder')"
+   ],
+   "quirks": [
+    "q.bedrock_quirk('nidoqueen', 'blink', 8, 30)"
+   ]
+  }
+ }
+}
