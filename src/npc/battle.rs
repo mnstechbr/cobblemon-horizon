@@ -256,6 +256,11 @@ fn theme(class: &Value) -> String {
 }
 
 /// The trainer battles for MoLang (battle/script.rs).
+/// The NPCs' Pokémon out in battles.
+pub(crate) fn foe_entities() -> Vec<u32> {
+    FIGHTS.lock().unwrap().iter().flat_map(|f| f.foe_entity.iter().flatten().copied()).collect()
+}
+
 pub(crate) fn views() -> Vec<crate::battle::script::View> {
     use crate::battle::script::{ActorView, View, Who};
     FIGHTS.lock().unwrap().iter().map(|f| View {
@@ -391,6 +396,11 @@ fn uuid_of(ident: &str) -> &str {
 }
 
 /// `p2b: <uuid>` → slot 1.
+/// The entity of the Pokémon `ident` names: the player's sent-out one, else the NPC's in that slot.
+fn entity_at(f: &Fight, ident: &str) -> Option<u32> {
+    if ident.starts_with("p1") { crate::party::sendout::entity_of(f.player, uuid_of(ident)) } else { f.foe_entity.get(slot_of(ident)).copied().flatten() }
+}
+
 fn slot_of(ident: &str) -> usize {
     ident.as_bytes().get(2).filter(|c| c.is_ascii_lowercase()).map_or(0, |c| (c - b'a') as usize)
 }
@@ -442,6 +452,9 @@ fn on_msg(host: &mut dyn ServerHost, f: &mut Fight, m: Msg) {
             }
         }
         Msg::Damage { ident, hp, from } | Msg::Heal { ident, hp, from } => {
+            if !heal {
+                battle::wild::damage_effects(host, entity_at(f, &ident), hp.as_ref(), from.as_deref());
+            }
             if let (Some(x), Some(hp)) = (mon(f, &ident), hp) {
                 x.set_hp(&hp);
             }
@@ -453,6 +466,7 @@ fn on_msg(host: &mut dyn ServerHost, f: &mut Fight, m: Msg) {
         Msg::Move { user, mv, target, from } => {
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if user.starts_with("p1") && !f.cloned { if let Some(m) = mon(f, &user) { crate::evolution::on_use_move(m, &id); } }
+            battle::wild::move_effects(host, entity_at(f, &user), entity_at(f, &target), &id);
             let alive = mon(f, &target).is_some_and(|m| m.hp > 0);
             let lines = battle::wild::move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| name_of(f, i));
             for v in lines {
@@ -539,6 +553,7 @@ fn other(host: &mut dyn ServerHost, f: &mut Fight, l: &str) {
             if let Some(m) = mon(f, &ident) {
                 m.status = if parts[0] == "-status" { status } else { String::new() };
             }
+            battle::wild::line_effects(host, &parts, entity_at(f, &ident));
             minor(f, &parts);
         }
         // BagItemInstruction: `|bagitem|<uuid>|item.cobblemon.potion|potion`
@@ -589,8 +604,9 @@ fn other(host: &mut dyn ServerHost, f: &mut Fight, l: &str) {
             if let Some(m) = mon(f, arg(1)) {
                 battle::wild::take_item(&*host, &parts, m, "npc");
             }
-            let at = if arg(1).starts_with("p1") { crate::party::sendout::entity_of(f.player, uuid_of(arg(1))) } else { f.foe_entity.get(slot_of(arg(1))).copied().flatten() };
+            let at = entity_at(f, arg(1));
             battle::wild::eat_sound(host, &parts, at);
+            battle::wild::line_effects(host, &parts, at);
             minor(f, &parts)
         }
     }

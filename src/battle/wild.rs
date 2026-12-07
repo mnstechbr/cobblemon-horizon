@@ -280,6 +280,7 @@ pub(crate) fn cancel_close(player: u128) {
 
 /// Every server tick, with that tick's `super::poll()`.
 pub fn tick(host: &mut dyn ServerHost, chunks: &[(BattleId, String)]) {
+    sounds_due(host);
     crate::npc::battle::on_chunks(host, chunks);
     for job in std::mem::take(&mut *JOBS.lock().unwrap()) {
         match job {
@@ -543,11 +544,16 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
             send_state(host, b);
         }
         // DamageInstruction / HealInstruction: the HP, and the line its source says.
-        Msg::Damage { ident, hp, from } => hp_change(host, b, false, &ident, hp, from),
+        Msg::Damage { ident, hp, from } => {
+            let at = entity_at(b, &ident);
+            damage_effects(host, at, hp.as_ref(), from.as_deref());
+            hp_change(host, b, false, &ident, hp, from)
+        }
         Msg::Heal { ident, hp, from } => hp_change(host, b, true, &ident, hp, from),
         Msg::Move { user, mv, target, from } => {
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if user.starts_with("p1") { if let Some(m) = mon(b, &user) { crate::evolution::on_use_move(m, &id); } }
+            move_effects(host, entity_at(b, &user), entity_at(b, &target), &id);
             let alive = mon(b, &target).is_some_and(|m| m.hp > 0);
             let lines = move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| name_of(b, i));
             for v in lines {
@@ -606,6 +612,11 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
     }
 }
 
+/// The entity of the Pokémon `ident` names: the player's sent-out one, else the wild one.
+fn entity_at(b: &Battle, ident: &str) -> Option<u32> {
+    if ident.starts_with("p1") { crate::party::sendout::entity_of(b.player, uuid_part(ident)) } else { Some(b.entity) }
+}
+
 fn hp_change(host: &mut dyn ServerHost, b: &mut Battle, heal: bool, ident: &str, hp: Option<Hp>, from: Option<String>) {
     if let (Some(x), Some(hp)) = (mon(b, ident), hp) {
         x.set_hp(&hp);
@@ -638,6 +649,7 @@ fn other(host: &mut dyn ServerHost, b: &mut Battle, l: &str) {
             if let Some(m) = mon(b, arg(1)) {
                 m.status = if f[0] == "-status" { arg(2).into() } else { String::new() };
             }
+            line_effects(host, &f, entity_at(b, arg(1)));
             let mut weather = std::mem::take(&mut b.weather);
             let v = minor_lines(&f, &mut |i| name_of(b, i), &mut weather);
             b.weather = weather;
@@ -660,8 +672,9 @@ fn other(host: &mut dyn ServerHost, b: &mut Battle, l: &str) {
             if let Some(m) = mon(b, arg(1)) {
                 take_item(&*host, &f, m, "wild");
             }
-            let at = if arg(1).starts_with("p1") { crate::party::sendout::entity_of(b.player, uuid_part(arg(1))) } else { Some(b.entity) };
+            let at = entity_at(b, arg(1));
             eat_sound(host, &f, at);
+            line_effects(host, &f, at);
             let mut weather = std::mem::take(&mut b.weather);
             let v = minor_lines(&f, &mut |i| name_of(b, i), &mut weather);
             b.weather = weather;
@@ -685,6 +698,63 @@ pub(crate) fn take_item(host: &dyn ServerHost, f: &[&str], m: &mut Pokemon, kind
     if take && !m.held_item.is_empty() && crate::items::consumed_in_battle(host, &m.held_item, kind) {
         m.held_item.clear();
         m.held_item_nbt.clear();
+    }
+}
+
+/// Action-effect sounds waiting their turn: entity, sound and ticks left.
+static SOUNDS: Mutex<Vec<(u32, String, u32)>> = Mutex::new(vec![]);
+
+fn sounds_due(host: &mut dyn ServerHost) {
+    let mut all = SOUNDS.lock().unwrap();
+    all.iter_mut().for_each(|s| s.2 = s.2.saturating_sub(1));
+    let due: Vec<(u32, String)> = all.iter().filter(|s| s.2 == 0).map(|s| (s.0, s.1.clone())).collect();
+    all.retain(|s| s.2 > 0);
+    drop(all);
+    for (id, sound) in due {
+        if let Some(e) = host.entity(id) {
+            e.play_sound(host, &sound, 1.0, 1.0);
+        }
+    }
+}
+
+/// MoveInstruction with generic_move.json: the user plays `[move, category]`, and 1.2 s on a damaging move's target
+/// gets `impact_<type>` and `hit` at its `target` locator and the `impact.<type>` sound.
+// shortcut: per-move action effects, spread targets and the missed check aren't ported; port them with the
+// action-effect timelines.
+pub(crate) fn move_effects(host: &mut dyn ServerHost, user: Option<u32>, target: Option<u32>, mv: &str) {
+    const DELAY: u32 = 24;
+    let Some(d) = crate::party::move_data(mv) else { return };
+    if let Some(u) = user {
+        crate::render::play_animation(host, u, &[mv, &d.category]);
+    }
+    let Some(t) = target.filter(|t| d.category != "status" && Some(*t) != user) else { return };
+    crate::particles::play(host, t, &format!("cobblemon:impact_{}", d.kind), "target", DELAY);
+    crate::particles::play(host, t, "cobblemon:hit", "target", DELAY);
+    SOUNDS.lock().unwrap().push((t, format!("cobblemon:impact.{}", d.kind), DELAY));
+}
+
+/// DamageInstruction: a status's damage plays its action effect; a Pokémon left standing plays `recoil`.
+pub(crate) fn damage_effects(host: &mut dyn ServerHost, entity: Option<u32>, hp: Option<&Hp>, from: Option<&str>) {
+    let Some(id) = entity else { return };
+    if let Some(code) = from.and_then(|f| f.strip_prefix("[from] ")).map(|f| f.split('|').next().unwrap_or("")) {
+        crate::particles::status(host, id, status_name(code).unwrap_or(code));
+    }
+    if hp.is_some_and(|h| h.cur > 0) {
+        crate::render::play_animation(host, id, &["recoil"]);
+    }
+}
+
+/// StatusInstruction's and a volatile `-start`'s status effect, and BoostInstruction's misc/boost.json or unboost.json
+/// (`statup_actor` / `statdown_actor` at `root` after 0.1 s), at the Pokémon's entity.
+pub(crate) fn line_effects(host: &mut dyn ServerHost, f: &[&str], entity: Option<u32>) {
+    let Some(id) = entity else { return };
+    let arg = |i: usize| f.get(i).copied().unwrap_or("");
+    match f[0] {
+        "-status" => crate::particles::status(host, id, status_name(arg(2)).unwrap_or(arg(2))),
+        "-start" => crate::particles::status(host, id, &arg(2).trim_start_matches("move: ").to_lowercase()),
+        "-boost" => crate::particles::play(host, id, "cobblemon:statup_actor", "root", 2),
+        "-unboost" => crate::particles::play(host, id, "cobblemon:statdown_actor", "root", 2),
+        _ => {}
     }
 }
 

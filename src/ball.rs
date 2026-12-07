@@ -246,7 +246,7 @@ pub(crate) fn draw_beam(draw: &mut dyn BlockEntityDrawContext, source: [f32; 3],
     let h = len * ratio;
     let r = 0.03;
     draw.push();
-    draw.set_light(0x00F0_00F0);
+    draw.set_light(crate::FULL_BRIGHT);
     draw.translate(source);
     // Turn +Y onto the beam's direction, about Y x dir.
     let axis = [dir[2], 0.0, -dir[0]];

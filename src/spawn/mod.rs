@@ -699,7 +699,7 @@ fn spots(cx: &mut Ctx, z: &Zone, others: &[[f64; 3]], infl: &[Zonal], spawner: S
                     light: z.at(up).map_or(0, |c| c.light),
                     sky: z.at(up).map_or(0, |c| c.sky),
                     see_sky: z.see_sky(up),
-                    biome: cx.level.biome_at(cx.host, up).unwrap_or_default(),
+                    biome: cx.level.biome_at(cx.host, p).unwrap_or_default(), // SpawnablePosition.biome: world.getBiome(position)
                     base: here.b,
                     fluid: here.fluid.clone(),
                     source: here.source,

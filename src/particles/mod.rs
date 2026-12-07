@@ -15,6 +15,7 @@ mod effects;
 pub mod honey;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 
 use mod_api::{
@@ -674,6 +675,8 @@ struct Storm {
     /// One clone per live particle (the rate's particle count).
     token: Arc<()>,
     depth: u8,
+    /// An animation keyframe's storm lives while this holds (render.rs's poseParticles).
+    keep: Option<Arc<AtomicBool>>,
 }
 
 const MAX_STORMS: usize = 256;
@@ -741,7 +744,7 @@ impl Storm {
     /// ParticleStorm's init (creation expression and events), then spawn() (the entity variables).
     #[allow(clippy::too_many_arguments)]
     fn new(host: &mut dyn ClientHost, fx: Arc<Fx>, space: Link, attached: Link, src: Option<Arc<Src>>, svel: SrcVel, depth: u8, out: &mut Vec<Storm>) -> Storm {
-        let s = Storm { fx, space, attached, src, svel, scope: Arc::default(), age: 0, overflow: 0.0, started: false, stopped: false, token: Arc::new(()), depth };
+        let s = Storm { fx, space, attached, src, svel, scope: Arc::default(), age: 0, overflow: 0.0, started: false, stopped: false, token: Arc::new(()), depth, keep: None };
         if let Some(e) = &s.fx.ei[0] {
             e.run(0.0, &q(&s.src), &mut lock(&s.scope));
         }
@@ -786,7 +789,7 @@ impl Storm {
     fn tick(&mut self, host: &mut dyn ClientHost, out: &mut Vec<Storm>) -> bool {
         let fx = self.fx.clone();
         // stopped: a lifetime of 0, so removed now; a source removed stops and removes it
-        let dead = self.src.as_ref().is_some_and(|s| !lock(&s.st).alive);
+        let dead = self.src.as_ref().is_some_and(|s| !lock(&s.st).alive) || self.keep.as_ref().is_some_and(|k| !k.load(Ordering::Relaxed));
         if self.stopped || dead {
             let evs = fx.ev.x.clone();
             run_events(host, &evs, &self.ctx(None), out);
@@ -1323,6 +1326,7 @@ struct Req {
     /// ticks left to wait for an entity this client hasn't seen yet, and for render.rs to pose a Pokémon
     wait: u32,
     pose_wait: u32,
+    keep: Option<Arc<AtomicBool>>,
 }
 
 static REQS: Mutex<Vec<Req>> = Mutex::new(Vec::new());
@@ -1331,7 +1335,7 @@ fn request(effect: &str, target: Target, delay: u32) {
     if let Target::Entity { id, .. } = &target {
         lock(&WANT).get_or_insert_with(HashSet::new).insert(*id);
     }
-    lock(&REQS).push(Req { effect: effect.into(), target, delay, wait: 40, pose_wait: 2 });
+    lock(&REQS).push(Req { effect: effect.into(), target, delay, wait: 40, pose_wait: 2, keep: None });
 }
 
 pub struct PlayHandler;
@@ -1385,7 +1389,7 @@ pub fn broth_bubbles(pos: [i32; 3], cooking: bool, argb: u32, at: V3) {
         return;
     }
     if cooking {
-        lock(&REQS).push(Req { effect: "cobblemon:broth_bubbles".into(), target: Target::Block(at, src.clone()), delay: 0, wait: 0, pose_wait: 0 });
+        lock(&REQS).push(Req { effect: "cobblemon:broth_bubbles".into(), target: Target::Block(at, src.clone()), delay: 0, wait: 0, pose_wait: 0, keep: None });
     }
     *cooldown = 20;
 }
@@ -1409,6 +1413,14 @@ pub fn setting_amount(amount: u32, setting: u8) -> u32 {
 /// particle_effects and q.particle do.
 pub fn play_local(entity: u32, effect: &str, locator: &str) {
     request(effect, Target::Entity { id: entity, locs: vec![locator.into()], exact: true }, 0);
+}
+
+/// Client: an animation's particle keyframe for entity `entity` at `locator` (else `root`), living while `keep`
+/// holds; the storm drops its clone of `keep` when it ends (BedrockParticleKeyframe.run).
+pub fn play_kept(entity: u32, effect: &str, locator: &str, keep: Arc<AtomicBool>) {
+    lock(&WANT).get_or_insert_with(HashSet::new).insert(entity);
+    let target = Target::Entity { id: entity, locs: vec![locator.into(), "root".into()], exact: true };
+    lock(&REQS).push(Req { effect: effect.into(), target, delay: 0, wait: 40, pose_wait: 2, keep: Some(keep) });
 }
 
 /// The live source for entity `id`, shared by its storms.
@@ -1475,7 +1487,8 @@ fn start(host: &mut dyn ClientHost, r: &mut Req, out: &mut Vec<Storm>) -> bool {
         lock(&FOLLOW).push((Arc::downgrade(&attached), id, n));
         let s = if fx.entity_scale { lens(&f.m) } else { [1.0; 3] };
         let space = link(Frame { o: add(pos, f.o), m: mm(&diag(s), &rotation(&root.m)) });
-        let st = Storm::new(host, fx.clone(), space, attached, Some(src.clone()), SrcVel::Live, 0, out);
+        let mut st = Storm::new(host, fx.clone(), space, attached, Some(src.clone()), SrcVel::Live, 0, out);
+        st.keep = r.keep.clone();
         out.push(st);
     }
     true

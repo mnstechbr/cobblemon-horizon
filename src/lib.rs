@@ -7,6 +7,9 @@ macro_rules! eprintln {
     ($($t:tt)*) => {{ use std::io::Write as _; let _ = writeln!(std::io::stderr(), $($t)*); }};
 }
 
+/// Full sky and block light in Horizon's packing (sky*16 in bits 0..8, block*16 in 8..16), not vanilla's 0xF000F0.
+pub(crate) const FULL_BRIGHT: u32 = 0xF0F0;
+
 mod advancements;
 mod ball;
 mod boat;
@@ -384,6 +387,7 @@ impl Hooks for Mod {
         commands::editor::input_key(host, ev);
     }
 
+    fn visuals(&self, host: &dyn ClientHost, ev: &mut mod_api::VisualsEvent<'_>) { render::visuals(host, ev.lights) }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
         plants::crops::cache_wet_grains(&*host);
         battle::ui::client_tick(host);

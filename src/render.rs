@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 use std::f32::consts::PI;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
@@ -20,6 +20,7 @@ use serde_json::Value;
 use crate::molang::{self, Expr};
 
 mod gui_frames_data;
+mod lighting;
 
 // ---- model: Bedrock geometry -> ModelPart (TexturedModel.createWithUvOverride) ----
 
@@ -284,6 +285,35 @@ pub(crate) struct Animation {
     pub(crate) length: f64,
     pub(crate) looping: bool,
     bones: Vec<Bone>,
+    /// animation_length when the file gives one over 0 (BedrockPoseAnimation's effect loop).
+    stated: Option<f64>,
+    /// particle_effects and sound_effects keyframes, with their seconds.
+    effects: Vec<(f64, Fx)>,
+}
+
+/// BedrockParticleKeyframe (an effect at a locator) or BedrockSoundKeyframe.
+// shortcut: a particle keyframe's pre_effect_script isn't run; port it if an effect needs its variables.
+#[derive(Clone, PartialEq)]
+pub(crate) enum Fx {
+    Particle(String, String),
+    Sound(String),
+}
+
+/// BedrockAnimationAdapter's particle_effects and sound_effects: one keyframe or a list at each time, ids in
+/// `cobblemon:` by default, the locator `root` by default; empty ones skipped.
+fn load_effects(a: &Value) -> Vec<(f64, Fx)> {
+    let id = |e: &Value| e["effect"].as_str().filter(|s| !s.is_empty()).map(|s| if s.contains(':') { s.to_string() } else { format!("cobblemon:{s}") });
+    let mut out = vec![];
+    for (key, sound) in [("particle_effects", false), ("sound_effects", true)] {
+        for (t, v) in a[key].as_object().into_iter().flatten() {
+            let Ok(t) = t.parse::<f64>() else { continue };
+            for e in v.as_array().map_or(std::slice::from_ref(v), |l| l.as_slice()) {
+                let Some(id) = id(e) else { continue };
+                out.push((t, if sound { Fx::Sound(id) } else { Fx::Particle(id, e["locator"].as_str().unwrap_or("root").into()) }));
+            }
+        }
+    }
+    out
 }
 
 pub(crate) fn load_animation(a: &Value) -> Animation {
@@ -308,10 +338,25 @@ pub(crate) fn load_animation(a: &Value) -> Animation {
         length: a["animation_length"].as_f64().unwrap_or(last_key),
         looping: a["loop"].as_bool() == Some(true),
         bones,
+        stated: a["animation_length"].as_f64().filter(|l| *l > 0.0),
+        effects: load_effects(a),
     }
 }
 
 impl Animation {
+    /// BedrockAnimation.applyEffects: the keyframes in [prev, new), or from prev on and before new when it wrapped.
+    fn effects_in(&self, prev: f64, new: f64) -> impl Iterator<Item = &(f64, Fx)> {
+        self.effects.iter().filter(move |(s, _)| if prev > new { *s >= prev || *s < new } else { *s >= prev && *s < new })
+    }
+
+    /// BedrockPoseAnimation.applyEffects: the pose clock wrapped by the stated length, else the last keyframe's
+    /// time, else not at all.
+    fn pose_effects_in(&self, prev: f64, new: f64) -> impl Iterator<Item = &(f64, Fx)> {
+        let len = self.stated.or(self.effects.iter().map(|e| e.0).reduce(f64::max).filter(|l| *l != 0.0));
+        let (p, n) = len.map_or((prev, new), |l| (prev % l, new % l));
+        self.effects_in(p, n)
+    }
+
     pub(crate) fn apply(&self, root: &mut ModelPart, paths: &Paths, mut t: f64, w: f32) {
         if w <= 0.0 {
             return;
@@ -517,10 +562,19 @@ fn quirk(s: &str, anim: &mut AnimFn) -> Option<Quirk> {
     if anims.is_empty() {
         return None;
     }
-    Some(Quirk { anims, min: narg(&a, 2, 8.0), max: narg(&a, 3, 30.0), loops: (narg(&a, 4, 1.0) as u32).max(1), curve: (name == "bedrock_primary_quirk").then(|| {
-        let named = |n: &str| a.iter().skip(5).any(|x| *x == Arg::F("curve".into(), vec![Arg::S(n.into())]));
-        if named("symmetrical") { 1 } else if named("symmetrical_wide") { 2 } else if named("one") { 3 } else { 0 }
-    }) })
+    Some(Quirk { anims, min: narg(&a, 2, 8.0), max: narg(&a, 3, 30.0), loops: (narg(&a, 4, 1.0) as u32).max(1), curve: (name == "bedrock_primary_quirk").then(|| curve_of(&a)) })
+}
+
+/// The `q.curve(...)` among a call's arguments, as `wave` numbers it.
+fn curve_of(a: &[Arg]) -> u8 {
+    let named = |n: &str| a.iter().any(|x| *x == Arg::F("curve".into(), vec![Arg::S(n.into())]));
+    if named("symmetrical") { 1 } else if named("symmetrical_wide") { 2 } else if named("one") { 3 } else { 0 }
+}
+
+/// A poser's named animation (PosableModel.getAnimation): q.bedrock_primary with its curve, or q.bedrock_stateful.
+fn named_anim(s: &str, anim: &mut AnimFn) -> Option<(Arc<Animation>, Option<u8>)> {
+    let (name, a) = call(s)?;
+    Some((anim(sarg(&a, 0)?, sarg(&a, 1)?)?, (name == "bedrock_primary").then(|| curve_of(&a))))
 }
 
 /// A primary animation (faint): `one` when its curve is q.curve('one'), so the pose stops moving under it.
@@ -714,6 +768,8 @@ struct Poser {
     poses: Vec<Pose>,
     faint: Option<Prim>,
     cry: Option<Arc<Animation>>,
+    /// Every entry of "animations" by name, for play_animation (PosableState.addFirstAnimation).
+    named: HashMap<String, (Arc<Animation>, Option<u8>)>,
     /// Bones some pose hides or shows: visible again before each frame's pose.
     toggled: Vec<String>,
     frames: Frames,
@@ -783,6 +839,8 @@ impl Poser {
             poses,
             faint: named("faint").and_then(|s| prim(s, anim)),
             cry: named("cry").and_then(|s| prim(s, anim)).map(|p| p.anim),
+            named: p["animations"].as_object().into_iter().flatten()
+                .filter_map(|(k, v)| Some((k.clone(), named_anim(v.as_str()?, anim)?))).collect(),
             toggled,
             frames: Frames::read(p),
             cams: (cam_offsets(&p["firstPersonCameraOffset"]), cam_offsets(&p["thirdPersonCameraOffset"])),
@@ -813,6 +871,8 @@ impl Poser {
             poses,
             faint: anim(group, "faint").map(|anim| Prim { anim, one: true }),
             cry: anim(group, "cry"),
+            // shortcut: a Kotlin model's own animation names aren't known here; these are the usual battle ones.
+            named: ["physical", "special", "status", "recoil"].into_iter().filter_map(|n| Some((n.to_string(), (anim(group, n)?, None)))).collect(),
             toggled: vec![],
             frames: Frames::kotlin(base_name(group)),
             cams: Default::default(),
@@ -1175,15 +1235,23 @@ pub fn set_state(host: &mut dyn ServerHost, entity: u32, bits: u8) {
     }
 }
 
-/// PokemonEntity.isBattling (synced entity data) for the wild Pokémon in a battle: "b" in the look, set and cleared
-/// as battles start and end, checked every 5 ticks.
+/// PokemonEntity.isBattling (synced entity data) for every Pokémon in a battle (wild, sent out by a player or an
+/// NPC): "b" in the look, set and cleared as battles start and end, checked every 5 ticks.
 pub fn server_tick(host: &mut dyn ServerHost) {
     static TICK: AtomicU32 = AtomicU32::new(0);
     static PREV: Mutex<Vec<u32>> = Mutex::new(Vec::new());
     if TICK.fetch_add(1, Ordering::Relaxed) % 5 != 0 {
         return;
     }
-    let now = crate::battle::wild::battle_entities();
+    let mut now = crate::battle::wild::battle_entities();
+    now.extend(crate::npc::battle::foe_entities());
+    for v in crate::battle::script::views() {
+        for a in v.actors {
+            if let crate::battle::script::Who::Player(p) = a.who {
+                now.extend(crate::party::sendout::out_uuids(p).iter().filter_map(|u| crate::party::sendout::entity_of(p, u)));
+            }
+        }
+    }
     let prev = std::mem::replace(&mut *PREV.lock().unwrap_or_else(|e| e.into_inner()), now.clone());
     let changed = now.iter().filter(|id| !prev.contains(id)).map(|id| (*id, true))
         .chain(prev.iter().filter(|id| !now.contains(id)).map(|id| (*id, false)));
@@ -1224,7 +1292,7 @@ struct Info {
     velocity: [f64; 3],
     /// Pokemon.effectiveScale.
     size: f32,
-    /// PokemonEntity.isBattling (wild Pokémon only, server_tick).
+    /// PokemonEntity.isBattling (server_tick).
     battling: bool,
     below: Vec<Below>,
 }
@@ -1239,6 +1307,7 @@ struct QuirkState {
 
 /// One Pokémon entity's animation state (PosableState).
 struct Ent {
+    species: String,
     info: Option<Info>,
     seen: Instant,
     cry_pending: bool,
@@ -1250,10 +1319,96 @@ struct Ent {
     quirks: Vec<QuirkState>,
     /// The primary quirk animation playing (PosableState.primaryAnimation): it, its start and its curve.
     primary: Option<(Arc<Animation>, f64, u8)>,
+    /// The q.bedrock_stateful animations play_animation started (activeAnimations), with their start.
+    active: Vec<(Arc<Animation>, f64)>,
+    /// The animation seconds effect keyframes last ran up to.
+    fx_t: Option<f64>,
+    /// PosableState.poseParticles: the particle keyframes running, each storm living while its flag holds.
+    pfx: Vec<(FxKey, Arc<AtomicBool>)>,
     /// PitchTiltAnimation's PREVIOUS_ANGLE.
     tilt: f32,
     /// Where it was at the last look-up, and the client tick then, for MOVING.
     last_pos: Option<([f64; 3], u32)>,
+}
+
+impl Drop for Ent {
+    /// Its pose particles end with it, so a later frame doesn't start them twice.
+    fn drop(&mut self) {
+        for (_, alive) in &self.pfx {
+            alive.store(false, Ordering::Relaxed);
+        }
+    }
+}
+
+/// BedrockParticleKeyframe.isSameAs: the effect, locator and seconds.
+type FxKey = (String, String, u64);
+
+/// Runs effect keyframe `fx` at `secs` for entity `id` (BedrockParticleKeyframe.run, BedrockSoundKeyframe.run):
+/// a particle effect not already running starts, a sound plays at the entity on the next client tick.
+fn run_fx(id: u32, secs: f64, fx: &Fx, pfx: &mut Vec<(FxKey, Arc<AtomicBool>)>) {
+    match fx {
+        Fx::Sound(s) => FX_SOUNDS.lock().unwrap_or_else(|e| e.into_inner()).push((id, s.clone())),
+        Fx::Particle(e, l) => {
+            let key = (e.clone(), l.clone(), secs.to_bits());
+            if pfx.iter().any(|p| p.0 == key) {
+                return;
+            }
+            let alive = Arc::new(AtomicBool::new(true));
+            crate::particles::play_kept(id, e, l, alive.clone());
+            pfx.push((key, alive));
+        }
+    }
+}
+
+/// Animation sound keyframes waiting for the client tick: the entity and the sound.
+static FX_SOUNDS: Mutex<Vec<(u32, String)>> = Mutex::new(Vec::new());
+
+/// PokemonLuminance.getLuminance's form light (extractFormLightLevel): the matching form's lightingData, else the
+/// species'; LAND glows out of water, UNDERWATER only under it, BOTH either way.
+fn light_level(species: &str, aspects: &[String], under: bool) -> (u8, u32) {
+    let Some((_, base, forms, colours)) = lighting::LIGHTING.iter().find(|l| l.0 == species) else { return (0, 0) };
+    let light = forms.iter().find(|f| f.0.iter().any(|a| aspects.iter().any(|x| x == a))).map_or(*base, |f| f.1);
+    // the colour of the glowing layer the look resolves to: the most specific variation whose aspects all hold
+    let rgb = colours
+        .iter()
+        .filter(|c| c.0.iter().all(|a| aspects.iter().any(|x| x == a)))
+        .max_by_key(|c| c.0.len())
+        .map_or(0xFFFFFF, |c| c.1);
+    match light {
+        Some((level, mode)) if (mode == 2 || (mode == 1) == under) => (level, rgb),
+        _ => (0, rgb),
+    }
+}
+
+/// The `visuals` hook: Pokémon whose form gives light light their surroundings, as Cobblemon does with
+/// LambDynamicLights, tinted by the glowing layer's colour. Horizon takes 8 lights per mod, so the nearest 8.
+pub fn visuals(host: &dyn ClientHost, lights: &mut Vec<mod_api::ColoredLight>) {
+    let Some(me) = host.local_player().and_then(|p| p.entity().position(host)) else { return };
+    let mut found: Vec<(f64, [f64; 3], u8, u32, f32)> = ents(|m| {
+        m.iter()
+            .filter(|(_, e)| e.seen.elapsed().as_millis() < 500)
+            .filter_map(|(id, e)| {
+                let i = e.info.as_ref()?;
+                let (level, rgb) = light_level(&e.species, &i.aspects, i.under);
+                (level > 0).then_some((*id, level, rgb, i.size))
+            })
+            .collect::<Vec<_>>()
+    })
+    .into_iter()
+    .filter_map(|(id, level, rgb, size)| {
+        let p = host.entity(id)?.position(host)?;
+        let at = [p[0], p[1] + 0.5 * size.max(0.5) as f64, p[2]];
+        let d = (0..3).map(|k| (at[k] - me[k]).powi(2)).sum::<f64>();
+        (d < 31.0 * 31.0).then_some((d, at, level, rgb, size))
+    })
+    .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (_, at, level, rgb, size) in found.into_iter().take(8) {
+        // shortcut: LambDynamicLights lights `level` blocks around; Horizon's soft coloured light looked far bigger at that
+        // reach, so a third of it, grown with the Pokémon's size. Tune if it reads too small next to torches.
+        let radius = (f32::from(level) / 3.0 * size.clamp(0.6, 2.0)).clamp(1.5, 16.0);
+        lights.push(mod_api::ColoredLight::new(at, rgb, radius, 0.85));
+    }
 }
 
 static ENTS: Mutex<Option<HashMap<u32, Ent>>> = Mutex::new(None);
@@ -1496,6 +1651,12 @@ pub fn battling(id: u32) -> bool {
 }
 
 pub fn client_tick(host: &mut dyn ClientHost) {
+    // BedrockSoundKeyframe: entity.level().playLocalSound(entity, sound, NEUTRAL, 1, 1)
+    for (id, sound) in std::mem::take(&mut *FX_SOUNDS.lock().unwrap_or_else(|e| e.into_inner())) {
+        if let Some(at) = host.entity(id).and_then(|e| e.position(&*host)) {
+            host.play_local_sound(&mod_api::SoundPlay::at(&sound, mod_api::SoundSource::Neutral, at), 0);
+        }
+    }
     static TICK: AtomicU32 = AtomicU32::new(0);
     // every 5 ticks, so a Pokémon falls asleep or takes off within a quarter second
     let tick = TICK.fetch_add(1, Ordering::Relaxed);
@@ -1577,6 +1738,10 @@ pub const ANIM: &str = "cobblemon:pokemon_animation";
 /// the players within 128 blocks). Its own particle effect (`cobblemon:evo_particles` at `middle`) starts with it on
 /// the client; the server plays its sound (`evolution.full`).
 pub fn play_evolution(host: &mut dyn ServerHost, entity: u32) {
+    send_anim(host, entity, &format!("{entity} evolution"));
+}
+
+fn send_anim(host: &mut dyn ServerHost, entity: u32, text: &str) {
     let at = host.entity(entity).and_then(|e| e.position(&*host));
     for p in host.players().server_players() {
         let near = match (at, p.entity().position(&*host)) {
@@ -1584,9 +1749,15 @@ pub fn play_evolution(host: &mut dyn ServerHost, entity: u32) {
             _ => true,
         };
         if near {
-            let _ = p.send_payload(host, &mod_api::PayloadId(ANIM.into()), mod_api::PayloadBytes(format!("{entity} evolution").into_bytes()));
+            let _ = p.send_payload(host, &mod_api::PayloadId(ANIM.into()), mod_api::PayloadBytes(text.as_bytes().to_vec()));
         }
     }
+}
+
+/// Server: the players within 128 blocks see entity `entity` play the first of `names` its poser has
+/// (PlayPosableAnimationPacket, PosableState.addFirstAnimation).
+pub fn play_animation(host: &mut dyn ServerHost, entity: u32, names: &[&str]) {
+    send_anim(host, entity, &format!("{entity} anim {}", names.join(",")));
 }
 
 /// bedrock/generic/animations/evolution.animation.json (animation.evolution.evolution, 12 s): spins, lifts and
@@ -1611,13 +1782,47 @@ fn evolving(entity: u32, now: f64) -> Option<f64> {
     all.iter_mut().find(|e| e.0 == entity).map(|e| *e.1.get_or_insert(now))
 }
 
+fn take_playing(id: u32) -> Option<Vec<String>> {
+    let mut all = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
+    let i = all.iter().position(|e| e.0 == id)?;
+    Some(all.remove(i).1)
+}
+
+/// PosableState.setPose's particles: those in neither the new pose nor an active animation stop, and the new
+/// pose's at 0 s start now.
+fn set_pose_fx(id: u32, pose: &Pose, active: &[(Arc<Animation>, f64)], pfx: &mut Vec<(FxKey, Arc<AtomicBool>)>) {
+    let bedrock = || pose.motions.iter().filter_map(|(_, m)| match m { Motion::Bedrock(a) => Some(a), _ => None });
+    let kept: Vec<FxKey> = bedrock().chain(active.iter().map(|a| &a.0)).flat_map(|a| &a.effects)
+        .filter_map(|(s, fx)| match fx { Fx::Particle(e, l) => Some((e.clone(), l.clone(), s.to_bits())), Fx::Sound(_) => None })
+        .collect();
+    pfx.retain(|(k, alive)| {
+        let keep = kept.contains(k);
+        if !keep {
+            alive.store(false, Ordering::Relaxed);
+        }
+        keep
+    });
+    for (s, fx) in bedrock().flat_map(|a| &a.effects).filter(|(s, fx)| *s == 0.0 && matches!(fx, Fx::Particle(..))) {
+        run_fx(id, *s, fx, pfx);
+    }
+}
+
+/// Animations the server asked entities to play (play_animation), taken at the entity's next frame.
+static PLAYING: Mutex<Vec<(u32, Vec<String>, Instant)>> = Mutex::new(Vec::new());
+
 pub struct AnimHandler;
 
 impl mod_api::IPayloadHandler for AnimHandler {
     fn handle(&self, payload: mod_api::PayloadBytes, _: &mut dyn mod_api::IPayloadContext) -> Result<(), mod_api::PayloadHandleError> {
         let text = String::from_utf8_lossy(&payload.0);
         let mut w = text.split(' ');
-        if let (Some(Ok(id)), Some("evolution")) = (w.next().map(str::parse::<u32>), w.next()) {
+        let (id, kind) = (w.next().map(str::parse::<u32>), w.next());
+        if let (Some(Ok(id)), Some("anim"), Some(names)) = (&id, kind, w.next()) {
+            let mut all = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
+            all.retain(|e| e.2.elapsed().as_secs() < 5);
+            all.push((*id, names.split(',').map(String::from).collect(), Instant::now()));
+        }
+        if let (Some(Ok(id)), Some("evolution")) = (id, kind) {
             let mut all = EVOLVING.lock().unwrap_or_else(|e| e.into_inner());
             all.retain(|e| e.0 != id);
             all.push((id, None, Instant::now()));
@@ -1760,7 +1965,7 @@ impl EntityRenderer for Pokemon {
         let gui = if e.age <= 1.0 { take_gui(&self.species) } else { None };
         let (look, level, freeze, state) = ents(|m| {
             let st = m.entry(e.id).or_insert_with(|| Ent {
-                info: None, seen: Instant::now(), cry_pending: false, cry_at: None, poser: 0, pose: None, prev: None, quirks: vec![], primary: None, tilt: 0.0, last_pos: None,
+                species: self.species.clone(), info: None, seen: Instant::now(), cry_pending: false, cry_at: None, poser: 0, pose: None, prev: None, quirks: vec![], primary: None, active: vec![], fx_t: None, pfx: vec![], tilt: 0.0, last_pos: None,
             });
             st.seen = Instant::now();
             let aspects = gui.as_ref().map(|g| &g.0[..]).or(st.info.as_ref().map(|i| &i.aspects[..])).unwrap_or(&[]);
@@ -1789,6 +1994,8 @@ impl EntityRenderer for Pokemon {
             }
         }
         let poser = &look.poser;
+        // effect keyframes and server-sent animations are the world entity's, not a screen's
+        let world = place.is_none() && gui.is_none();
         ents(|map| {
             let Some(st) = map.get_mut(&e.id) else { return };
             let aspects = gui.as_ref().map(|g| g.0.clone()).or(st.info.as_ref().map(|i| i.aspects.clone())).unwrap_or_default();
@@ -1812,9 +2019,8 @@ impl EntityRenderer for Pokemon {
                 _ if moving => &["WALK"],
                 _ => &["STAND"],
             } };
-            // shortcut: any battle on this client counts for every Pokémon; send each entity's battle state when it matters.
             let c = Ctx {
-                battle: crate::battle::ui::battle_active(),
+                battle: flag(|i| i.battling),
                 touching: in_water,
                 under: flag(|i| i.under),
                 dusk: DUSK.load(Ordering::Relaxed),
@@ -1842,6 +2048,9 @@ impl EntityRenderer for Pokemon {
                         st.prev = (o.ticks > 0.0).then(|| (old, now, (nw.to_ticks.unwrap_or(o.ticks) / 20.0) as f64));
                     }
                     st.pose = new;
+                    if let Some(n) = new.filter(|_| world) {
+                        set_pose_fx(e.id, &poser.poses[n], &st.active, &mut st.pfx);
+                    }
                     st.quirks = new.map_or(vec![], |n| {
                         poser.poses[n].quirks.iter().map(|q| QuirkState { next: now + secs_between(q.min, q.max), anim: 0, start: 0.0, end: 0.0 }).collect()
                     });
@@ -1885,7 +2094,14 @@ impl EntityRenderer for Pokemon {
             // quirks: now and then, one of their animations, `loops` times
             // doQuirks is false on the screens this port draws
             // no quirks while a primary animation plays; one that starts clears the others (addPrimaryAnimation)
+            // play_animation: the first of the names this poser has, a primary one as a primary animation
             let mut fired = None;
+            if let Some((a, curve)) = world.then(|| take_playing(e.id)).flatten().iter().flatten().find_map(|n| poser.named.get(n)) {
+                match curve {
+                    Some(c) => fired = Some((a.clone(), now, *c)),
+                    None => st.active.push((a.clone(), now)),
+                }
+            }
             for (q, s) in pose.quirks.iter().zip(st.quirks.iter_mut()).filter(|_| place.is_none() && st.primary.is_none()) {
                 if fired.is_some() {
                     break;
@@ -1907,12 +2123,17 @@ impl EntityRenderer for Pokemon {
             }
             if fired.is_some() {
                 st.primary = fired;
+                st.active.clear();
                 for (q, s) in pose.quirks.iter().zip(st.quirks.iter_mut()) {
                     *s = QuirkState { next: now + secs_between(q.min, q.max), anim: 0, start: 0.0, end: 0.0 };
                 }
             }
             if let Some((a, start, _)) = &st.primary {
                 a.apply(&mut m, paths, now - start, 1.0 - pf);
+            }
+            st.active.retain(|(a, start)| now - start < a.length);
+            for (a, start) in &st.active {
+                a.apply(&mut m, paths, now - start, 1.0);
             }
             // Evolution.evolutionAnimation: q.bedrock_stateful('evolution', 'evolution', 'endures_primary_animations')
             // over the pose, from its first frame on this client.
@@ -1937,6 +2158,40 @@ impl EntityRenderer for Pokemon {
                     cry.apply(&mut m, paths, now - at, 1.0);
                 } else {
                     st.cry_at = None;
+                }
+            }
+            if world {
+                // PosableState.runEffects over the seconds since the last frame
+                let prev = st.fx_t.filter(|p| *p <= now).unwrap_or(now);
+                st.fx_t = Some(now);
+                st.pfx.retain(|p| Arc::strong_count(&p.1) > 1);
+                let mut fx: Vec<(f64, Fx)> = vec![];
+                let mut from = |a: &Animation, start: f64| fx.extend(a.effects_in(prev - start, now - start).cloned());
+                if let Some((a, start, _)) = &st.primary {
+                    from(a, *start);
+                }
+                for (a, start) in &st.active {
+                    from(a, *start);
+                }
+                if let (Some(at), Some(cry)) = (st.cry_at, pose.cry.as_ref().or(poser.cry.as_ref())) {
+                    from(cry, at);
+                }
+                if let Some((l, f)) = dying {
+                    from(&f.anim, now - (l.death_time / 20.0) as f64);
+                }
+                for (q, s) in pose.quirks.iter().zip(&st.quirks).filter(|(_, s)| now < s.end) {
+                    let a = &q.anims[s.anim];
+                    let len = a.length.max(1e-3);
+                    fx.extend(a.effects_in((prev - s.start).max(0.0) % len, (now - s.start) % len).cloned());
+                }
+                // the pose's animations while the primary animation leaves it over half (shouldIdleRun)
+                for (cond, mo) in pose.motions.iter().filter(|_| pf > 0.5) {
+                    if let (Motion::Bedrock(a), true) = (mo, cond.as_ref().is_none_or(|x| c.test(x))) {
+                        fx.extend(a.pose_effects_in(prev, now).cloned());
+                    }
+                }
+                for (secs, f) in &fx {
+                    run_fx(e.id, *secs, f, &mut st.pfx);
                 }
             }
         });
@@ -1985,15 +2240,17 @@ impl EntityRenderer for Pokemon {
             draw.translate([0.0, -1.501, 0.0]);
         }
         let base = look.texture.at(secs).to_string();
-        let mut ok = draw.model_part(&m, &base, tint);
+        let mut failed = (!draw.model_part(&m, &base, tint)).then(|| base.clone());
         let light = draw.light();
         for (tex, emissive, layer_tint) in &look.layers {
             if *emissive {
-                draw.set_light(0xF000F0);
+                draw.set_light(crate::FULL_BRIGHT);
             }
             // the layer's tint times the model's colour (the hurt overlay), channel by channel
             let mul = |sh: u32| (((tint >> sh) & 0xFF) * ((layer_tint >> sh) & 0xFF) / 255) << sh;
-            ok &= draw.model_part(&m, tex.at(secs), mul(16) | mul(8) | mul(0));
+            if !draw.model_part(&m, tex.at(secs), mul(16) | mul(8) | mul(0)) {
+                failed.get_or_insert_with(|| tex.at(secs).to_string());
+            }
             draw.set_light(light);
         }
         crate::cosmetics::worn::draw_entity(draw, &m, e.id);
@@ -2012,7 +2269,7 @@ impl EntityRenderer for Pokemon {
                 self.name_tag(draw, v, d2, height, level, &mark)?;
             }
         }
-        if ok { Ok(()) } else { Err(format!("unknown sprite {base}")) }
+        match failed { None => Ok(()), Some(t) => Err(format!("unknown sprite {t}")) }
     }
 }
 
@@ -2042,7 +2299,7 @@ impl Pokemon {
         draw.translate([0.0, off / 2.0, -(scale + off)]);
         draw.scale([0.025 * size, -0.025 * size, size]);
         let light = draw.light();
-        draw.set_light(0xF000F0);
+        draw.set_light(crate::FULL_BRIGHT);
         let w = draw.text_width(&label).map_err(|e| format!("{e:?}"))?;
         let r = draw.text(&label, [-w / 2.0, 0.0], 0xFFFFFF, false, None);
         draw.set_light(light);
@@ -2104,7 +2361,7 @@ fn draw_look(draw: &mut dyn BlockEntityDrawContext, look: &Look, aspects: &[Stri
     let light = draw.light();
     for (tex, emissive, tint) in &look.layers {
         if *emissive {
-            draw.set_light(0xF000F0);
+            draw.set_light(crate::FULL_BRIGHT);
         }
         ok &= draw.model_part(&m, tex.at(secs), *tint & 0xFFFFFF);
         draw.set_light(light);
@@ -2161,6 +2418,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn form_light_levels() {
+        assert_eq!(light_level("charmander", &[], false).0, 11);
+        assert_eq!(light_level("charmander", &[], true).0, 0);
+        assert_eq!(light_level("charizard", &["gmax".into()], false).0, 0);
+        assert_eq!(light_level("bulbasaur", &[], false).0, 0);
+        assert_ne!(light_level("ponyta", &["galarian".into()], false).1, light_level("ponyta", &[], false).1);
+        assert!(lighting::LIGHTING.iter().any(|l| matches!(l.1, Some((_, 1 | 2)))));
+    }
+
+    #[test]
     fn poser_and_model() {
         // gilded chest: opening for a quarter second, then open; closing, then at rest
         assert_eq!((gilded_anim(true, 0.1), gilded_anim(true, 0.3), gilded_anim(false, 0.1), gilded_anim(false, 9.0)), (Some(0), Some(1), Some(2), None));
@@ -2174,7 +2441,7 @@ mod tests {
         );
         // primary quirk curves (WaveFunctions), as charizard's and vileplume's posers name them
         assert!((wave(1, 0.95) - 0.5).abs() < 1e-5 && (wave(2, 0.1) - 0.5).abs() < 1e-5 && wave(2, 0.5) == 1.0 && (wave(0, 0.05) - 0.5).abs() < 1e-5);
-        let mut one = |_: &str, _: &str| -> Option<Arc<Animation>> { Some(Arc::new(Animation { length: 1.0, looping: false, bones: vec![] })) };
+        let mut one = |_: &str, _: &str| -> Option<Arc<Animation>> { Some(Arc::new(Animation { length: 1.0, looping: false, bones: vec![], stated: None, effects: vec![] })) };
         let q = quirk("q.bedrock_primary_quirk('vileplume', 'quirk', 20, 40, 1, q.curve('symmetrical_wide'))", &mut one).unwrap();
         assert_eq!((q.curve, q.min, q.loops), (Some(2), 20.0, 1));
         assert_eq!(quirk("q.bedrock_quirk('p', 'blink')", &mut one).unwrap().curve, None);

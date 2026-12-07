@@ -128,7 +128,7 @@ fn spawner_visuals(ev: &mut BlockEntitySubmitEvent<'_>) {
     // above; BlockEntityDrawContext has no level-light read. Upgrade when it does.
     let light = d.light();
     if light == 0 {
-        d.set_light(0xF000F0);
+        d.set_light(crate::FULL_BRIGHT);
     }
     d.push();
     d.translate([0.5, VISUAL_Y_OFFSET + MODEL_Y_ADJUST + 0.4, 0.5]);

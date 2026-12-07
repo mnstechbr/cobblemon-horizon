@@ -155,6 +155,11 @@ pub fn logged_out(player: u128) {
     crate::npc::battle::unspectate(player);
 }
 
+/// The sent-out entity of the Pokémon `ident` names.
+fn entity_at(b: &Battle, ident: &str) -> Option<u32> {
+    b.actors.iter().find(|a| a.sid == sid_of(ident)).and_then(|a| crate::party::sendout::entity_of(a.player, uuid_of(ident)))
+}
+
 fn sid_of(ident: &str) -> &str {
     ident.get(..2).unwrap_or("")
 }
@@ -503,6 +508,9 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
             }
         }
         Msg::Damage { ident, hp, from } | Msg::Heal { ident, hp, from } => {
+            if !heal {
+                super::wild::damage_effects(host, entity_at(b, &ident), hp.as_ref(), from.as_deref());
+            }
             if let (Some(x), Some(hp)) = (b.mon(&ident), hp) {
                 x.set_hp(&hp);
             }
@@ -515,6 +523,7 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
             // UseMoveEvolutionProgress counts on effectedPokemon: the battle copy (thrown away) when level-adjusted.
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if !b.cloned { if let Some(m) = b.mon(&user) { crate::evolution::on_use_move(m, &id); } }
+            super::wild::move_effects(host, entity_at(b, &user), entity_at(b, &target), &id);
             let alive = b.mon(&target).is_some_and(|m| m.hp > 0);
             let lines = move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| b.name_of(i));
             for v in lines {
@@ -588,6 +597,7 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
                     if let Some(m) = b.mon(f.get(1).copied().unwrap_or("")) {
                         m.status = if cure { String::new() } else { status };
                     }
+                    super::wild::line_effects(host, &f, entity_at(b, f.get(1).copied().unwrap_or("")));
                     let mut weather = std::mem::take(&mut b.weather);
                     let v = minor_lines(&f, &mut |i| b.name_of(i), &mut weather);
                     b.weather = weather;
@@ -631,8 +641,9 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
                         super::wild::take_item(&*host, &f, m, "pvp");
                     }
                     let ident = f.get(1).copied().unwrap_or("");
-                    let at = b.actors.iter().find(|a| a.sid == sid_of(ident)).and_then(|a| crate::party::sendout::entity_of(a.player, uuid_of(ident)));
+                    let at = entity_at(b, ident);
                     super::wild::eat_sound(host, &f, at);
+                    super::wild::line_effects(host, &f, at);
                     let mut weather = std::mem::take(&mut b.weather);
                     let v = minor_lines(&f, &mut |i| b.name_of(i), &mut weather);
                     b.weather = weather;

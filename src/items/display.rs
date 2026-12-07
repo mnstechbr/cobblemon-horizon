@@ -614,7 +614,7 @@ impl BlockEntityPart for ShelfEntity {
         // shortcut: engine-blocked: the light is the block's own (or full), not LevelRenderer.getLightColor in front
         // of the shelf; BlockEntityDrawContext has no level-light read. Upgrade when it does.
         if d.light() == 0 {
-            d.set_light(0xF000F0);
+            d.set_light(crate::FULL_BRIGHT);
         }
         d.push();
         d.rotate_about([0.0, 1.0, 0.0], rotation, [0.5; 3]);

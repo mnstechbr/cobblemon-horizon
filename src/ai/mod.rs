@@ -145,6 +145,8 @@ struct Walk {
     mode: Mode,
     started: bool,
     since: u64,
+    /// Where it was at the last 10-tick check, to end a straight-line air/water walk that is blocked.
+    last: [f64; 3],
     /// The run's end: Behavior's minRunTime + rand(max - min + 1), 150-250.
     until: u64,
 }
@@ -179,6 +181,10 @@ struct Brain {
     x: tasks::Mem,
     /// The custom behaviours it was set up with (a new list remakes the brain, as updateBehaviours).
     custom: Option<Vec<String>>,
+    /// The air or water walk's path (OmniPathNavigation), next node last.
+    path: Vec<[i32; 3]>,
+    /// The air melee's next allowed hit.
+    swing: u64,
 }
 
 impl Brain {
@@ -186,7 +192,7 @@ impl Brain {
         Brain {
             species: species.into(), owner, set_up: false, activity: Activity::Idle, walk: None, cooldown: 0, walk_wait: 0, drowsy: false,
             hurt_by: None, avoid: None, angry: None, leader: None, herd_size: 0, flying: false, circling: None, shown: None,
-            alpha: false, x: tasks::Mem::default(), custom: None,
+            alpha: false, x: tasks::Mem::default(), custom: None, path: vec![], swing: 0,
         }
     }
 }
@@ -284,6 +290,49 @@ impl W<'_> {
     fn light_emission(&self, p: [i32; 3]) -> i32 {
         self.level.block_state(self.host, p).and_then(|s| self.host.block_states().light_emission(s)).unwrap_or(0) as i32
     }
+}
+
+/// FlyNodeEvaluator / SwimNodeEvaluator + PathFinder, small: A* over the 26 neighbours of cells `ok` accepts,
+/// no corner cutting, at most `max` cells visited. Ends at the visited cell nearest `to` when `to` is out of reach
+/// (vanilla's partial path). Returned with the next node last; empty if `from` is already the best.
+fn path3d(from: [i32; 3], to: [i32; 3], max: usize, ok: impl Fn([i32; 3]) -> bool) -> Vec<[i32; 3]> {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let h = |p: [i32; 3]| (((p[0] - to[0]).pow(2) + (p[1] - to[1]).pow(2) + (p[2] - to[2]).pow(2)) as f64).sqrt();
+    let key = |f: f64| Reverse((f * 1000.0) as i64);
+    let mut came: HashMap<[i32; 3], ([i32; 3], f64)> = HashMap::from([(from, (from, 0.0))]);
+    let mut open = BinaryHeap::from([(key(h(from)), from)]);
+    let (mut best, mut seen) = (from, 0);
+    while let Some((_, p)) = open.pop() {
+        if h(p) < h(best) {
+            best = p;
+        }
+        seen += 1;
+        if p == to || seen > max {
+            break;
+        }
+        let g = came[&p].1;
+        for d in (0..27).map(|i| [i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1]).filter(|d| *d != [0; 3]) {
+            let n = [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
+            // every cell the step's box sweeps through is free
+            let free = (0..8).all(|m| {
+                let c = [p[0] + if m & 1 != 0 { d[0] } else { 0 }, p[1] + if m & 2 != 0 { d[1] } else { 0 }, p[2] + if m & 4 != 0 { d[2] } else { 0 }];
+                c == p || ok(c)
+            });
+            let ng = g + ((d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) as f64).sqrt();
+            if free && came.get(&n).is_none_or(|c| ng < c.1) {
+                came.insert(n, (p, ng));
+                open.push((key(ng + h(n)), n));
+            }
+        }
+    }
+    let mut out = vec![];
+    let mut p = best;
+    while p != from {
+        out.push(p);
+        p = came[&p].0;
+    }
+    out
 }
 
 pub(crate) fn block(p: [f64; 3]) -> [i32; 3] {
@@ -488,6 +537,36 @@ fn manage_flight_in_battle(host: &mut dyn ServerHost, e: EntityRef, b: &Value, b
     }
 }
 
+/// PokemonServerDelegate.updateAttributes + updateHealth: hearts, armour and melee damage from the stats.
+// shortcut: applied once when the brain is set up, not again on level-up or HP change; upgrade if hearts drift.
+fn update_attributes(host: &mut dyn ServerHost, e: EntityRef) {
+    let Some(p) = crate::party::entity_load(host, e.id()) else { return };
+    let Some(l) = host.living(e) else { return };
+    let st = p.stats();
+    let max = match st[0] {
+        0..=1 => 1.0,
+        2..=11 => 6.0,
+        hp => (hp as f64).powf(1.402).sqrt().round(),
+    };
+    let def = st[2] as f64;
+    let armour = if def < 200.0 { 0.0 } else { ((def - 200.0) / 10.0).round().min(30.0) };
+    let tough = if def < 300.0 { 0.0 } else { ((def - 300.0) / 7.5).round().min(20.0) };
+    let atk = st[1] as f64;
+    let dmg = if atk < 10.0 { 1.0 } else { (atk - 10.0).powf(0.875).sqrt().ceil().max(1.0) };
+    if p.ability == "levitate" {
+        l.set_attribute_base(host, "minecraft:gravity", 0.04);
+    }
+    l.set_attribute_base(host, "minecraft:max_health", max);
+    l.set_attribute_base(host, "minecraft:armor", armour);
+    l.set_attribute_base(host, "minecraft:armor_toughness", tough);
+    l.set_attribute_base(host, "minecraft:attack_damage", dmg);
+    let ratio = p.hp as f64 / p.max_hp().max(1) as f64;
+    let health = if p.hp == 0 { 0.0 } else { (max * ratio).ceil() };
+    if ratio.is_finite() {
+        l.set_health(host, health as f32);
+    }
+}
+
 /// The brain's configuration (BehaviourConfigurationContext.apply): the wolf's goals go; looking, floating and
 /// melee stay as the vanilla goals Cobblemon's tasks match.
 fn set_up(host: &mut dyn ServerHost, e: EntityRef, b: &Value, owned: bool, alpha: bool) {
@@ -495,6 +574,7 @@ fn set_up(host: &mut dyn ServerHost, e: EntityRef, b: &Value, owned: bool, alpha
         l.set_attribute_base(host, "minecraft:movement_speed", 0.7);
         l.set_attribute_base(host, "minecraft:follow_range", 32.0);
     }
+    update_attributes(host, e);
     let Some(mob) = host.mob(e) else { return };
     if !owned {
         // A server stop mid-battle saves the battle's NoAI with the mob (battle/wild.rs); a fresh wild one is never frozen.
@@ -505,6 +585,21 @@ fn set_up(host: &mut dyn ServerHost, e: EntityRef, b: &Value, owned: bool, alpha
     }
     for g in mob.target_goals(&*host).unwrap_or_default() {
         mob.remove_target_goal(host, g.id);
+    }
+    // PokemonServerDelegate.updatePathfindingPenalties (canBreatheUnderlava isn't in the converted behaviour).
+    let malus = |name: &str, v: f32| (mod_api::PathType::from_name(name), v);
+    for (t, v) in [
+        malus("LAVA", if flag(b, "sl") { 12.0 } else { -1.0 }),
+        malus("WATER", if flag(b, "bu") { 0.0 } else if flag(b, "sw") { 12.0 } else { -1.0 }),
+        malus("WATER_BORDER", if flag(b, "sw") || flag(b, "al") || flag(b, "bu") { 6.0 } else { -1.0 }),
+    ] {
+        mob.set_pathfinding_malus(host, t, v);
+    }
+    if flag(b, "al") {
+        mob.set_pathfinding_malus(host, mod_api::PathType::from_name("WALKABLE"), 12.0);
+    }
+    if flag(b, "w") && flag(b, "f") {
+        mob.set_pathfinding_malus(host, mod_api::PathType::from_name("WALKABLE"), 0.0);
     }
     // floats (pokemon_no_underwater): set_can_float, a water malus of 16 and stay_afloat.
     if on(b, "cobblemon:floats", !flag(b, "bu")) {
@@ -526,12 +621,13 @@ fn set_up(host: &mut dyn ServerHost, e: EntityRef, b: &Value, owned: bool, alpha
     // retaliates / defend_owner with fights_melee (pokemon_combat): the melee the brain's attack target drives.
     // retaliates is applied to wild alphas too (pokemon_non_party: will_defend_self || is_alpha).
     let fights = if owned { on(b, "cobblemon:defend_owner", flag(b, "do")) } else { on(b, "cobblemon:retaliates", flag(b, "ds") || alpha) };
-    if fights && on(b, "cobblemon:fights_melee", flag(b, "fm")) {
+    // a flier that can't walk chases in the air instead (think's air melee), as PokemonMoveControl flies it
+    if fights && on(b, "cobblemon:fights_melee", flag(b, "fm")) && !(flag(b, "f") && !flag(b, "w")) {
         mob.add_goal(host, 2, &GoalSpec::MeleeAttack { speed: 1.2, follow_unseen: false });
     }
     // looks_around: look_at_entities (15 blocks) and the idle glances.
     if on(b, "cobblemon:looks_around", flag(b, "lk")) {
-        mob.add_goal(host, 8, &GoalSpec::LookAtPlayer { range: 15.0, probability: 0.02, only_horizontal: false, mobs: false, only: None });
+        mob.add_goal(host, 8, &GoalSpec::LookAtPlayer { range: 15.0, probability: 1.0, only_horizontal: false, mobs: true, only: None });
         mob.add_goal(host, 9, &GoalSpec::RandomLookAround);
     }
     e.set_no_gravity(host, flag(b, "f") && !flag(b, "w"));
@@ -567,12 +663,12 @@ fn set_walk(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brai
     let (alt, water) = { let w = W { host: &*host, level }; (w.altitude(tb), w.water(tb)) };
     let mode = if flag(b, "f") && (!flag(b, "w") || brain.flying || alt > 1) {
         Mode::Air
-    } else if in_water && flag(b, "sw") && flag(b, "bu") && water {
+    } else if in_water && flag(b, "sw") && water {
         Mode::Water
     } else {
         Mode::Ground
     };
-    brain.walk = Some(Walk { pos: target, speed, within, mode, started: false, since: now, until: 0 });
+    brain.walk = Some(Walk { pos: target, speed, within, mode, started: false, since: now, until: 0, last: [f64::MAX; 3] });
     if let Some(m) = host.mob(e) {
         m.look_at(host, [target[0], target[1] + 1.0, target[2]]);
     }
@@ -619,15 +715,36 @@ fn follow_walk(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut B
                 brain.flying = true;
                 e.set_no_gravity(host, true);
             }
+            if starting {
+                let Some(level) = e.level(&*host) else { return };
+                let w = W { host: &*host, level };
+                let tall = e.dimensions(&*host).map_or(1, |d| d[1].ceil() as i32).max(1);
+                let fits = |c: [i32; 3]| match mode {
+                    Mode::Water => !w.solid(c) && w.water(c),
+                    _ => (0..tall).all(|dy| w.open([c[0], c[1] + dy, c[2]])),
+                };
+                brain.path = path3d(block(pos), block(walk.pos), 400, fits);
+            }
+            // steer at the next path node (the last one is the target itself)
+            while brain.path.len() > 1 && dist(center(*brain.path.last().unwrap()), pos) < 0.8 {
+                brain.path.pop();
+            }
+            let aim = if brain.path.len() > 1 { center(*brain.path.last().unwrap()) } else { walk.pos };
+            let d = dist(aim, pos);
             let step = (0.7 * walk.speed * medium(b, mode)).min(d);
-            let v = [walk.pos[0] - pos[0], walk.pos[1] - pos[1], walk.pos[2] - pos[2]];
+            let v = [aim[0] - pos[0], aim[1] - pos[1], aim[2] - pos[2]];
             let n = d.max(1e-6);
             e.set_rotation(host, (-v[0]).atan2(v[2]).to_degrees() as f32, 0.0);
             e.set_velocity(host, [v[0] / n * step, v[1] / n * step, v[2] / n * step]);
             if arrived {
                 e.set_velocity(host, [0.0; 3]);
             }
-            arrived || now > walk.until
+            // a walk that stops moving (blocked, or a partial path's end) ends so a new target is picked
+            let stuck = (now - walk.since) % 10 == 0 && dist(walk.last, pos) < 0.1;
+            if (now - walk.since) % 10 == 0 {
+                walk.last = pos;
+            }
+            arrived || stuck || now > walk.until
         }
     };
     if done {
@@ -670,6 +787,23 @@ fn think(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, 
         let target = brain.angry.and_then(|a| alive(host, a.0)).and_then(|t| host.living(t));
         if target.is_some() != m.target(&*host).is_some() {
             m.set_target(host, target);
+        }
+        // MeleeAttackGoal for a pure flier: fly at the target (repathed every 20 ticks), hit within reach every 20.
+        let fighter = if party { on(b, "cobblemon:defend_owner", flag(b, "do")) } else { retaliates };
+        if let (Some(t), true) = (target, fighter && flag(b, "f") && !flag(b, "w") && on(b, "cobblemon:fights_melee", flag(b, "fm"))) {
+            if let Some(tp) = t.entity().position(&*host) {
+                let aim = [tp[0], tp[1] + 0.5, tp[2]];
+                if brain.walk.is_none_or(|w| now >= w.since + 20) {
+                    brain.walk = None;
+                    set_walk(host, e, b, brain, aim, 1.2, 1.0, now);
+                }
+                let reach = width + t.entity().dimensions(&*host).map_or(0.6, |d| d[0]) + 0.5;
+                if dist(aim, pos) <= reach && now >= brain.swing {
+                    brain.swing = now + 20;
+                    let dmg = host.living(e).and_then(|l| l.attribute_value(&*host, "minecraft:attack_damage")).unwrap_or(1.0);
+                    t.entity().hurt(host, "minecraft:mob_attack", dmg as f32, Some(e), Some(e));
+                }
+            }
         }
     }
     // stay_afloat (floats): swim up out of water 80% of ticks.
@@ -847,8 +981,9 @@ fn idle(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, p
     }
     // 7: wander / wanders_hover / water_wander (pokemon_non_party); pokemon_wander_control's allowances.
     if !party {
-        let underwater_ok = !submerged || flag(b, "bu");
-        if on(b, "cobblemon:wanders", flag(b, "w")) && brain.walk.is_none() && brain.cooldown <= now && underwater_ok && rand_f() <= 1.0 / 120.0 {
+        // a swimmer under water wanders by water_wander, and avoids_land species never pick a land spot
+        let underwater_ok = !submerged || (flag(b, "bu") && !flag(b, "sw"));
+        if on(b, "cobblemon:wanders", flag(b, "w")) && !flag(b, "al") && brain.walk.is_none() && brain.cooldown <= now && underwater_ok && rand_f() <= 1.0 / 120.0 {
             brain.cooldown = now + 100;
             let t = (0..4).find_map(|_| land_pos(&W { host: &*host, level }, pos, 10, 5, height));
             if let Some(t) = t {
@@ -941,7 +1076,7 @@ fn panic(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, 
         }
     }
     // 3: wander, speed flee_speed_multiplier 0.5, 4 blocks around
-    if brain.walk.is_none() {
+    if brain.walk.is_none() && !flag(b, "al") {
         let t = land_pos(&W { host: &*host, level }, pos, 4, 4, height);
         if let Some(t) = t {
             set_walk(host, e, b, brain, center(t), 0.5, 0.0, now);
@@ -954,6 +1089,9 @@ fn panic(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, 
 #[allow(clippy::too_many_arguments)]
 fn walk_away(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, pos: [f64; 3], from: [f64; 3], speed: f64, height: i32, now: u64) {
     let Some(level) = e.level(&*host) else { return };
+    if flag(b, "al") {
+        return;
+    }
     let away = [pos[0] - from[0], pos[2] - from[2]];
     let n = (away[0] * away[0] + away[1] * away[1]).sqrt().max(1e-6);
     let aim = [pos[0] + away[0] / n * 10.0, pos[1], pos[2] + away[1] / n * 10.0];
@@ -1161,6 +1299,16 @@ fn follow_leader(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn path3d_goes_around_a_wall() {
+        // a wall at x = 2 from z = -5 to 5, open above y = 3 only past z = 5
+        let ok = |c: [i32; 3]| !(c[0] == 2 && (-5..=5).contains(&c[2])) && (0..4).contains(&c[1]);
+        let p = path3d([0, 1, 0], [4, 1, 0], 400, ok);
+        assert_eq!(p.first(), Some(&[4, 1, 0]));
+        assert!(p.iter().all(|&c| ok(c)));
+        assert!(path3d([0, 1, 0], [0, 1, 0], 400, ok).is_empty());
+    }
 
     #[test]
     fn data_and_rules() {
