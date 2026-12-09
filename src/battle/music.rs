@@ -192,3 +192,8 @@ mod tests {
         assert_eq!(step(Some("b"), Some("a"), true, false), Step::Switch);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("battle::music::PENDING", PENDING.lock().map_or(0, |g| g.len())));
+}

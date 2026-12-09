@@ -10,7 +10,7 @@ mod decor_data;
 pub(crate) mod habitat;
 mod sounds;
 mod sounds_data;
-mod terrain;
+pub(crate) mod terrain;
 
 pub(crate) fn register(r: &mut dyn Registrar) {
     terrain::register(r);

@@ -6,6 +6,10 @@
 macro_rules! eprintln {
     ($($t:tt)*) => {{ use std::io::Write as _; let _ = writeln!(std::io::stderr(), $($t)*); }};
 }
+/// A named scope in Horizon's profiler (`horizon-ctl profile`), so a capture shows which part of a tick costs; idle otherwise.
+macro_rules! timed {
+    ($($f:ident)::+ ($($a:expr),*)) => {{ let _g = mod_api::profiling::guard(concat!("cobblemon:", stringify!($($f)::+))); $($f)::+($($a),*) }};
+}
 
 /// Full sky and block light in Horizon's packing (sky*16 in bits 0..8, block*16 in 8..16), not vanilla's 0xF000F0.
 pub(crate) const FULL_BRIGHT: u32 = 0xF0F0;
@@ -55,6 +59,7 @@ mod world;
 mod toast;
 mod sound;
 mod safe_pos;
+mod stats;
 
 use std::sync::Arc;
 
@@ -290,33 +295,34 @@ impl Hooks for Mod {
             return;
         }
         let chunks = battle::protocol::pace(battle::poll());
-        battle::wild::tick(host, &chunks);
-        battle::pvp::tick(host, &chunks);
-        battle::challenge::tick(host);
-        party::sendout::tick(host);
-        party::heal::tick(host);
-        riding::tick(host);
-        pc::tick(host);
-        evolution::tick(host);
-        spawn::tick(host);
-        fishing::tick(host);
-        capture::tick(host);
-        render::server_tick(host);
-        items::tick(host);
-        shoulder::tick(host);
-        interactions::tick(host);
-        starter::tick(host);
-        healing::tick(host);
-        gilded::tick(host);
-        pokedex::scan::tick(host);
-        plants::tick(host);
-        trade::tick(host);
-        pasture::tick(host);
-        fossil::tick(host);
-        npc::tick(host);
-        gamerules::tick(host);
-        commands::tools::tick(host);
-        world::tick(host);
+        timed!(battle::wild::tick(host, &chunks));
+        timed!(battle::pvp::tick(host, &chunks));
+        timed!(battle::challenge::tick(host));
+        timed!(party::sendout::tick(host));
+        timed!(party::heal::tick(host));
+        timed!(riding::tick(host));
+        timed!(pc::tick(host));
+        timed!(evolution::tick(host));
+        timed!(spawn::tick(host));
+        timed!(fishing::tick(host));
+        timed!(capture::tick(host));
+        timed!(render::server_tick(host));
+        timed!(items::tick(host));
+        timed!(shoulder::tick(host));
+        timed!(interactions::tick(host));
+        timed!(starter::tick(host));
+        timed!(healing::tick(host));
+        timed!(gilded::tick(host));
+        timed!(pokedex::scan::tick(host));
+        timed!(plants::tick(host));
+        timed!(trade::tick(host));
+        timed!(pasture::tick(host));
+        timed!(fossil::tick(host));
+        timed!(npc::tick(host));
+        timed!(gamerules::tick(host));
+        timed!(commands::tools::tick(host));
+        timed!(world::tick(host));
+        stats::tick();
         for line in battle::debug::tick(&chunks) {
             let _ = host.messages().broadcast(mod_api::Text::literal(line));
         }
@@ -390,33 +396,33 @@ impl Hooks for Mod {
 
     fn visuals(&self, host: &dyn ClientHost, ev: &mut mod_api::VisualsEvent<'_>) { render::visuals(host, ev.lights) }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
-        plants::crops::cache_wet_grains(&*host);
-        battle::ui::client_tick(host);
-        battle::music::client_tick(host);
-        sound::client_tick(host);
-        battle::request_ui::client_tick(host);
-        party::client::client_tick(host);
-        party::sendout::client_tick(host);
-        pc::client::client_tick(host);
-        evolution::client::client_tick(host);
-        items::client::client_tick(host);
-        fishing::note_limits(&*host);
-        spawn::habitat_client::client_tick(host);
-        shoulder::client_tick(host);
-        cosmetics::worn::client_tick(host);
-        pokedex::client::client_tick(host);
-        starter::client::client_tick(host);
-        trade::client::client_tick(host);
-        npc::client::client_tick(host);
-        npc::render::client_tick(host);
-        render::client_tick(host);
-        riding::client::client_tick(host);
-        particles::client_tick(host);
-        commands::editor::client_tick(host);
-        config_screen::client_tick(host);
-        bug_report::client_tick(host);
-        riding::debug_client::client_tick(host);
-        fishing::render::client_tick(host);
+        timed!(plants::crops::cache_wet_grains(&*host));
+        timed!(battle::ui::client_tick(host));
+        timed!(battle::music::client_tick(host));
+        timed!(sound::client_tick(host));
+        timed!(battle::request_ui::client_tick(host));
+        timed!(party::client::client_tick(host));
+        timed!(party::sendout::client_tick(host));
+        timed!(pc::client::client_tick(host));
+        timed!(evolution::client::client_tick(host));
+        timed!(items::client::client_tick(host));
+        timed!(fishing::note_limits(&*host));
+        timed!(spawn::habitat_client::client_tick(host));
+        timed!(shoulder::client_tick(host));
+        timed!(cosmetics::worn::client_tick(host));
+        timed!(pokedex::client::client_tick(host));
+        timed!(starter::client::client_tick(host));
+        timed!(trade::client::client_tick(host));
+        timed!(npc::client::client_tick(host));
+        timed!(npc::render::client_tick(host));
+        timed!(render::client_tick(host));
+        timed!(riding::client::client_tick(host));
+        timed!(particles::client_tick(host));
+        timed!(commands::editor::client_tick(host));
+        timed!(config_screen::client_tick(host));
+        timed!(bug_report::client_tick(host));
+        timed!(riding::debug_client::client_tick(host));
+        timed!(fishing::render::client_tick(host));
     }
 
     fn register_gui_layers(&self, _: &RegistrationContext, ev: &mut mod_api::RegisterGuiLayersEvent<'_>) {

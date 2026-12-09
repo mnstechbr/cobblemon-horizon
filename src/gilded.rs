@@ -199,3 +199,8 @@ fn stash_points() {
     let mut b = Pokemon::new("bulbasaur", 10).unwrap();
     assert!(!stash(&mut b, "cobblemon:relic_coin"));
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("gilded::PENDING", PENDING.lock().map_or(0, |g| g.len())));
+}

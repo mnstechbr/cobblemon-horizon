@@ -314,3 +314,9 @@ fn parses_chunks() {
     let e = parse_chunk("sideupdate\np1\n|error|[Invalid choice] nope");
     assert_eq!(e[0], Msg::Error { side: Some("p1".into()), text: "[Invalid choice] nope".into() });
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("battle::protocol::PACE", PACE.lock().map_or(0, |g| g.len())));
+    out.push(("battle::protocol::CAPTURED", CAPTURED.lock().map_or(0, |g| g.len())));
+}

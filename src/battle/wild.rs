@@ -1402,3 +1402,10 @@ fn non_move_effects_resolve() {
         assert!(all.contains(&n), "{n}");
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("battle::wild::JOBS", JOBS.lock().map_or(0, |g| g.len())));
+    out.push(("battle::wild::BATTLES", BATTLES.lock().map_or(0, |g| g.len())));
+    out.push(("battle::wild::CLOSING", CLOSING.lock().map_or(0, |g| g.len())));
+}

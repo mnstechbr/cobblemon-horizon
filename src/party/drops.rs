@@ -208,3 +208,8 @@ mod tests {
         assert!(table("diglett", &[]).unwrap().aspects.is_empty());
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("party::drops::SPAWN_TABLES", SPAWN_TABLES.lock().map_or(0, |g| g.len())));
+}

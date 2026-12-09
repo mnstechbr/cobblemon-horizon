@@ -438,3 +438,9 @@ mod tests {
         assert!(f[2] > 0.0);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("fishing::render::SEEN", SEEN.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("fishing::render::CASTING", CASTING.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

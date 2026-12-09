@@ -567,3 +567,8 @@ pub fn selftest() -> Result<(), String> {
 fn selftest_passes() {
     selftest().unwrap();
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("pasture::BROKEN", BROKEN.lock().map_or(0, |g| g.len())));
+}

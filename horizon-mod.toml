@@ -2,13 +2,13 @@
 # Cobblemon itself is by the Cobblemon team (https://cobblemon.com), under the MPL-2.0; this port keeps that licence.
 id = "cobblemon"
 name = "Cobblemon"
-version = "1.8.4-horizon.1"
+version = "1.8.4-horizon.2"
 description = """Cobblemon 1.8.4, ported to Horizon as a native Rust mod by Jean Vitor and MNS Tech. \
 Pokémon to catch, battle, train, ride and trade, with the original models, animations, spawns, \
 moves, items, NPCs, fishing, cooking and fossils. Original mod by the Cobblemon team \
 (https://cobblemon.com), used under its MPL-2.0 licence; this is an unofficial port, not made \
-or endorsed by the Cobblemon team. Sounds come from the original Cobblemon jar, which the \
-launcher downloads from Modrinth."""
+or endorsed by the Cobblemon team. Sounds are \
+Cobblemon's own, re-encoded smaller so the package fits the registry."""
 authors = ["Jean Vitor", "MNS Tech", "The Cobblemon Team (original mod)"]
 license = "MPL-2.0"
 api = "0.2"
@@ -22,10 +22,3 @@ game = "26.3"
 horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 
-# The original Cobblemon jar (Modrinth, NeoForge 1.8.4) supplies only its sound files, byte-identical to
-# what the port would carry, so the .hmod fits the registry's 64 MiB. Client-only: servers never fetch it. Needs Horizon 2026-11-24 or newer for "take".
-[[jar]]
-id = "cobblemon"
-version = "1.8.4+1.21.1"
-sha512 = "060579fb8ac67ddd131c9cc9076ef512cda9e66e7a584c7c82326be9ef0cbb69ce6c99ff772aa78f990dc1b771bac02f3bbba68a9c7ff68c557009c64f733d04"
-take = ["assets/cobblemon/sounds"]

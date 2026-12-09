@@ -913,3 +913,12 @@ fn send_to(host: &mut dyn ServerHost, player: u128, v: Value) {
         let _ = p.send_payload(host, &mod_api::PayloadId(battle::wild::STATE.into()), mod_api::PayloadBytes(v.to_string().into_bytes()));
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("npc::battle::FIGHTS", FIGHTS.lock().map_or(0, |g| g.len())));
+    out.push(("npc::battle::LINGER", LINGER.lock().map_or(0, |g| g.len())));
+    out.push(("npc::battle::CLOSING", CLOSING.lock().map_or(0, |g| g.len())));
+    out.push(("npc::battle::THEMES", THEMES.lock().map_or(0, |g| g.len())));
+    out.push(("npc::battle::STRAYS", STRAYS.lock().map_or(0, |g| g.len())));
+}

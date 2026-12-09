@@ -1339,3 +1339,12 @@ mod tests {
         }
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("ai::BRAINS", BRAINS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("ai::OWNED", OWNED.lock().map_or(0, |g| g.len())));
+    out.push(("ai::HURT", HURT.lock().map_or(0, |g| g.len())));
+    out.push(("ai::BALL_HITS", BALL_HITS.lock().map_or(0, |g| g.len())));
+    out.push(("ai::LEADERS", LEADERS.lock().map_or(0, |g| g.len())));
+}

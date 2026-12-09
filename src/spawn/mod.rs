@@ -1234,3 +1234,8 @@ fn rules() {
     assert_eq!(spawn_level(1, 9, Some(60), lo), 7);
 }
 
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("spawn::TIMERS", TIMERS.lock().map_or(0, |g| g.len())));
+    out.push(("spawn::TRACKED", TRACKED.lock().map_or(0, |g| g.len())));
+}

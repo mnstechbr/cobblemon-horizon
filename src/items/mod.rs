@@ -1013,3 +1013,9 @@ mod tests {
         assert_eq!(feed_count("sitrus_berry"), Some(1));
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("items::JOBS", JOBS.lock().map_or(0, |g| g.len())));
+    out.push(("items::PENDING", PENDING.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

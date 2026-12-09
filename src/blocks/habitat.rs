@@ -216,3 +216,8 @@ mod tests {
         assert!((rot_lerp(0.5, 350.0, 10.0) - 360.0).abs() < 1e-4);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("blocks::habitat::SPINS", SPINS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

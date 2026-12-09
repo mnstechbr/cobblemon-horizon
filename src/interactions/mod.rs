@@ -585,3 +585,10 @@ fn tables_and_tails() {
     assert!(furfrou.interactions[0].effects.iter().any(|e| matches!(e, Effect::Script(s) if s.contains("cobblemon:furfrou_trim"))));
     assert_eq!(TRIMS.iter().find(|t| t.0 == "lime").map(|t| (t.1, t.2)), Some(("dandy", "green")));
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("interactions::TAILS", TAILS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("interactions::FLOWER_FED", FLOWER_FED.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("interactions::TRIMMING", TRIMMING.lock().map_or(0, |g| g.len())));
+}

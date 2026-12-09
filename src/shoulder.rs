@@ -259,3 +259,10 @@ pub fn render_player(ev: &mut mod_api::RenderPlayerPostEvent<'_>) {
         d.pop();
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("shoulder::JOBS", JOBS.lock().map_or(0, |g| g.len())));
+    out.push(("shoulder::HOPS", HOPS.lock().map_or(0, |g| g.len())));
+    out.push(("shoulder::WATCHED", WATCHED.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

@@ -1284,3 +1284,10 @@ mod tests {
         assert_eq!(fmt_uuid(0x0123456789abcdef0123456789abcdef), "01234567-89ab-cdef-0123-456789abcdef");
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("npc::NPCS", NPCS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("npc::EFFECTS", EFFECTS.lock().map_or(0, |g| g.len())));
+    out.push(("npc::PLAYER_DATA", PLAYER_DATA.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

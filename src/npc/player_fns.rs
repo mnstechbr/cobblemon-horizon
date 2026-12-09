@@ -583,3 +583,8 @@ mod tests {
         assert_eq!(intern("a,b".into()), intern("a,b".into()));
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("npc::player_fns::FORM_DATA", FORM_DATA.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

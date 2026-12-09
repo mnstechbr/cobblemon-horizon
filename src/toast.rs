@@ -290,3 +290,9 @@ fn queues_into_free_slots() {
     assert_eq!(draw(&all[2..]), vec![Some(64.0), Some(96.0), None]);
     assert_eq!(draw(&all[2..]), vec![Some(64.0), Some(96.0), Some(0.0)]);
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("toast::LISTENED", LISTENED.lock().map_or(0, |g| g.len())));
+    out.push(("toast::TOASTS", TOASTS.lock().map_or(0, |g| g.len())));
+}

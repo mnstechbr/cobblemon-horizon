@@ -680,3 +680,11 @@ fn sendout_raycast_like_kotlin() {
     assert!(raycast_safe_sendout(&Flat, [5.5, 65.62, 0.5], [90.0, 90.0], [1.0, 1.0], 12.0, 5.0).is_none());
     assert!(!position_safe(&Flat, [5, 63, 0]));
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("party::sendout::OUT", OUT.lock().map_or(0, |g| g.len())));
+    out.push(("party::sendout::RECALLING", RECALLING.lock().map_or(0, |g| g.len())));
+    out.push(("party::sendout::THROWN", THROWN.lock().map_or(0, |g| g.len())));
+    out.push(("party::sendout::BEAMS", BEAMS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

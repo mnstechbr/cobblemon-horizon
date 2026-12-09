@@ -1795,3 +1795,18 @@ mod tests {
         assert!(v.iter().zip([1.0, 2.0, 3.0]).all(|(a, b)| (a - b).abs() < 1e-9));
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("particles::SRCS", SRCS.lock().map_or(0, |g| g.len())));
+    out.push(("particles::POSES", POSES.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("particles::WANT", WANT.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("particles::FOLLOW", FOLLOW.lock().map_or(0, |g| g.len())));
+    out.push(("particles::STORMS", STORMS.lock().map_or(0, |g| g.len())));
+    out.push(("particles::EVENTS", EVENTS.lock().map_or(0, |g| g.len())));
+    out.push(("particles::PENDING", PENDING.lock().map_or(0, |g| g.len())));
+    out.push(("particles::LIVE", LIVE.lock().map_or(0, |g| g.len())));
+    out.push(("particles::BOXES", BOXES.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("particles::REQS", REQS.lock().map_or(0, |g| g.len())));
+    out.push(("particles::POTS", POTS.lock().map_or(0, |g| g.len())));
+}

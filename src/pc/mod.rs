@@ -962,3 +962,10 @@ mod tests {
         assert_eq!(uuid_string(0x0123456789abcdef0123456789abcdef), "01234567-89ab-cdef-0123-456789abcdef");
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("pc::STORE", STORE.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("pc::LIT", LIT.lock().map_or(0, |g| g.len())));
+    out.push(("pc::ACTIONS", ACTIONS.lock().map_or(0, |g| g.len())));
+}

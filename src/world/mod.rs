@@ -161,3 +161,8 @@ fn trapezoid_range() {
     let mid = ys.iter().filter(|y| (-40..=-24).contains(*y)).count();
     assert!(mid > ys.len() / 3, "peaks around -32: {mid}");
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("world::NEW_CHUNKS", NEW_CHUNKS.lock().map_or(0, |g| g.len())));
+}

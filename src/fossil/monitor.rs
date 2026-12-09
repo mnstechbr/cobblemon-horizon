@@ -469,3 +469,9 @@ mod tests {
         assert_eq!(safe_spawn([0, 0, 0], [0, 0, 1], |_| true), None);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("fossil::monitor::PROCESSES", PROCESSES.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("fossil::monitor::DROPS", DROPS.lock().map_or(0, |g| g.len())));
+}

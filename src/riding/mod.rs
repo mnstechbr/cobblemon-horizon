@@ -704,3 +704,9 @@ mod tests {
         assert!((b[1] - (1.8 - 1.2)).abs() < 1e-5, "{b:?}");
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("riding::RIDES", RIDES.lock().map_or(0, |g| g.len())));
+    out.push(("riding::JOBS", JOBS.lock().map_or(0, |g| g.len())));
+}

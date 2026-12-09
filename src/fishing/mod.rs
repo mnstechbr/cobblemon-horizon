@@ -963,3 +963,8 @@ fn fishing_baits() {
     assert!(!reel_matches(&j(r#"{"baitId":"cobblemon:poke_bait"}"#), "cobblemon:magikarp", EMPTY_BAIT));
     assert!(!reel_matches(&j(r#"{"species":"gyarados"}"#), "cobblemon:magikarp", EMPTY_BAIT));
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("fishing::LIMITS", LIMITS.lock().map_or(0, |g| g.len())));
+}

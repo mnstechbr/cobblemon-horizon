@@ -334,3 +334,9 @@ fn evaluates_conditions() {
 pub(crate) fn names() -> Vec<&'static str> {
     timelines().keys().map(String::as_str).collect()
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("battle::effects::DUE", DUE.lock().map_or(0, |g| g.len())));
+    out.push(("battle::effects::TARGETED", TARGETED.lock().map_or(0, |g| g.len())));
+}

@@ -326,3 +326,9 @@ impl EntityRenderer for Renderer {
         if ok { Ok(()) } else { Err(format!("unknown sprite {texture}")) }
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("npc::render::ENTS", ENTS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("npc::render::GUI", GUI.lock().map_or(0, |g| g.len())));
+}

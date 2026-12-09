@@ -84,3 +84,8 @@ pub fn tick(host: &mut dyn ServerHost) {
         set_powered(host, &dim, pos, false);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("items::eject_button::PRESSED", PRESSED.lock().map_or(0, |g| g.len())));
+}

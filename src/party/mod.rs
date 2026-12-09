@@ -1441,3 +1441,8 @@ mod hp_level_test {
         assert_eq!(super::hp_after_level(20, 20, 23), 23);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("party::ACTIONS", ACTIONS.lock().map_or(0, |g| g.len())));
+}

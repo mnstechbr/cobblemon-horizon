@@ -299,3 +299,8 @@ fn models_load() {
         }
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("ball::PLAYING", PLAYING.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

@@ -303,3 +303,9 @@ mod tests {
         assert!(p.hp > max - (max as f64 * 0.1).round() as u32);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("party::heal::LAST_HP", LAST_HP.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("party::heal::METABOLISM", METABOLISM.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

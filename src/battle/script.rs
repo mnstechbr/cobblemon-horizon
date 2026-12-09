@@ -203,3 +203,8 @@ mod tests {
         assert_ne!(a, extra(7).0);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("battle::script::EXTRA", EXTRA.lock().map_or(0, |g| g.len())));
+}

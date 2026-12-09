@@ -505,3 +505,9 @@ pub(crate) fn gilded_viewers(host: &mut dyn ServerHost, ev: &mut mod_api::ModCon
         let _ = level.set_block(host, ev.pos, s, BlockUpdateFlags::CLIENTS);
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("blocks::decor::SIGNALS", SIGNALS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("blocks::decor::LIDS", LIDS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

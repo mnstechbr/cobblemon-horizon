@@ -1613,3 +1613,9 @@ fn filter_and_sort() {
     let locked = filter(None, None, "", &name, &[format!("cobblemon:{}", t.id)], false);
     assert!(locked.iter().all(|&i| tm::all()[i].passive || i == fire[0]) && locked.contains(&fire[0]));
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("items::tm_machine::SIGNALS", SIGNALS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("items::tm_machine::TINTS", TINTS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

@@ -420,3 +420,9 @@ fn tracker() {
     stop_editing(2);
     assert!(!is_editing(2, 11));
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("commands::tools::EDITING", EDITING.lock().map_or(0, |g| g.len())));
+    out.push(("commands::tools::INBOX", INBOX.lock().map_or(0, |g| g.len())));
+}

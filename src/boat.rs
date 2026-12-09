@@ -272,3 +272,8 @@ fn drops_and_names() {
     assert_eq!(replacement("minecraft:chest", "apricorn_chest_boat"), None);
     assert!((fluid_height(8, true) - 8.0 / 9.0).abs() < 1e-9);
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("boat::BREAKS", BREAKS.lock().map_or(0, |g| g.len())));
+}

@@ -710,3 +710,8 @@ mod tests {
         assert_eq!(super::far_away(&far), Some(5));
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("battle::challenge::JOBS", JOBS.lock().map_or(0, |g| g.len())));
+}

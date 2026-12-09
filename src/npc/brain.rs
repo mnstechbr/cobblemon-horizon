@@ -337,3 +337,9 @@ mod tests {
         assert_eq!(ids.last().map(String::as_str), Some("cobblemon:core"));
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("npc::brain::NPCS", NPCS.lock().map_or(0, |g| g.len())));
+    out.push(("npc::brain::HURT", HURT.lock().map_or(0, |g| g.len())));
+}

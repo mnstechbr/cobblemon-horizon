@@ -1052,3 +1052,14 @@ fn new_requirements_and_results() {
     g.int_features.insert("gimmighoul_coins".into(), 999);
     assert!(all_pass(gh, &g, &w));
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("evolution::ANIMS", ANIMS.lock().map_or(0, |g| g.len())));
+    out.push(("evolution::SHEDS", SHEDS.lock().map_or(0, |g| g.len())));
+    out.push(("evolution::DONE_CACHE", DONE_CACHE.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("evolution::WALKERS", WALKERS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("evolution::FALLEN", FALLEN.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("evolution::JOBS", JOBS.lock().map_or(0, |g| g.len())));
+    out.push(("evolution::OUT_SECS", OUT_SECS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}

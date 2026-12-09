@@ -827,3 +827,8 @@ fn into_container(host: &mut dyn ServerHost, level: LevelRef, at: [i32; 3], side
         .unwrap_or(0);
     stack.shrink(moved)
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("cooking::pot::CLEAR", CLEAR.lock().map_or(0, |g| g.len())));
+}

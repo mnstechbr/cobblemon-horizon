@@ -431,3 +431,10 @@ fn send(host: &mut dyn ServerHost, player: u128, channel: &str, v: Value) {
         let _ = p.send_payload(host, &PayloadId(channel.into()), PayloadBytes(v.to_string().into_bytes()));
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("npc::dialogue::ACTIVE", ACTIVE.lock().map_or(0, |g| g.len())));
+    out.push(("npc::dialogue::RUNNING", RUNNING.lock().map_or(0, |g| g.len())));
+    out.push(("npc::dialogue::JOBS", JOBS.lock().map_or(0, |g| g.len())));
+}

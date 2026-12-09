@@ -6,7 +6,7 @@
 //! analyzer's and the tank's block entities too (one JSON string under [`KEY`]): the analyzer's copy brings it back
 //! after a restart (`block::Machine::block_entity_on_load`), and clients draw both from it (`block.rs`).
 pub mod block;
-mod monitor;
+pub(crate) mod monitor;
 mod data;
 
 use std::collections::{HashMap, HashSet};
@@ -925,4 +925,9 @@ mod tests {
         assert_eq!(progress_screen(8), "blue_progress_9");
         assert_eq!(progress_screen(9), "off");
     }
+}
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("fossil::PENDING", PENDING.lock().map_or(0, |g| g.len())));
 }

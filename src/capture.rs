@@ -758,3 +758,9 @@ fn conditional_balls() {
     assert_eq!(modifier("fast_ball", &magikarp, &w).0, false);
     assert_eq!(look_dir(0.0, 0.0), [-0.0, -0.0, 1.0]);
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("capture::CAPTURES", CAPTURES.lock().map_or(0, |g| g.len())));
+    out.push(("capture::DIVE", DIVE.lock().map_or(0, |g| g.len())));
+}

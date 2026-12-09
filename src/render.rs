@@ -2543,3 +2543,15 @@ fn pokemon_dimensions() {
     assert!((eye / h - 0.9).abs() < 1e-5);
     assert!(dimensions("seat", &[], 1.0).is_none());
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("render::TAGS", TAGS.lock().map_or(0, |g| g.len())));
+    out.push(("render::SIZES", SIZES.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("render::FX_SOUNDS", FX_SOUNDS.lock().map_or(0, |g| g.len())));
+    out.push(("render::ENTS", ENTS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("render::GUI", GUI.lock().map_or(0, |g| g.len())));
+    out.push(("render::PORTRAIT_EDITS", PORTRAIT_EDITS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("render::EVOLVING", EVOLVING.lock().map_or(0, |g| g.len())));
+    out.push(("render::PLAYING", PLAYING.lock().map_or(0, |g| g.len())));
+}

@@ -916,3 +916,8 @@ mod tests {
         assert_eq!(requests_view(&force, "p2")[1], json!({"pnx": "p2b", "forceSwitch": false, "pass": true}));
     }
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("battle::pvp::BATTLES", BATTLES.lock().map_or(0, |g| g.len())));
+}

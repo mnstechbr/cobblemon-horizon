@@ -739,3 +739,10 @@ mod tests {
     }
 }
 
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("pokedex::scan::INBOX", INBOX.lock().map_or(0, |g| g.len())));
+    out.push(("pokedex::scan::STARTS", STARTS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("pokedex::scan::FOCUS", FOCUS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    out.push(("pokedex::scan::PENDING", PENDING.lock().map_or(0, |g| g.len())));
+}

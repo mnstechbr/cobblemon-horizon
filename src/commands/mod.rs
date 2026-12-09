@@ -864,3 +864,8 @@ fn party_slot_to_load_index() {
     let got: Vec<_> = (0..7).map(|s| load_index(&slots, s)).collect();
     assert_eq!(got, [Some(0), None, Some(1), None, None, Some(2), None]);
 }
+
+/// Table lengths for stats.rs (local leak check).
+pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
+    out.push(("commands::CLICKS", CLICKS.lock().map_or(0, |g| g.len())));
+}
