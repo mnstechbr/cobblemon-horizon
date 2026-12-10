@@ -1,16 +1,17 @@
 # Cobblemon for Horizon: a faithful Rust port of Cobblemon 1.8.4 by Jean Vitor and MNS Tech.
-# Cobblemon itself is by the Cobblemon team (https://cobblemon.com), under the MPL-2.0; this port keeps that licence.
+# Cobblemon itself is by the Cobblemon team (https://cobblemon.com): code under the MPL-2.0, art under CC BY-NC 3.0 (LICENSE-ASSETS).
 id = "cobblemon"
 name = "Cobblemon"
-version = "1.8.4-horizon.2"
+version = "1.8.4-horizon.3"
 description = """Cobblemon 1.8.4, ported to Horizon as a native Rust mod by Jean Vitor and MNS Tech. \
 Pokémon to catch, battle, train, ride and trade, with the original models, animations, spawns, \
 moves, items, NPCs, fishing, cooking and fossils. Original mod by the Cobblemon team \
-(https://cobblemon.com), used under its MPL-2.0 licence; this is an unofficial port, not made \
+(https://cobblemon.com): code under its MPL-2.0 licence, models, textures and sounds under \
+CC BY-NC 3.0 (see LICENSE-ASSETS); this is an unofficial port, not made \
 or endorsed by the Cobblemon team. Sounds are \
 Cobblemon's own, re-encoded smaller so the package fits the registry."""
 authors = ["Jean Vitor", "MNS Tech", "The Cobblemon Team (original mod)"]
-license = "MPL-2.0"
+license = "MPL-2.0 AND CC-BY-NC-3.0"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

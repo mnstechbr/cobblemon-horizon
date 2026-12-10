@@ -17,7 +17,7 @@ this page prefilled. You only need a GitHub account. You can also open an issue 
 
 ## Código / Source
 
-Licença MPL 2.0, a mesma do Cobblemon (veja `LICENSE`). / Licensed under MPL 2.0, like Cobblemon (see `LICENSE`).
+Código e dados: MPL 2.0, a mesma do Cobblemon (veja `LICENSE`). Modelos, texturas e sons do Cobblemon: CC BY-NC 3.0 (veja `LICENSE-ASSETS`). / Code and data: MPL 2.0, like Cobblemon (see `LICENSE`). Cobblemon's models, textures and sounds: CC BY-NC 3.0 (see `LICENSE-ASSETS`).
 
 - `src/`: o mod em Rust / the Rust mod.
 - `assets/`, `data/`: recursos convertidos do Cobblemon 1.8.4 / resources converted from Cobblemon 1.8.4.
