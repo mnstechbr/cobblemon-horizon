@@ -1056,6 +1056,27 @@ fn rgb(t: [f32; 4]) -> u32 {
     c(t[0]) << 16 | c(t[1]) << 8 | c(t[2])
 }
 
+/// The listener's files as (path, bytes): each `bundle/<kind>_<n>.json` (tools/bundle_bedrock.py) split back into
+/// the files it packs, keyed by the path the loose file had, then the loose files, so a resource pack's loose file
+/// of the same name still wins. The launcher rereads every file of an installed mod, so the ~4,300 loose files are
+/// shipped as a few bundles.
+fn listed_files(cx: &ClientReloadContext) -> Vec<(String, &[u8])> {
+    let (mut bundled, mut loose) = (Vec::new(), Vec::new());
+    for id in cx.list() {
+        let Some(bytes) = cx.read(id) else { continue };
+        if !id.path().starts_with("bundle/") {
+            loose.push((id.path().to_string(), bytes));
+            continue;
+        }
+        match serde_json::from_slice::<std::collections::BTreeMap<String, &serde_json::value::RawValue>>(bytes) {
+            Ok(m) => bundled.extend(m.into_iter().map(|(k, v)| (k, v.get().as_bytes()))),
+            Err(e) => eprintln!("[cobblemon] bedrock bundle {} unreadable: {e}", id.path()),
+        }
+    }
+    bundled.extend(loose);
+    bundled
+}
+
 fn base_name(id: &str) -> &str {
     id.rsplit(['/', ':']).next().unwrap_or(id)
 }
@@ -1073,19 +1094,20 @@ fn load_assets(cx: &ClientReloadContext, resolver_kind: &str, label: &str) -> Lo
     {
         BAD_MOLANG.store(0, Ordering::Relaxed);
         SKIPPED.store(0, Ordering::Relaxed);
-        let json = |id: &mod_api::Identifier| cx.read(id).and_then(|b| serde_json::from_slice::<Value>(b).ok());
-        // ids look like cobblemon:models/0001_bulbasaur/bulbasaur_male.geo, keyed here by the last part
-        let mut by_kind: HashMap<&str, HashMap<String, &mod_api::Identifier>> = HashMap::new();
-        for id in cx.list() {
-            let kind = id.path().split('/').next().unwrap_or("");
-            by_kind.entry(kind).or_default().insert(base_name(id.path()).to_string(), id);
+        let json = |b: &[u8]| serde_json::from_slice::<Value>(b).ok();
+        // paths look like models/0001_bulbasaur/bulbasaur_male.geo, keyed here by the last part
+        let files = listed_files(cx);
+        let mut by_kind: HashMap<&str, HashMap<String, &[u8]>> = HashMap::new();
+        for (path, bytes) in &files {
+            let kind = path.split('/').next().unwrap_or("");
+            by_kind.entry(kind).or_default().insert(base_name(path).to_string(), *bytes);
         }
         let get = |kind: &str, name: &str| by_kind.get(kind).and_then(|m| m.get(name)).copied();
 
         // SpeciesAssetResolver: a species' resolvers by order, their variations one after another
         let mut resolvers: HashMap<String, Vec<(i64, Value)>> = HashMap::new();
-        for id in by_kind.get(resolver_kind).into_iter().flat_map(|m| m.values()) {
-            let Some(r) = json(id) else { continue };
+        for bytes in by_kind.get(resolver_kind).into_iter().flat_map(|m| m.values()) {
+            let Some(r) = json(bytes) else { continue };
             // a fossil's variation set names itself (`name`) where a resolver names its species
             let Some(sp) = r["species"].as_str().or(r["name"].as_str()).map(|s| base_name(s).to_string()) else { continue };
             resolvers.entry(sp).or_default().push((r["order"].as_i64().unwrap_or(0), r));
@@ -1116,7 +1138,7 @@ fn load_assets(cx: &ClientReloadContext, resolver_kind: &str, label: &str) -> Lo
                 }
             }
             if let Some(p) = v.poser.as_ref().filter(|p| !posers.contains_key(*p)) {
-                let raw = get("posers", p).and_then(|id| cx.read(id)).map(|b| String::from_utf8_lossy(b).into_owned());
+                let raw = get("posers", p).map(|b| String::from_utf8_lossy(b).into_owned());
                 let poser = match raw.as_ref().and_then(|r| serde_json::from_str::<Value>(r).ok().map(|v| (r, v))) {
                     Some((r, v)) => {
                         json_posers += 1;
@@ -1384,7 +1406,10 @@ fn light_level(species: &str, aspects: &[String], under: bool) -> (u8, u32) {
 /// The `visuals` hook: Pokémon whose form gives light light their surroundings, as Cobblemon does with
 /// LambDynamicLights, tinted by the glowing layer's colour. Horizon takes 8 lights per mod, so the nearest 8.
 pub fn visuals(host: &dyn ClientHost, lights: &mut Vec<mod_api::ColoredLight>) {
-    let Some(me) = host.local_player().and_then(|p| p.entity().position(host)) else { return };
+    let Some(player) = host.local_player().map(|p| p.entity()) else { return };
+    let Some(me) = player.position(host) else { return };
+    let level = player.level(host);
+    let darken = level.and_then(|l| l.get_sky_darken(host)).unwrap_or(0);
     let mut found: Vec<(f64, [f64; 3], u8, u32, f32)> = ents(|m| {
         m.iter()
             .filter(|(_, e)| e.seen.elapsed().as_millis() < 500)
@@ -1404,9 +1429,17 @@ pub fn visuals(host: &dyn ClientHost, lights: &mut Vec<mod_api::ColoredLight>) {
     })
     .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (_, at, level, rgb, _) in found.into_iter().take(8) {
-        // LambDynamicLights lights `level` blocks around, as Horizon's own held-item lights (radius = level, full strength).
-        lights.push(mod_api::ColoredLight::new(at, rgb, f32::from(level).clamp(1.0, 16.0), 1.0));
+    for (_, at, glow, rgb, _) in found.into_iter().take(8) {
+        // LambDynamicLights raises the block light to `glow`, so it only shows where the world is darker: under the
+        // daytime sky (sky light less the sky darkening) it adds nothing. Horizon's lights add on top of the world's,
+        // so the strength is the part of `glow` above that ambient light (radius = glow, as a held torch).
+        let pos = [at[0].floor() as i32, at[1].floor() as i32, at[2].floor() as i32];
+        let read = |layer| level.and_then(|l| l.brightness(host, layer, pos)).unwrap_or(0);
+        let ambient = (read(mod_api::LightLayer::Sky) - darken).max(read(mod_api::LightLayer::Block)).clamp(0, 15);
+        let strength = (i32::from(glow) - ambient) as f32 / f32::from(glow);
+        if strength > 0.0 {
+            lights.push(mod_api::ColoredLight::new(at, rgb, f32::from(glow).clamp(1.0, 16.0), strength));
+        }
     }
 }
 
@@ -2452,6 +2485,12 @@ pub(crate) fn draw_gilded(draw: &mut dyn BlockEntityDrawContext, texture: &str, 
 mod tests {
     use super::*;
 
+    /// One file out of a bedrock bundle (tools/bundle_bedrock.py), as the listener reads it.
+    fn bundled(bundle: &str, path: &str) -> String {
+        let m: std::collections::BTreeMap<String, &serde_json::value::RawValue> = serde_json::from_str(bundle).unwrap();
+        m[path].get().to_string()
+    }
+
     #[test]
     fn form_light_levels() {
         assert_eq!(light_level("charmander", &[], false).0, 11);
@@ -2494,7 +2533,7 @@ mod tests {
         let ridden = Ctx { ridden: true, ..Ctx::default() };
         assert!(ridden.test(&cond("q.is_ridden && q.has_entity")) && !ridden.test(&cond("q.is_wild == 0")));
 
-        let raw = include_str!("../assets/cobblemon/bedrock/pokemon/posers/0025_pikachu/pikachu.json");
+        let raw = &bundled(include_str!("../assets/cobblemon/bedrock/pokemon/bundle/posers_0.json"), "posers/0025_pikachu/pikachu");
         let mut none = |_: &str, _: &str| -> Option<Arc<Animation>> { None };
         let p = Poser::read(&serde_json::from_str(raw).unwrap(), raw, &mut none);
         assert_eq!(p.poses[0].types[0], "STAND");
@@ -2506,11 +2545,11 @@ mod tests {
         assert_eq!(p.pick(&["SLEEP", "STAND"], &land), Some(3));
         assert!(matches!(p.poses[1].motions[0].1, Motion::Look { .. }));
 
-        let geo: Value = serde_json::from_str(include_str!("../assets/cobblemon/bedrock/pokemon/models/0001_bulbasaur/bulbasaur_male.geo.json")).unwrap();
+        let geo: Value = serde_json::from_str(&bundled(include_str!("../assets/cobblemon/bedrock/pokemon/bundle/models_0.json"), "models/0001_bulbasaur/bulbasaur_male.geo")).unwrap();
         let (_, paths) = load_model(&geo).unwrap();
         assert_eq!(paths["head"].first().map(String::as_str), Some("bulbasaur"));
         // seaking: underwater FLOAT/SWIM poses, surface ones when touching water only
-        let raw = include_str!("../assets/cobblemon/bedrock/pokemon/posers/0119_seaking/seaking.json");
+        let raw = &bundled(include_str!("../assets/cobblemon/bedrock/pokemon/bundle/posers_0.json"), "posers/0119_seaking/seaking");
         let p = Poser::read(&serde_json::from_str(raw).unwrap(), raw, &mut none);
         let name = |c: &Ctx, t: &str| p.pick(&[t], c).map(|i| p.poses[i].types.clone());
         let under = Ctx { touching: true, under: true, ..Ctx::default() };

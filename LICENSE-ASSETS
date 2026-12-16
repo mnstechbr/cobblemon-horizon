@@ -11,6 +11,9 @@ Changes made in this port (Cobblemon for Horizon, by Jean Vitor and MNS Tech):
 - Sounds were re-encoded to a lower bitrate so the package fits the registry.
 - Textures were re-saved losslessly (same pixels, smaller files).
 - Kotlin animation posers were converted to JSON for the Rust port.
+- The Pokémon models, animations, posers and resolvers (bedrock/pokemon) are
+  minified and packed into a few bundle files (bedrock/pokemon/bundle), unchanged
+  otherwise; tools/bundle_bedrock.py --unbundle restores the separate files.
 
 This port is free and non-commercial. It is unofficial and not made or endorsed
 by The Cobblemon Team. Pokémon names and designs belong to their owners
