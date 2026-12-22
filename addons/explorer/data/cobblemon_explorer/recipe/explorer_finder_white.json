@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "explorer_finder",
+  "ingredients": [
+    "cobblemon_explorer:explorer_finder",
+    "minecraft:white_dye"
+  ],
+  "result": {
+    "id": "cobblemon_explorer:explorer_finder_white",
+    "count": 1
+  }
+}

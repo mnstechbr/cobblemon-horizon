@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:gold_nugget",
+    "minecraft:blue_dye"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon_league:league_card"
+  }
+}

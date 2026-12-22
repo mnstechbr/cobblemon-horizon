@@ -1,0 +1,8 @@
+[package]
+name = "mod-cobblemon-battle-plus"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+serde_json = { version = "1", features = ["raw_value"] }

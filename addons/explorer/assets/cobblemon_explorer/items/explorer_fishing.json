@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "cobblemon_explorer:item/explorer_fishing"
+  }
+}

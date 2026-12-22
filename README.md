@@ -3,6 +3,12 @@
 Port nativo em Rust do [Cobblemon](https://cobblemon.com) 1.8.4 para o [Horizon](https://playhorizon.dev), feito por **Jean Vitor** e **MNS Tech**.
 O Cobblemon original é do **The Cobblemon Team**.
 
+## Versão de desenvolvimento
+
+[Core](core/) e [quatro addons opcionais](addons/) para a Nightly `c666da0`. Os oito recursos estão distribuídos entre Essentials, Battle+, Explorer e League. Esta branch está em teste. As versões publicadas abaixo são anteriores à separação.
+
+Na raiz, use Python 3.11 ou superior e execute `python tools/build_packages.py --stage target/native`. Escolha uma pasta de estágio nova a cada execução. Os cinco arquivos ficam em `target/packages/`. Para compilar apenas alguns mods, copie a pasta `cobblemon` do estágio e as pastas desejadas para outro diretório vazio e use esse diretório no comando de compilação.
+
 ## Compatibilidade / Compatibility
 
 | Cobblemon | Horizon Nightly | Game | Download |
@@ -29,10 +35,10 @@ In game, press **Esc** and click **Report a bug** in the bottom-left corner. Onl
 
 Código e dados: MPL 2.0, a mesma do Cobblemon (veja `LICENSE`). Modelos, texturas e sons do Cobblemon: CC BY-NC 3.0 (veja `LICENSE-ASSETS`). / Code and data: MPL 2.0, like Cobblemon (see `LICENSE`). Cobblemon's models, textures and sounds: CC BY-NC 3.0 (see `LICENSE-ASSETS`).
 
-- `src/`: o mod em Rust / the Rust mod.
-- `assets/`, `data/`: recursos convertidos do Cobblemon 1.8.4 / resources converted from Cobblemon 1.8.4.
-- `tools/`: scripts Python que geram os dados a partir do Cobblemon original. Eles leem uma pasta `java-original` ao lado desta:
+- `core/src/`: o mod em Rust / the Rust mod.
+- `core/assets/`, `core/data/`: recursos convertidos do Cobblemon 1.8.4 / resources converted from Cobblemon 1.8.4.
+- `core/tools/`: scripts Python que geram os dados a partir do Cobblemon original. Eles leem uma pasta `java-original` ao lado desta:
   / Python scripts that generate the data from the original Cobblemon. They read a `java-original` folder next to this one:
   `git clone --depth 1 --branch 1.8.4 https://gitlab.com/cable-mc/cobblemon.git ../java-original`
 
-Build: `horizon-launcher native-build . --trust-native-code`
+Build: `horizon-launcher native-build target/native --version nightly-2026-12-20-c666da0`

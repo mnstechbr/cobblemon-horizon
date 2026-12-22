@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CIC",
+    "EDU",
+    "CRC"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "minecraft:iron_ingot",
+    "E": "cobblemon:electirizer",
+    "D": "minecraft:diamond",
+    "U": "cobblemon:upgrade",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "cobblemon_explorer:explorer_navigator",
+    "count": 1
+  }
+}

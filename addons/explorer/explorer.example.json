@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "biomes": {
+    "minecraft:forest": {
+      "label": "Floresta",
+      "color": "#25934D"
+    }
+  },
+  "dimensions": {
+    "minecraft:overworld": {
+      "label": "Superfície",
+      "color": "#2575B5"
+    }
+  },
+  "tiers": {
+    "common": "Comum",
+    "rare": "Raro"
+  }
+}

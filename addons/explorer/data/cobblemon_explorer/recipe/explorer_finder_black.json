@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "explorer_finder",
+  "ingredients": [
+    "cobblemon_explorer:explorer_finder",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "id": "cobblemon_explorer:explorer_finder_black",
+    "count": 1
+  }
+}

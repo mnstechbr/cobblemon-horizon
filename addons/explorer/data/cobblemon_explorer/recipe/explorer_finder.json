@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " R ",
+    "RCR",
+    "IEI"
+  ],
+  "key": {
+    "R": "cobblemon:red_apricorn",
+    "C": "minecraft:compass",
+    "I": "minecraft:copper_ingot",
+    "E": "cobblemon:electirizer"
+  },
+  "result": {
+    "id": "cobblemon_explorer:explorer_finder",
+    "count": 1
+  }
+}

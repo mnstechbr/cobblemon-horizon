@@ -1,0 +1,17 @@
+id = "cobblemon_essentials"
+name = "Cobblemon Essentials"
+version = "0.1.0"
+description = """Capture rewards, pasture safety and catch indicators. Requires Cobblemon 1.8.4-horizon.20261220.1 for Horizon c666da0. Enable options in /cobblemonconfig."""
+authors = ["Jean Vitor", "MNS Tech"]
+license = "MPL-2.0"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[dependencies]
+cobblemon = "=1.8.4-horizon.20261220.1"
+
+[native]
+game = "26.3"
+horizon = "c666da0ce8ba97d5542e9d321d40f9df10455e29"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
