@@ -15,211 +15,73 @@
   "parent": "cobblemon:catching/collect_all_vivillon",
   "criteria": {
     "archipelago": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-archipelago"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "continental": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-continental"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "elegant": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-elegant"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "fancy": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-fancy"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "garden": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-garden"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "high_plains": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-high-plains"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "icy_snow": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-icy-snow"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "jungle": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-jungle"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "marine": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-marine"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "meadow": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-meadow"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "modern": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-modern"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "monsoon": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-monsoon"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "ocean": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-ocean"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "polar": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-polar"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "river": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-river"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "sandstorm": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-sandstorm"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "savanna": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-savanna"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "sun": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-sun"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "tundra": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-tundra"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "inferno": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-inferno"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "void": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-void"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "forsaken": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-forsaken"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     },
     "poke_ball": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:vivillon",
-        "aspects": [
-          "vivillon-wings-poke-ball"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

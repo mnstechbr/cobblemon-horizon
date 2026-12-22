@@ -5,7 +5,7 @@
 use mod_api::{
     BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockEntityTicksEvent, BlockEntityUpdateTagEvent,
     BlockPart, BlockUpdateFlags, ClientHost, Compound, DrawContext, Flow, Host, Identifier, InteractionResult,
-    ItemDisplayContext, ItemKey, ItemPart, ItemStack, LevelRef, LevelTicksHost, LevelWriteHost, TickBlockEvent, BlockKey, MenuButtonEvent, MenuQuickMoveEvent, ModContainer,
+    ItemDisplayContext, ItemKey, ItemPart, ItemStack, LevelRef, LevelWriteHost, MenuButtonEvent, MenuQuickMoveEvent, ModContainer,
     NeighborChangedEvent, PreRemoveSideEffectsEvent, Registrar, Screen, ScreenClickEvent, ScreenDrawEvent,
     ServerHost, SoundSource, Tag, UseOnEvent, UseWithoutItemEvent,
 };
@@ -14,7 +14,7 @@ use mod_api::{HostSide, Ingredient, PlacementInfo, RecipeBookCategoriesEvent, Re
 use serde_json::Value;
 use std::sync::OnceLock;
 
-use super::{apply_seasoning, consumes, find_recipe, host_fits, seasoning, Cooked, SHAPED, SHAPELESS};
+use super::{apply_seasoning, consumes, find_recipe, host_fits, seasoning, SHAPED, SHAPELESS};
 
 pub const CAMPFIRES: [&str; 2] = ["cobblemon:campfire", "cobblemon:soul_campfire"];
 /// CampfirePotColor, in ordinal order (the menu's colour data slot).
@@ -46,8 +46,6 @@ const DATA: usize = 4;
 const BUTTON: [f32; 4] = [97.0, 56.0, 20.0, 20.0];
 
 /// The pot items' keys by colour, for hooks whose host cannot look items up.
-/// The campfire blocks' keys, for scheduling their lid ticks.
-static BLOCKS: OnceLock<Vec<(&'static str, BlockKey)>> = OnceLock::new();
 static POTS: OnceLock<Vec<(&'static str, ItemKey)>> = OnceLock::new();
 /// Inventory slots a shift-click moved whole into a pot: (player, Inventory slot, the stack moved). The quick-move
 /// hook cannot empty its `stack` (a count is never 0) and the game writes it back after the hook, so the slot is
@@ -58,22 +56,50 @@ fn pot_key(colour: &str) -> Option<ItemKey> {
     POTS.get()?.iter().find(|(c, _)| *c == colour).map(|(_, k)| *k)
 }
 
+// CampfireBlockEntity.canPlaceItemThroughFace: only seasonings arriving from above
+// bypass the crafting grid. A full seasoning section must not spill into the grid.
+fn hopper_input(slot: usize, side: Option<mod_api::Direction>, is_seasoning: impl FnOnce() -> bool) -> bool {
+    if slot == RESULT || slot >= SLOTS { return false; }
+    if side == Some(mod_api::Direction::Up) && is_seasoning() {
+        SEASONINGS.contains(&slot)
+    } else {
+        GRID.contains(&slot)
+    }
+}
+
+#[test]
+fn hopper_routes_by_item_and_face() {
+    use mod_api::Direction::{Down, North, Up};
+    for i in 0..=SLOTS {
+        assert_eq!(hopper_input(i, Some(Up), || true), (10..=12).contains(&i));
+        assert_eq!(hopper_input(i, Some(Up), || false), (1..=9).contains(&i));
+        for side in [None, Some(North), Some(Down)] {
+            assert_eq!(hopper_input(i, side, || true), (1..=9).contains(&i));
+        }
+    }
+}
+
 pub(crate) fn register(r: &mut dyn Registrar) {
     let be = r.block_entity_type("cobblemon:campfire").blocks(&CAMPFIRES).build();
     if let Err(e) = r.block_entity_part(&be, PotEntity) {
         eprintln!("[cobblemon] campfire block entity: {e}");
     }
-    let mut blocks = vec![];
+    // The sided ITEMS handler sees both the face and the actual item before transfer.
+    // ModContainer retains the ordinary inventory and the menu's slot layout.
+    crate::items::hopper::register(r, &be, crate::items::hopper::Rules {
+        slots: SLOTS,
+        max: 64,
+        place: |host, at, _, slot, item| hopper_input(slot, at.side, || {
+            seasoning(&host_fits(&*host), &item.item().id(&*host)).is_some()
+        }),
+        take: |slot, _| slot == RESULT,
+    });
     for id in CAMPFIRES {
         let block = r.block_key(id);
-        blocks.push((id, block));
         r.block_part(block, PotBlock);
-        // getSlotsForFace: every slot from every side; hoppers put seasonings in from above, the rest in the grid
-        // (canPlaceItemThroughFace), and take only the result (canTakeItemThroughFace).
-        // shortcut: engine-blocked: `inputs` cannot say "seasonings from above only"; every side fills the grid. Upgrade with a
-        // per-face insert rule if the SDK gets one.
         let all: Vec<usize> = (0..SLOTS).collect();
         r.block_container(&block, ModContainer {
+            facing: None,
             slots: SLOTS,
             faces: std::array::from_fn(|_| all.clone()),
             inputs: GRID.collect(),
@@ -88,21 +114,20 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         pots.push((c, item));
     }
     let _ = POTS.set(pots);
-    let _ = BLOCKS.set(blocks);
     register_book(r);
 }
 
 /// CookingPotMenu's layout on CookingPotScreen's 176x166 background, with the recipe book toggle where
 /// CookingPotScreen puts it (leftPos + 5, topPos + 35).
 fn screen(book: &RecipeBookTypeKey) -> Screen {
-    let mut slots = vec![Some([128.0, 55.0])];
+    let mut slots = vec![crate::blocks::screen_slot([128.0, 55.0])];
     for i in 0..3 {
         for j in 0..3 {
-            slots.push(Some([33.0 + j as f32 * 18.0, 18.0 + i as f32 * 18.0]));
+            slots.push(crate::blocks::screen_slot([33.0 + j as f32 * 18.0, 18.0 + i as f32 * 18.0]));
         }
     }
     for i in 0..3 {
-        slots.push(Some([110.0 + i as f32 * 18.0, 18.0]));
+        slots.push(crate::blocks::screen_slot([110.0 + i as f32 * 18.0, 18.0]));
     }
     Screen {
         width: 176.0,
@@ -114,6 +139,7 @@ fn screen(book: &RecipeBookTypeKey) -> Screen {
         own_background: true,
         recipe_book: Some(book.clone()),
         recipe_book_toggle: Some([5.0, 35.0]),
+        ..Default::default()
     }
 }
 
@@ -139,7 +165,7 @@ fn register_book(r: &mut dyn Registrar) {
 const BOOK: &str = "cobblemon:cooking_pot";
 const MENU: &str = "cobblemon:cooking_pot_menu";
 static BOOK_KEY: OnceLock<RecipeBookTypeKey> = OnceLock::new();
-/// CobblemonRecipeCategories' tabs after the search one (CookingPotBookCategory → icon), in book order.
+/// CobblemonRecipeCategories' tabs after the search one (CookingPotBookCategory â†’ icon), in book order.
 const CATEGORIES: [(&str, &str); 4] = [
     ("foods", "cobblemon:leek_and_potato_stew"),
     ("medicines", "cobblemon:potion"),
@@ -330,7 +356,7 @@ impl BlockEntityPart for PotEntity {
     fn block_entity_tick(&self, host: &mut dyn ServerHost, ev: &mut BlockEntityTickEvent<'_>) {
         for (uuid, inv, moved) in std::mem::take(&mut *CLEAR.lock().unwrap()) {
             let Some(p) = host.player(uuid) else { continue };
-            let same = p.inventory_slots(&*host).is_some_and(|v| v.iter().any(|(i, s)| *i == inv && s.item() == moved.item() && s.count() == moved.count()));
+            let same = p.inventory_slots(&*host).is_some_and(|v| v.iter().any(|(i, s)| *i == inv && s.is_stackable_with(&moved) && s.count() == moved.count()));
             if same {
                 let _ = p.set_inventory_slot(host, inv, None);
             }
@@ -364,6 +390,10 @@ impl BlockEntityPart for PotEntity {
                 let key = Identifier::parse(&recipe.result).ok().and_then(|i| host.item_key(&i));
                 let result = key.and_then(|k| ItemStack::new(k, recipe.count)).map(|mut s| {
                     cooked.put(&mut s, &recipe.result);
+                    // The result slot only holds finished food. Recipe preview stacks stay unmarked.
+                    if cooked.flavours.is_some() {
+                        let _ = s.set(&crate::fishing::Nbt(super::CRAFTED), Tag::Byte(1));
+                    }
                     s
                 });
                 let slot = ev.entity.items[RESULT].clone();
@@ -372,7 +402,7 @@ impl BlockEntityPart for PotEntity {
                     (None, Some(_)) => true,
                     (Some(have), Some(r)) => {
                         let max = host.max_stack_size(have.item()).unwrap_or(64);
-                        have.item() == r.item() && Cooked::of(have) == Cooked::of(r) && have.count() + r.count() <= max
+                        have.is_stackable_with(r) && r.count() <= max.saturating_sub(have.count())
                     }
                 };
                 if !lid || !fits_result {
@@ -622,6 +652,14 @@ impl BlockEntityPart for PotEntity {
     fn menu_quick_move(&self, host: &mut dyn ServerHost, ev: &mut MenuQuickMoveEvent<'_>) -> Flow {
         if ev.slot >= ev.container_slots {
             // From the inventory: the grid, then (seasonings only) the seasoning slots.
+            let Some(player) = host.players().acting_player().map(|p| p.uuid()) else { return Flow::Cancel };
+            let k = (ev.slot - ev.container_slots) as u32;
+            if k >= 36 { return Flow::Cancel; }
+            let inv = if k < 27 { k + 9 } else { k - 27 };
+            // A second shift-click before the next tick still sees the same nonempty source.
+            if CLEAR.lock().unwrap().iter().any(|(uuid, slot, _)| *uuid == player && *slot == inv) {
+                return Flow::Cancel;
+            }
             let id = ev.stack.item().id(&*host);
             let fits = host_fits(&*host);
             let is_seasoning = seasoning(&fits, &id).is_some();
@@ -640,7 +678,7 @@ impl BlockEntityPart for PotEntity {
                     }
                     let room = match &ev.entity.items[i] {
                         None => max,
-                        Some(s) if s.item() == ev.stack.item() && Cooked::of(s) == Cooked::of(ev.stack) => max.saturating_sub(s.count()),
+                        Some(s) if s.is_stackable_with(ev.stack) => max.saturating_sub(s.count()),
                         Some(_) => 0,
                     };
                     let n = room.min(left);
@@ -660,12 +698,7 @@ impl BlockEntityPart for PotEntity {
                 }
             }
             if left == 0 {
-                // Everything moved: empty the inventory slot (27 main slots, then the hotbar).
-                let k = (ev.slot - ev.container_slots) as u32;
-                let inv = if k < 27 { k + 9 } else { k - 27 };
-                if let Some(p) = host.players().acting_player() {
-                    CLEAR.lock().unwrap().push((p.uuid(), inv, ev.stack.clone()));
-                }
+                CLEAR.lock().unwrap().push((player, inv, ev.stack.clone()));
             } else {
                 let _ = ev.stack.set_count(left);
             }
@@ -696,39 +729,20 @@ impl BlockPart for PotBlock {
         Some(InteractionResult::Success)
     }
 
-    /// neighborChanged: redstone power opens the lid, losing it shuts the lid.
-    // shortcut: engine-blocked: the lid moves one tick after the signal, since neighbor_changed cannot write blocks; upgrade when
-    // the SDK lets it.
-    fn neighbor_changed(&self, level: &mut dyn LevelTicksHost, ev: &mut NeighborChangedEvent) {
+    /// CampfireBlock.neighborChanged toggles the lid on the signal edge.
+    fn neighbor_changed(&self, level: &mut dyn LevelWriteHost, ev: &mut NeighborChangedEvent) {
         let pos = [ev.pos.x, ev.pos.y, ev.pos.z];
         let powered = level.has_neighbor_signal(pos);
-        let state = level.state_string(ev.state).unwrap_or_default();
-        if powered == state.contains("powered=true") {
-            return;
-        }
-        let key = level.state_block(ev.state).and_then(|id| BLOCKS.get()?.iter().find(|(b, _)| *b == id).map(|(_, k)| *k));
-        if let Some(key) = key {
-            level.schedule_block_tick(pos, key, 1);
-        }
-    }
-
-    fn tick_block(&self, level: &mut dyn LevelWriteHost, ev: &mut TickBlockEvent) -> Flow {
-        let pos = [ev.pos.x, ev.pos.y, ev.pos.z];
-        let powered = level.has_neighbor_signal(pos);
-        let state = level.state_string(ev.state).unwrap_or_default();
-        if powered == state.contains("powered=true") {
-            return Flow::Continue;
-        }
-        let open = !powered;
-        let sound = if open { "cobblemon:block.campfire_pot.open" } else { "cobblemon:block.campfire_pot.close" };
-        level.play_sound(sound, centre(pos, 0.5), SoundSource::Blocks.index(), 1.0, 1.0);
-        let new = level
-            .state_with_property(ev.state, "powered", if powered { "true" } else { "false" })
-            .and_then(|s| level.state_with_property(s, "lid", if open { "false" } else { "true" }));
+        let Some(state) = level.state_string(ev.state) else { return };
+        if powered == state.contains("powered=true") { return; }
+        let value = if powered { "true" } else { "false" };
+        let new = level.state_with_property(ev.state, "powered", value)
+            .and_then(|s| level.state_with_property(s, "lid", value));
         if let Some(new) = new {
+            let sound = if powered { "cobblemon:block.campfire_pot.close" } else { "cobblemon:block.campfire_pot.open" };
+            level.play_sound(sound, centre(pos, 0.5), SoundSource::Blocks.index(), 1.0, 1.0);
             level.set_block(pos, new, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS);
         }
-        Flow::Continue
     }
 }
 

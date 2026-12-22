@@ -682,7 +682,6 @@ fn offer(host: &mut dyn ServerHost, player: PlayerRef, entity: u32, cosmetic: bo
 
 pub fn tick(host: &mut dyn ServerHost) {
     effects::tick(host);
-    eject_button::tick(host);
     display::tick(host);
     let jobs = std::mem::take(&mut *JOBS.lock().unwrap());
     for job in jobs {

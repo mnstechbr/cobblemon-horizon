@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "#cobblemon:full_heal_bottles"
+  },
+  "reagent": {
+    "item": "cobblemon:pep_up_flower"
+  },
+  "output": {
+    "id": "cobblemon:full_heal"
+  }
+}

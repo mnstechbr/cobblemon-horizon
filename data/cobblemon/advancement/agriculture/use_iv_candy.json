@@ -13,76 +13,40 @@
   "parent": "cobblemon:agriculture/use_exp_candy",
   "criteria": {
     "use_health_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:health_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_mighty_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:mighty_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_tough_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:tough_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_smart_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:smart_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_courage_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:courage_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_quick_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:quick_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_sickly_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:sickly_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_weak_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:weak_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_brittle_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:brittle_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_numb_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:numb_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_coward_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:coward_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_slow_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:slow_candy"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

@@ -75,6 +75,5 @@ fn sizes() -> Vec<(&'static str, usize)> {
     crate::starter::table_sizes(&mut out);
     crate::toast::table_sizes(&mut out);
     crate::trade::table_sizes(&mut out);
-    crate::world::table_sizes(&mut out);
     out
 }

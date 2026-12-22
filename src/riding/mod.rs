@@ -9,8 +9,8 @@
 //! The owner drives (seat 1); once they are aboard, other players crouch-click the Pokémon to take the next free seat
 //! (Seat, occupiedSeats). The ride's stats read the Pokémon's ride boosts ([boost]).
 //! shortcut: engine-blocked: no passenger attachment or rider position hook, so every rider, the driver too, sits on an
-//! invisible `minecraft:interaction` (tagged SEAT_TAG) moved each tick to the seat's locator, taken from the model at
-//! rest (no animation, pose, pitch or roll), a tick behind; vanilla's started_riding then sees an interaction, so
+//! invisible `minecraft:interaction` (tagged SEAT_TAG). The driver supplies animated seat locators; seat_pos
+//! also applies the orientation spring, falling back to rest locators. Vanilla's started_riding sees an interaction, so
 //! riding fires cobblemon:ride_pokemon for the ride_pokemon advancement. Seat them on the Pokémon itself (positionRider)
 //! when entity types can carry several passengers at chosen points.
 pub mod behaviour;
@@ -330,6 +330,8 @@ fn board(host: &mut dyn ServerHost, player: u128, entity: u32) {
     let Some(seat) = seat_on(host, p, e, &props, scale, index) else { return };
     let owner = RIDES.lock().unwrap().iter_mut().find(|r| r.entity == entity).map(|r| {
         r.passengers.push(Passenger { player, seat, index });
+        // Send a full pose even for a stationary mount the passenger only just started tracking.
+        r.sent.clear();
         r.ctl.props.clone()
     });
     // the ride ended while the seat was made
@@ -455,6 +457,7 @@ fn end(host: &mut dyn ServerHost, mut r: Ride) {
             let _ = m.set_ai_paused(host, false);
             m.living().set_attribute_base(host, "minecraft:step_height", STEP);
         }
+        crate::render::riding_eye_pose(r.entity, None);
         broadcast_pose(host, e, None);
     }
     if let Some(p) = host.player(r.player) {
@@ -600,7 +603,9 @@ fn ride_tick(host: &mut dyn ServerHost, r: &mut Ride) -> bool {
     };
     let round = |q: math::Q| q.map(|c| (c * 1e4).round() / 1e4);
     // the orientation, for the drawn model and the riders' cameras
-    let msg = json!({"entity": r.entity, "pose": out.pose.map(|p| p.name()), "style": style, "q": q, "h": h,
+    crate::render::riding_eye_pose(r.entity, out.pose.map(|p| p.name()));
+    let key = r.ctl.ctx.as_ref().map(|c| c.settings.key.name());
+    let msg = json!({"entity": r.entity, "key": key, "pose": out.pose.map(|p| p.name()), "style": style, "q": q, "h": h,
         "o": rot.map(|(o, _)| round(o)), "r": rot.map(|(_, s)| round(s))});
     let text = msg.to_string();
     if text != r.sent {
@@ -609,7 +614,6 @@ fn ride_tick(host: &mut dyn ServerHost, r: &mut Ride) -> bool {
     }
     move_seats(host, r, e, out.yaw, out.delta, rot.map(|(_, s)| (s, h)));
     let look = out.look.map(|(y, p)| [y, p]);
-    let key = r.ctl.ctx.as_ref().map(|c| c.settings.key.name());
     let off = r.ctl.look_off;
     send(host, p, STATE, json!({"vehicle": r.entity, "slot": r.slot, "stamina": out.stamina, "look": look, "key": key, "off": off, "fov": out.fov, "yaw": out.yaw}));
     true

@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 use std::sync::{Mutex, OnceLock};
 
-use mod_api::{BlockFace, BlockKey, Host, LevelRef, LightLayer, ServerHost, SpawnReason, SupportType, Text};
+use mod_api::{BlockKey, BlockShapeKind, Host, LevelRef, LightLayer, ServerHost, SpawnReason, Text};
 use serde_json::Value;
 
 use crate::party::{self, rand};
@@ -27,6 +27,9 @@ mod habitat_pools;
 pub mod influence;
 mod rules;
 mod spawn_rules_data;
+mod solidity;
+pub use solidity::capture_state_solidity;
+pub(crate) use solidity::state_solidity;
 pub(crate) mod spawns;
 pub mod wild;
 
@@ -225,7 +228,9 @@ fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 fn dist_i(a: [i32; 3], b: [i32; 3]) -> f64 {
-    (((a[0] - b[0]).pow(2) + (a[1] - b[1]).pow(2) + (a[2] - b[2]).pow(2)) as f64).sqrt()
+    // Saved POIs can be millions of blocks away on the same axis.
+    let delta = |i: usize| f64::from(a[i]) - f64::from(b[i]);
+    (delta(0).powi(2) + delta(1).powi(2) + delta(2).powi(2)).sqrt()
 }
 
 /// A spawnable position: `p` is the floor block (grounded, seafloor, lavafloor), the fluid block (submerged) or the
@@ -332,6 +337,7 @@ pub(crate) struct Ctx<'a> {
     fluid_tags: HashMap<(String, String), bool>,
     biome_tags: HashMap<(String, String), bool>,
     structures: HashMap<[i32; 3], Vec<String>>,
+    structure_tags: HashMap<(String, String), bool>,
 }
 
 impl<'a> Ctx<'a> {
@@ -350,6 +356,7 @@ impl<'a> Ctx<'a> {
             fluid_tags: HashMap::new(),
             biome_tags: HashMap::new(),
             structures: HashMap::new(),
+            structure_tags: HashMap::new(),
         }
     }
 
@@ -388,12 +395,49 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    fn structures_at(&mut self, p: [i32; 3]) -> &[String] {
+    fn structures_fit(&mut self, p: [i32; 3], want: &[Value]) -> bool {
         let (host, level) = (self.host, self.level);
-        self.structures.entry(p).or_insert_with(|| {
+        let here = self.structures.entry(p).or_insert_with(|| {
             level.structures_at(host, p).unwrap_or_default().into_iter().filter(|s| s.in_piece).map(|s| s.structure).collect()
+        });
+        let cache = &mut self.structure_tags;
+        structure_matches(want, here, |id, tag| {
+            *cache.entry((id.to_owned(), tag.to_owned())).or_insert_with(|| {
+                host.registry_entry("minecraft:worldgen/structure", id)
+                    .and_then(|entry| host.registry_entry_in_tag(&entry, tag)) == Some(true)
+            })
         })
     }
+}
+
+/// An unbound tag never widens a positive condition and never triggers an anticondition.
+fn structure_matches(want: &[Value], here: &[String], mut in_tag: impl FnMut(&str, &str) -> bool) -> bool {
+    want.iter().filter_map(Value::as_str).any(|cond| match cond.strip_prefix('#') {
+        Some(tag) => !tag.is_empty() && here.iter().any(|id| in_tag(id, tag)),
+        None => here.iter().any(|id| id == cond),
+    })
+}
+
+#[test]
+fn optional_structure_tags_require_a_matching_piece() {
+    let here = ["cobblemon:ruins/rooted_arch_ruins".to_owned()];
+    let tag = [Value::from("#cobblemon:ruins/arch")];
+    assert!(!structure_matches(&tag, &[], |_, _| true));
+    assert!(!structure_matches(&tag, &here, |_, _| false));
+    assert!(structure_matches(&tag, &here, |id, name| id == here[0] && name == "cobblemon:ruins/arch"));
+    assert!(!structure_matches(&[Value::from("#aether:dungeons")], &here, |_, name| name == "cobblemon:ruins/arch"));
+    assert!(structure_matches(&[tag[0].clone(), Value::from(here[0].clone())], &here, |_, _| false));
+}
+
+#[test]
+fn optional_structure_spawns_keep_their_conditions() {
+    let count = |tag: &str| details().iter().filter(|d| {
+        d["c"].as_array().is_some_and(|conditions| conditions.iter().any(|c| {
+            c["structures"].as_array().is_some_and(|ids| ids.iter().any(|v| v.as_str() == Some(tag)))
+        }))
+    }).count();
+    assert_eq!(count("#aether:dungeons"), 29);
+    assert_eq!(count("#cobblemon:ruins/arch"), 6);
 }
 
 /// TimeRange.timeRanges, or "a-b,c-d".
@@ -491,8 +535,7 @@ fn fits(c: &Value, s: &Spot, cx: &mut Ctx) -> bool {
         }
     }
     if let Some(want) = list("structures") {
-        let here = cx.structures_at(s.p);
-        if !want.iter().filter_map(Value::as_str).any(|w| here.iter().any(|h| h == w)) {
+        if !cx.structures_fit(s.p, want) {
             return false;
         }
     }
@@ -559,24 +602,71 @@ fn weighted<T>(items: &[T], w: impl Fn(&T) -> f64) -> Option<usize> {
     Some(items.len() - 1)
 }
 
+/// Legacy BlockState.isSolid, also used for EjectButtonBlock wall attachment.
+/// An unavailable shape is different from a known empty collision shape.
+pub(crate) fn block_solidity(id: &str, collision: impl FnOnce() -> Option<Vec<[f64; 6]>>) -> Option<bool> {
+    solidity::override_for(id).or_else(|| collision().map(|boxes| solid_bounds(&boxes)))
+}
+
+#[test]
+fn solidity_uses_shape_only_when_needed() {
+    assert_eq!(block_solidity("minecraft:oak_sign", || panic!("force-on")), Some(true));
+    assert_eq!(block_solidity("minecraft:snow", || panic!("force-off")), Some(false));
+    assert_eq!(block_solidity("minecraft:stone", || None), None);
+    assert_eq!(block_solidity("minecraft:torch", || Some(vec![])), Some(false));
+    assert_eq!(block_solidity("minecraft:stone_slab", || Some(vec![[0., 0., 0., 1., 0.5, 1.]])), Some(true));
+}
+
+/// BlockBehaviour.BlockStateBase.calculateSolid tests the enclosing box, not the top
+/// face or the sum of the volumes. E.g. both half slabs have the same solidity.
+fn solid_bounds(boxes: &[[f64; 6]]) -> bool {
+    let Some((first, rest)) = boxes.split_first() else { return false };
+    let mut bounds = *first;
+    for b in rest {
+        for axis in 0..3 {
+            bounds[axis] = bounds[axis].min(b[axis]);
+            bounds[axis + 3] = bounds[axis + 3].max(b[axis + 3]);
+        }
+    }
+    let [x, y, z, max_x, max_y, max_z] = bounds;
+    let height = max_y - y;
+    height >= 1.0 || ((max_x - x) + height + (max_z - z)) / 3.0 >= 0.7291666666666666
+}
+
+#[test]
+fn solid_uses_collision_extent_including_disjoint_boxes() {
+    assert!(!solid_bounds(&[]));
+    assert!(solid_bounds(&[[0., 0., 0., 1., 0.5, 1.]]));
+    assert!(solid_bounds(&[[0., 0.5, 0., 1., 1., 1.]]));
+    assert!(!solid_bounds(&[[0., 0., 0., 1., 0.125, 1.]]));
+    assert!(solid_bounds(&[[0.4, 0., 0.4, 0.6, 1., 0.6]]));
+    assert!(solid_bounds(&[[0., 0., 0., 0.1, 0.5, 0.1], [0.9, 0., 0.9, 1., 0.5, 1.]]));
+}
+
 /// CobblemonSpawningZoneGenerator.generate: blocks, light and the sky level per column, top down.
 fn zone(cx: &mut Ctx, base: [i32; 3], size: [i32; 3]) -> Zone {
     let (host, level) = (cx.host, cx.level);
     let dark = level.get_sky_darken(host).unwrap_or(0);
+    let mut solidity = HashMap::new();
     let mut z = Zone { base, size, cells: Vec::with_capacity((size[0] * size[1] * size[2]) as usize), sky_level: vec![i32::MAX; (size[0] * size[2]) as usize] };
     for dx in 0..size[0] {
         for dy in 0..size[1] {
             for dz in 0..size[2] {
                 let p = [base[0] + dx, base[1] + dy, base[2] + dz];
-                let cell = level.block(host, p).map(|b| {
+                let cell = level.block_state(host, p).map(|state| {
+                    let b = state.block();
                     let fluid = level.fluid_state(host, p).filter(|f| f.amount > 0);
                     let source = fluid.as_ref().is_some_and(|f| f.source);
                     let fluid = fluid.map(|f| f.fluid.id(host));
                     let water_any = fluid.as_deref().is_some_and(|f| cx.fluid_fits("#minecraft:water", f));
                     let lava_any = fluid.as_deref().is_some_and(|f| cx.fluid_fits("#minecraft:lava", f));
-                    // shortcut: engine-blocked: "solid" is a sturdy full top face (BlockState.isSolid is shape-based); upgrade if the API exposes isSolid.
-                    let solid = level.block_face_sturdy(host, p, BlockFace::Up, SupportType::Full).unwrap_or(false);
                     let id = cx.id(b).to_owned();
+                    // Cache the live legacy bit for this zone only.
+                    let solid = *solidity.entry(state).or_insert_with(|| {
+                        state_solidity(&id, state, || host.block_state_string(state), || {
+                            level.block_shape(host, state, p, BlockShapeKind::Collision)
+                        }).unwrap_or(false)
+                    });
                     // SpawnablePositionCalculator.isAirCondition: air, or not solid, not water and not a rail.
                     let air = id.ends_with(":air") || id.ends_with("_air") || (!solid && !water_any && !cx.block_fits("#minecraft:rails", b));
                     let sky = level.brightness(host, LightLayer::Sky, p).unwrap_or(0);
@@ -591,8 +681,7 @@ fn zone(cx: &mut Ctx, base: [i32; 3], size: [i32; 3]) -> Zone {
             if level.block(host, top).is_none() {
                 continue;
             }
-            // shortcut: Level.canSeeSky stands in for canSeeSkyFromBelowWater, which differs only for a zone top under the sea level.
-            let mut see = level.can_see_sky(host, top).unwrap_or(false);
+            let mut see = level.can_see_sky_from_below_water(host, top).unwrap_or(false);
             for dy in (0..size[1]).rev() {
                 let p = [base[0] + dx, base[1] + dy, base[2] + dz];
                 if see {
@@ -821,7 +910,7 @@ impl Herd<'_> {
     fn range(v: &Value) -> Option<(i32, i32)> {
         Some((v[0].as_i64()? as i32, v[1].as_i64()? as i32))
     }
-    /// getHerdMemberCounts: herdable (the first with the action's properties) → actions.
+    /// getHerdMemberCounts: herdable (the first with the action's properties) â†’ actions.
     fn counts(&self, e: usize, actions: &[Action]) -> Vec<usize> {
         let mut c = vec![0; self.h.len()];
         for a in actions.iter().filter(|a| a.e == e) {

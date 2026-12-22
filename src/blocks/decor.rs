@@ -3,7 +3,7 @@
 //! (relic_coin_pouch, relic_coin_sack), RingTargetBlock, the two policies (WallAttachedDirectionalShapeBlock) and the
 //! seven real gilded chests (GildedChestBlock; the fake one is crate::gilded's).
 //! Shapes per facing are in the block files (tools/convert_blocks.py).
-//! All but the ring target and the gilded chests are waterloggable (heavy_core template + `waterlogged` at placement).
+//! Ring targets add waterlogging to the target template. Other waterloggable decor uses heavy_core.
 use mod_api::{
     AnalogOutputEvent, BlockPart, BlockState, BlockUpdateFlags, CanSurviveEvent, HasAnalogOutputEvent, HostBlockStates,
     InteractionResult, LevelHost, LevelTicksHost, Registrar, ServerHost, StateForPlacementEvent, UpdateShapeEvent,
@@ -72,6 +72,7 @@ pub(super) fn register(r: &mut dyn Registrar) {
     for id in GILDED {
         let block = r.block_key(id);
         r.block_container(&block, mod_api::ModContainer {
+            facing: None,
             slots: GILDED_SLOTS,
             faces: std::array::from_fn(|_| all.clone()),
             inputs: all.clone(),
@@ -95,7 +96,7 @@ struct Decorative;
 impl BlockPart for Decorative {
     /// getStateForPlacement: HORIZONTAL_FACING = horizontalDirection.opposite.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        Some(level.state_with_property(ev.state, "facing", facing_placer(ev.context.yaw)).map(|s| waterlogged(level, s, &ev.fluid)))
+        Some(level.state_with_property(ev.state, "facing", facing_placer(crate::blocks::placement_yaw(ev.context.source))).map(|s| waterlogged(level, s, &ev.fluid)))
     }
 
     /// Block.canSurvive: anywhere (the templates' own rules don't apply).
@@ -133,10 +134,10 @@ impl BlockPart for Decorative {
 
 /// SixFaceRotationalBlock.canSurvive: a ceiling one needs center support above, a wall one a solid block behind,
 /// a floor one nothing.
-/// shortcut: engine-blocked: canSupportCenter and isSolid read as `solid` (see blocks::solid).
+/// The wall check uses the legacy solid approximation.
 fn six_face_survives(level: &dyn LevelHost, pos: [i32; 3], state: BlockState) -> bool {
     match prop(level, state, "face").as_deref() {
-        Some("ceiling") => solid(level, add(pos, [0, 1, 0])),
+        Some("ceiling") => level.face_sturdy(add(pos, [0, 1, 0]), mod_api::BlockFace::Down, mod_api::SupportType::Center).unwrap_or(false),
         Some("wall") => {
             let facing = prop(level, state, "facing").unwrap_or_default();
             solid(level, add(pos, offset(opposite(&facing))))
@@ -162,10 +163,10 @@ impl BlockPart for SixFace {
     /// facing the placer; a side = wall facing back).
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
         let pos = xyz(ev.context.pos);
-        for d in nearest_looking(ev.context.yaw, ev.context.pitch) {
+        for d in nearest_looking(ev.context.source) {
             let changes = match d {
-                "up" => [("face", "ceiling"), ("facing", facing_placer(ev.context.yaw))],
-                "down" => [("face", "floor"), ("facing", facing_placer(ev.context.yaw))],
+                "up" => [("face", "ceiling"), ("facing", facing_placer(crate::blocks::placement_yaw(ev.context.source)))],
+                "down" => [("face", "floor"), ("facing", facing_placer(crate::blocks::placement_yaw(ev.context.source)))],
                 side => [("face", "wall"), ("facing", opposite(side))],
             };
             if let Some(s) = with(level, ev.state, &changes) {
@@ -201,7 +202,7 @@ impl BlockPart for Pouch {
         if small && id_at(level, add(pos, [0, -1, 0])).as_deref() == Some(POUCH) {
             return Some(None);
         }
-        let d = nearest_looking(ev.context.yaw, ev.context.pitch).into_iter().find(|d| !matches!(*d, "up" | "down"))?;
+        let d = nearest_looking(ev.context.source).into_iter().find(|d| !matches!(*d, "up" | "down"))?;
         Some(level.state_with_property(ev.state, "facing", opposite(d)).map(|s| waterlogged(level, s, &ev.fluid)))
     }
 
@@ -222,7 +223,7 @@ impl BlockPart for Pouch {
     }
 }
 
-/// RingTargetBlock.canSurvive (and WallAttachedDirectionalBlock's): a solid block behind it.
+/// RingTargetBlock.canSurvive: a solid block behind it.
 pub(crate) fn ring_survives(level: &dyn LevelHost, pos: [i32; 3], state: BlockState) -> bool {
     let facing = prop(level, state, "facing").unwrap_or_default();
     solid(level, add(pos, offset(opposite(&facing))))
@@ -230,19 +231,19 @@ pub(crate) fn ring_survives(level: &dyn LevelHost, pos: [i32; 3], state: BlockSt
 
 struct RingTarget;
 
-/// shortcut: engine-blocked: the target template still answers projectile hits with its redstone pulse, as RingTargetBlock (a
-/// TargetBlock) does; its signal reaches every side.
+/// RingTargetBlock inherits TargetBlock's projectile pulse and signal on all sides.
+/// Its declared boolean waterlogged property adds SimpleWaterloggedBlock to the template.
 #[mod_api::horizon_part]
 impl BlockPart for RingTarget {
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
         let pos = xyz(ev.context.pos);
-        for d in nearest_looking(ev.context.yaw, ev.context.pitch) {
+        for d in nearest_looking(ev.context.source) {
             if matches!(d, "up" | "down") {
                 continue;
             }
             if let Some(s) = level.state_with_property(ev.state, "facing", opposite(d)) {
                 if ring_survives(level, pos, s) {
-                    return Some(Some(s));
+                    return Some(Some(waterlogged(level, s, &ev.fluid)));
                 }
             }
         }
@@ -256,10 +257,28 @@ impl BlockPart for RingTarget {
     fn update_shape(&self, level: &mut dyn LevelTicksHost, ev: &mut UpdateShapeEvent) -> Option<BlockState> {
         let facing = prop(level, ev.state, "facing").unwrap_or_default();
         if dir_name(ev.direction) == opposite(&facing) && !ring_survives(level, xyz(ev.pos), ev.state) {
+            // Returning a replacement bypasses the template's automatic waterlogged tick.
+            if level.state_property(ev.state, "waterlogged") == Some("true") {
+                level.schedule_fluid_tick(xyz(ev.pos), "minecraft:water", 5);
+            }
             return air(level);
         }
         None
     }
+}
+
+/// WallAttachedDirectionalBlock.canAttach checks the supporting face, not the whole block.
+pub(crate) fn wall_survives(level: &dyn LevelHost, pos: [i32; 3], state: BlockState) -> bool {
+    use mod_api::{BlockFace, SupportType};
+    let facing = prop(level, state, "facing").unwrap_or_default();
+    let face = match facing.as_str() {
+        "north" => BlockFace::North,
+        "south" => BlockFace::South,
+        "east" => BlockFace::East,
+        "west" => BlockFace::West,
+        _ => return false,
+    };
+    level.face_sturdy(add(pos, offset(opposite(&facing))), face, SupportType::Full).unwrap_or(false)
 }
 
 struct Policy;
@@ -270,19 +289,19 @@ impl BlockPart for Policy {
     /// none when it can't attach.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
         let face = dir_name(ev.context.face);
-        let facing = if matches!(face, "up" | "down") { facing_placer(ev.context.yaw) } else { face };
+        let facing = if matches!(face, "up" | "down") { facing_placer(crate::blocks::placement_yaw(ev.context.source)) } else { face };
         let s = waterlogged(level, level.state_with_property(ev.state, "facing", facing)?, &ev.fluid);
-        Some(ring_survives(level, xyz(ev.context.pos), s).then_some(s))
+        Some(wall_survives(level, xyz(ev.context.pos), s).then_some(s))
     }
 
     /// canAttach: the block behind is sturdy on its face.
     fn can_survive(&self, level: &dyn LevelHost, ev: &mut CanSurviveEvent) -> Option<bool> {
-        Some(ring_survives(level, xyz(ev.pos), ev.state))
+        Some(wall_survives(level, xyz(ev.pos), ev.state))
     }
 
     fn update_shape(&self, level: &mut dyn LevelTicksHost, ev: &mut UpdateShapeEvent) -> Option<BlockState> {
         let facing = prop(level, ev.state, "facing").unwrap_or_default();
-        if dir_name(ev.direction) == opposite(&facing) && !ring_survives(level, xyz(ev.pos), ev.state) {
+        if dir_name(ev.direction) == opposite(&facing) && !wall_survives(level, xyz(ev.pos), ev.state) {
             return air(level);
         }
         None
@@ -303,7 +322,7 @@ static SIGNALS: Mutex<Option<HashMap<(String, [i32; 3]), i32>>> = Mutex::new(Non
 impl BlockPart for Gilded {
     /// getStateForPlacement: horizontalDirection.opposite, WATERLOGGED from the fluid there.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        Some(level.state_with_property(ev.state, "facing", facing_placer(ev.context.yaw)).map(|s| waterlogged(level, s, &ev.fluid)))
+        Some(level.state_with_property(ev.state, "facing", facing_placer(crate::blocks::placement_yaw(ev.context.source))).map(|s| waterlogged(level, s, &ev.fluid)))
     }
 
     /// useWithoutItem: FAIL under a solid-render block; else openMenu and PiglinAi.angerNearbyPiglins(player, true).
@@ -350,7 +369,9 @@ fn anger_piglins(host: &mut dyn ServerHost, level: mod_api::LevelRef, player: mo
             continue;
         }
         let (Some(living), Some(mob)) = (host.living(e), host.mob(e)) else { continue };
-        if living.baby(&*host) == Some(true) || living.has_line_of_sight(&*host, player) != Some(true) {
+        // PiglinAi.angerNearbyPiglins only recruits idle piglins. An existing attack
+        // target rules out idle; never redirect that fight to the chest opener.
+        if mob.target(&*host).is_some() || living.baby(&*host) == Some(true) || living.has_line_of_sight(&*host, player) != Some(true) {
             continue;
         }
         let _ = mob.set_brain_target(host, Some(target));
@@ -438,7 +459,7 @@ impl mod_api::BlockEntityPart for Gilded {
         if !GILDED.contains(&ev.block) {
             return None;
         }
-        let slots = (0..GILDED_SLOTS).map(|i| Some([8.0 + 18.0 * (i % 9) as f32, 18.0 + 18.0 * (i / 9) as f32])).collect();
+        let slots = (0..GILDED_SLOTS).map(|i| crate::blocks::screen_slot([8.0 + 18.0 * (i % 9) as f32, 18.0 + 18.0 * (i / 9) as f32])).collect();
         Some(mod_api::Screen {
             width: 176.0,
             height: 168.0,
@@ -449,6 +470,7 @@ impl mod_api::BlockEntityPart for Gilded {
             own_background: true,
             recipe_book: None,
             recipe_book_toggle: None,
+            ..Default::default()
         })
     }
 

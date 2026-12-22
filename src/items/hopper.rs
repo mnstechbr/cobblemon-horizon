@@ -13,15 +13,17 @@ pub(crate) struct Rules {
 }
 
 pub(crate) fn register(r: &mut dyn Registrar, be: &BlockEntityTypeKey, rules: Rules) {
-    r.block_entity_capability_before_game(&mod_api::ITEMS, be, move |host, at| {
-        let be = host.block_entity(at.level, at.pos)?;
-        Some(Box::new(Handler { at, be, rules }) as Box<dyn ResourceHandler<ItemResource>>)
+    r.block_entity_capability_before_game(&mod_api::ITEMS, be, move |_, _, _, offer| {
+        offer.offer(move |host, at| {
+            let be = host.block_entity(at.level, at.pos);
+            Box::new(Handler { at, be, rules })
+        });
     });
 }
 
 struct Handler {
     at: BlockSide,
-    be: BlockEntityRef,
+    be: Option<BlockEntityRef>,
     rules: Rules,
 }
 
@@ -35,13 +37,14 @@ impl Handler {
         if i >= self.rules.slots {
             return None;
         }
-        self.be.item_slot(&*host, i as u32).ok().flatten()
+        self.be?.item_slot(&*host, i as u32).ok().flatten()
     }
 
     fn write(&self, host: &mut dyn ServerHost, tx: &Transaction, i: usize, stack: Option<mod_api::ItemStack>) -> bool {
-        let ok = self.be.set_item_slot(host, tx, i as u32, stack).is_ok();
+        let Some(be) = self.be else { return false };
+        let ok = be.set_item_slot(host, tx, i as u32, stack).is_ok();
         if ok {
-            let _ = self.be.set_changed(host);
+            let _ = be.set_changed(host);
         }
         ok
     }
@@ -49,7 +52,7 @@ impl Handler {
 
 impl ResourceHandler<ItemResource> for Handler {
     fn size(&self, _: &mut dyn ServerHost) -> usize {
-        self.rules.slots
+        self.be.map_or(0, |_| self.rules.slots)
     }
 
     fn resource(&self, host: &mut dyn ServerHost, i: usize) -> Option<ItemResource> {
@@ -65,7 +68,7 @@ impl ResourceHandler<ItemResource> for Handler {
     }
 
     fn is_valid(&self, host: &mut dyn ServerHost, i: usize, r: &ItemResource) -> bool {
-        i < self.rules.slots && (self.rules.place)(host, &self.at, self.be, i, r)
+        i < self.rules.slots && self.be.is_some_and(|be| (self.rules.place)(host, &self.at, be, i, r))
     }
 
     fn insert(&self, host: &mut dyn ServerHost, tx: &Transaction, i: usize, r: &ItemResource, amount: u32) -> u32 {

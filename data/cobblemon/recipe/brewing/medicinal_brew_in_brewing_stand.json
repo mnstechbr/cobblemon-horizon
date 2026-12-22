@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "minecraft:potion"
+  },
+  "reagent": {
+    "item": "cobblemon:medicinal_leek"
+  },
+  "output": {
+    "id": "cobblemon:medicinal_brew"
+  }
+}

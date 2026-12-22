@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "cobblemon:pp_up"
+  },
+  "reagent": {
+    "item": "cobblemon:energy_root"
+  },
+  "output": {
+    "id": "cobblemon:pp_max"
+  }
+}

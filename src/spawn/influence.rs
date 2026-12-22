@@ -170,7 +170,48 @@ fn safe_move(host: &mut dyn ServerHost, level: LevelRef, entity: u32, mon: &Poke
 // ---- slathered logs (the saccharine_log_slathered POI) ----
 
 /// (dimension, position) of every slathered log known, and whether it changed since the attachment was written.
-static LOGS: Mutex<(Option<BTreeSet<(String, [i32; 3])>>, bool)> = Mutex::new((None, false));
+type LogKey = (String, [i32; 3]);
+
+#[derive(Default)]
+struct Logs {
+    known: Option<BTreeSet<LogKey>>,
+    pending: Vec<(LogKey, bool)>,
+    dirty: bool,
+}
+
+impl Logs {
+    fn change(&mut self, key: LogKey, present: bool) {
+        if let Some(set) = &mut self.known {
+            self.dirty |= if present { set.insert(key) } else { set.remove(&key) };
+        } else {
+            self.pending.push((key, present));
+        }
+    }
+
+    /// LogKey sorts by dimension, then X/Y/Z. Limit the scan before applying the spherical test.
+    fn nearby(&self, dim: String, center: [i32; 3], radius: i32, mut visit: impl FnMut([i32; 3])) {
+        let Some(set) = &self.known else { return };
+        if set.is_empty() || radius < 0 {
+            return;
+        }
+        let lo = (dim.clone(), [center[0].saturating_sub(radius), i32::MIN, i32::MIN]);
+        let hi = (dim, [center[0].saturating_add(radius), i32::MAX, i32::MAX]);
+        for (_, pos) in set.range(lo..=hi) {
+            if dist_i(*pos, center) <= f64::from(radius) {
+                visit(*pos);
+            }
+        }
+    }
+
+    fn load(&mut self, saved: BTreeSet<LogKey>) {
+        self.known = Some(saved);
+        for (key, present) in std::mem::take(&mut self.pending) {
+            self.change(key, present);
+        }
+    }
+}
+
+static LOGS: Mutex<Logs> = Mutex::new(Logs { known: None, pending: Vec::new(), dirty: false });
 
 static LOGS_SAVED: AttachmentType<Compound> = AttachmentType {
     namespace: "cobblemon",
@@ -202,10 +243,7 @@ impl BlockPart for SlatheredLog {
             return;
         }
         let key = (ev.dimension.key().id().to_string(), [ev.pos.x, ev.pos.y, ev.pos.z]);
-        let mut g = LOGS.lock().unwrap();
-        let set = g.0.get_or_insert_with(BTreeSet::new);
-        if is { set.insert(key) } else { set.remove(&key) };
-        g.1 = true;
+        LOGS.lock().unwrap().change(key, is);
     }
 }
 
@@ -214,8 +252,9 @@ impl BlockPart for SlatheredLog {
 /// relative to it); upgrade to one per level when the host can name the level it writes.
 pub(crate) fn tick(host: &mut dyn ServerHost) {
     let mut g = LOGS.lock().unwrap();
-    if g.0.is_none() {
-        let saved = LOGS_SAVED.get_existing(&mut *host, Holder::Level).ok().flatten().unwrap_or_default();
+    if g.known.is_none() {
+        let Ok(saved) = LOGS_SAVED.get_existing(&mut *host, Holder::Level) else { return };
+        let saved = saved.unwrap_or_default();
         let mut set = BTreeSet::new();
         if let Some(Tag::List(list)) = saved.get(&"logs".into()) {
             for t in list.iter() {
@@ -229,15 +268,51 @@ pub(crate) fn tick(host: &mut dyn ServerHost) {
                 }
             }
         }
-        g.0 = Some(set);
+        g.load(set);
     }
-    if std::mem::take(&mut g.1) {
+    if g.dirty {
         let mut c = Compound::new();
-        c.insert("logs".into(), Tag::List(g.0.iter().flatten().map(|(d, p)| Tag::String(format!("{d} {} {} {}", p[0], p[1], p[2]).as_str().into())).collect()));
+        c.insert("logs".into(), Tag::List(g.known.iter().flatten().map(|(d, p)| Tag::String(format!("{d} {} {} {}", p[0], p[1], p[2]).as_str().into())).collect()));
         if let Err(e) = LOGS_SAVED.set(&mut *host, Holder::Level, c) {
             eprintln!("[cobblemon] slathered logs not saved: {e:?}");
+        } else {
+            g.dirty = false;
         }
     }
+}
+
+pub(crate) fn stop(host: &mut dyn ServerHost) {
+    tick(host);
+    *LOGS.lock().unwrap() = Logs::default();
+}
+
+#[test]
+fn logs_search_includes_edges_and_filters_dimension_and_diagonal() {
+    let mut logs = Logs::default();
+    logs.load(BTreeSet::from([
+        ("a".into(), [-32, 0, 0]),
+        ("a".into(), [32, 0, 0]),
+        ("b".into(), [32, 0, 0]),
+        ("a".into(), [32, 0, 1]),
+        ("a".into(), [-33, 0, 0]),
+        ("a".into(), [0, 0, 1_000_000]),
+    ]));
+    let mut hits = Vec::new();
+    logs.nearby("a".into(), [0, 0, 0], 32, |p| hits.push(p));
+    assert_eq!(hits, vec![[-32, 0, 0], [32, 0, 0]]);
+}
+
+#[test]
+fn early_log_events_merge_with_saved_positions() {
+    let mut logs = Logs::default();
+    let a = ("a".to_string(), [1, 2, 3]);
+    let b = ("b".to_string(), [1, 2, 3]);
+    let c = ("b".to_string(), [4, 5, 6]);
+    logs.change(a.clone(), false);
+    logs.change(c.clone(), true);
+    logs.load(BTreeSet::from([a, b.clone()]));
+    assert!(logs.dirty);
+    assert_eq!(logs.known.unwrap(), BTreeSet::from([b, c]));
 }
 
 /// SpawningInfluenceDetector.detectors over a zone centred on `center`: habitat blocks whose influential range for
@@ -254,13 +329,10 @@ pub(crate) fn detect(host: &dyn Host, level: LevelRef, center: [i32; 3], size: [
         }
     }
     if spawner != Spawner::Fishing {
-        let search = HONEY_RANGE as f64 + ((size[0] * size[0] + size[2] * size[2]) as f64).sqrt().ceil();
-        let g = LOGS.lock().unwrap();
-        for (d, p) in g.0.iter().flatten() {
-            if *d == dim && dist_i(*p, center) <= search {
-                out.push(Zonal { center: *p, radius: HONEY_RANGE as f64, what: What::Honey { log: *p, used: false } });
-            }
-        }
+        let search = HONEY_RANGE + f64::from(size[0]).hypot(f64::from(size[2])).ceil() as i32;
+        LOGS.lock().unwrap().nearby(dim, center, search, |log| {
+            out.push(Zonal { center: log, radius: HONEY_RANGE as f64, what: What::Honey { log, used: false } });
+        });
     }
     out
 }

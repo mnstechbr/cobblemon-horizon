@@ -52,7 +52,19 @@ def is_num(v):
 def name_of(identifier):
     """cobblemon:pokeball/casual/sendflash -> ss_pokeball_casual_sendflash"""
     path = identifier.split(":", 1)[-1]
+    # These coexist with protect_block and protect_blockchip. Keep other published IDs stable.
+    if path in ("protect-block", "protect-blockchip"):
+        return "ss_" + path
     return "ss_" + "".join(c if c.isalnum() or c == "_" else "_" for c in path.lower())
+
+
+def check_names(identifiers):
+    owners = {}
+    for identifier in identifiers:
+        name = name_of(identifier)
+        previous = owners.setdefault(name, identifier)
+        if previous != identifier:
+            raise ValueError(f"{previous} and {identifier} both map to {name}")
 
 
 def texture_path(t):
@@ -232,6 +244,9 @@ def uv_block(uv, g):
 
 def selftest():
     assert name_of("cobblemon:pokeball/casual/sendflash") == "ss_pokeball_casual_sendflash"
+    check_names(["cobblemon:protect" + sep + suffix for sep in "-_" for suffix in ("block", "blockchip")])
+    if PARTICLES.is_dir():
+        check_names(json.loads(f.read_bytes())["particle_effect"]["description"]["identifier"] for f in selected())
     assert texture_path("textures/particles/balls/pokeball/casual/sendcasual") == "balls/pokeball/casual/sendcasual"
     assert hex_rgba("#00FFFFFF") == [1.0, 1.0, 1.0, 0.0] and hex_rgba("#ff102030")[3] == 1.0
     g, _ = grid({"texture_width": 384, "texture_height": 32, "flipbook": {"base_UV": [0, 0], "size_UV": [32, 32]}}, (384, 32))

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "minecraft:glass_bottle"
+  },
+  "reagent": {
+    "item": "cobblemon:pecha_berry"
+  },
+  "output": {
+    "id": "cobblemon:antidote"
+  }
+}

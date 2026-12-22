@@ -214,6 +214,51 @@ pub fn upcoming(id: super::BattleId) -> Vec<String> {
     p.queue.iter().map(|u| unit_line(u)).take_while(|l| !matches!(kind(l), "move" | "turn")).map(String::from).collect()
 }
 
+/// Showdown getSlot() offsets multi's second actor by the first actor's active count.
+/// p3b and p4b are each the first (and only) slot in that actor's own list.
+pub(crate) fn actor_slot(ident: &str) -> Option<usize> {
+    match ident.as_bytes() {
+        [b'p', b'1' | b'2', c @ b'a'..=b'c', ..] => Some(usize::from(*c - b'a')),
+        [b'p', b'3' | b'4', b'b', ..] => Some(0),
+        _ => None,
+    }
+}
+
+/// Resolve the slots only when dispatching the move, after earlier switches and swaps.
+/// An explicit empty spread means nobody was hit. Only absence means use the single target.
+pub(crate) fn spread_idents<'a>(rest: Option<&str>, active: impl Fn(&str, usize) -> Option<&'a str>) -> Option<Vec<String>> {
+    let slots = rest?.split('|').find_map(|f| f.trim().strip_prefix("[spread]"))?;
+    let mut targets = Vec::new();
+    for key in slots.split(',').map(str::trim).filter(|s| s.len() == 3) {
+        let Some(slot) = actor_slot(key) else { continue };
+        let Some(uuid) = active(&key[..2], slot).filter(|u| !u.is_empty()) else { continue };
+        let ident = format!("{key}: {uuid}");
+        if !targets.contains(&ident) {
+            targets.push(ident);
+        }
+    }
+    Some(targets)
+}
+
+#[test]
+fn spread_resolves_current_slots_and_preserves_an_empty_hit_list() {
+    let active = |side: &str, slot| match (side, slot) {
+        ("p1", 1) => Some("ally"),
+        ("p2", 0) => Some("switched"),
+        ("p2", 1) => Some(""),
+        ("p2", 2) => Some("third"),
+        ("p4", 0) => Some("multi"),
+        _ => None,
+    };
+    let lines = parse_chunk("update\n|move|p1a: u|Surf|p2a: switched|[from] ability: Test|[spread] p2a,p1b,p2b,p2c,p2a");
+    let Msg::Move { from, .. } = &lines[0] else { panic!() };
+    assert_eq!(spread_idents(from.as_deref(), active).unwrap(), ["p2a: switched", "p1b: ally", "p2c: third"]);
+    assert_eq!(spread_idents(Some("[spread] p4b"), active).unwrap(), ["p4b: multi"]);
+    assert_eq!(spread_idents(Some("[spread] "), active), Some(vec![]));
+    assert_eq!(spread_idents(Some("[from] move: Metronome"), active), None);
+    assert_eq!(spread_idents(None, active), None);
+}
+
 /// MoveInstruction: the instructions after the move wait `hold` ticks (its "effects" hold), the next move `total`.
 pub fn hold(id: super::BattleId, hold: u32, total: u32) {
     if let Some((_, p)) = PACE.lock().unwrap().iter_mut().find(|(b, _)| *b == id) {

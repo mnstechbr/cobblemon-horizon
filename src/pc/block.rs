@@ -34,7 +34,7 @@ impl BlockPart for PcBlock {
             return Some(None);
         }
         // horizontalDirection: the way the placer looks (the model's screen faces them).
-        let facing = match ((ev.context.yaw / 90.0 + 0.5).floor() as i32) & 3 {
+        let facing = match ((crate::blocks::placement_yaw(ev.context.source) / 90.0 + 0.5).floor() as i32) & 3 {
             0 => "south",
             1 => "west",
             2 => "north",

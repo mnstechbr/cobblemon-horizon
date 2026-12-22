@@ -13,11 +13,7 @@
   "parent": "cobblemon:catching/root_catching",
   "criteria": {
     "catch": {
-      "trigger": "cobblemon:catch_pokemon",
-      "conditions": {
-        "count": 1,
-        "species": "any"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "sends_telemetry_event": false

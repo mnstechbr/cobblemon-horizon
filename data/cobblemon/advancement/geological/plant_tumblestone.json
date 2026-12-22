@@ -13,7 +13,7 @@
   "parent": "cobblemon:geological/obtain_tumblestone",
   "criteria": {
     "plant_tumblestone": {
-      "trigger": "cobblemon:plant_tumblestone"
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

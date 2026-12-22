@@ -27,12 +27,31 @@ mod data;
 pub mod moveset;
 mod moveset_data;
 mod tasks;
+pub(crate) use tasks::register_food_particles;
 
 // ---- species behaviour ----
 
 fn behaviour(species: &str) -> Option<&'static Value> {
     static B: OnceLock<HashMap<String, Value>> = OnceLock::new();
-    B.get_or_init(|| serde_json::from_str(data::BEHAVIOUR).unwrap_or_default()).get(species).map(|b| crate::commands::dev::behaviour(species, b))
+    B.get_or_init(|| serde_json::from_str(data::BEHAVIOUR).unwrap_or_default()).get(species)
+}
+
+/// Use the same last matching form as the hitbox. Cosmetic aspects alone do not change the brain.
+fn variants(species: &str) -> Option<&'static HashMap<String, Value>> {
+    static FORMS: OnceLock<HashMap<String, HashMap<String, Value>>> = OnceLock::new();
+    let forms = FORMS.get_or_init(|| serde_json::from_str(data::FORMS).unwrap_or_default());
+    forms.get(species)
+}
+
+fn profile(species: &str, aspects: &[String], base: &'static Value) -> &'static Value {
+    let Some(variants) = variants(species) else { return base };
+    let Some(form) = crate::aspects::form(species, aspects) else { return base };
+    let key = match form.aspects.as_slice() {
+        [] => return base,
+        [one] => return variants.get(*one).unwrap_or(base),
+        many => many.join("+"),
+    };
+    variants.get(&key).unwrap_or(base)
 }
 
 fn flag(b: &Value, k: &str) -> bool {
@@ -72,14 +91,22 @@ fn species_of(kind: &str) -> Option<&str> {
     kind.strip_prefix("cobblemon:").filter(|s| !s.starts_with("thrown_"))
 }
 
-/// A species' behaviour flag by its data.rs key (`do` willDefendOwner, `sw`/`ww`/`sl` swimming), for the pasture.
-pub fn species_flag(species: &str, k: &str) -> bool {
-    behaviour(species).is_some_and(|b| flag(b, k))
+pub(crate) fn pokemon_profile(p: &crate::party::Pokemon) -> &'static Value {
+    let Some(base) = behaviour(&p.species) else { return &Value::Null };
+    if variants(&p.species).is_none() { return base; }
+    profile(&p.species, &p.all_aspects(), base)
 }
 
-/// LivingEntity.baseTick's breath for canBreatheUnderwater species: no air lost under water.
-pub fn breathes(kind: &str) -> bool {
-    species_of(kind).and_then(behaviour).is_some_and(|b| flag(b, "bu"))
+/// Avoid an entity attachment read on every submerged tick for species
+/// whose forms all share the same breathing rule.
+pub fn breathes(kind: &str, aspects: impl FnOnce() -> Vec<String>) -> bool {
+    let Some(species) = species_of(kind) else { return false };
+    let Some(base) = behaviour(species) else { return false };
+    let can = flag(base, "bu");
+    if variants(species).is_some_and(|forms| forms.values().any(|b| flag(b, "bu") != can)) {
+        return flag(profile(species, &aspects(), base), "bu");
+    }
+    can
 }
 
 fn rand_f() -> f64 {
@@ -153,6 +180,8 @@ struct Walk {
 
 struct Brain {
     species: String,
+    profile: &'static Value,
+    level: i32,
     owner: Option<u128>,
     set_up: bool,
     activity: Activity,
@@ -188,8 +217,9 @@ struct Brain {
 }
 
 impl Brain {
-    fn new(species: &str, owner: Option<u128>) -> Self {
+    fn new(species: &str, owner: Option<u128>, profile: &'static Value) -> Self {
         Brain {
+            profile, level: 0,
             species: species.into(), owner, set_up: false, activity: Activity::Idle, walk: None, cooldown: 0, walk_wait: 0, drowsy: false,
             hurt_by: None, avoid: None, angry: None, leader: None, herd_size: 0, flying: false, circling: None, shown: None,
             alpha: false, x: tasks::Mem::default(), custom: None, path: vec![], swing: 0,
@@ -479,18 +509,28 @@ pub fn tick(host: &mut dyn ServerHost, wild: &[u32]) {
         let Some(e) = host.entity(id) else { continue };
         let Some(kind) = e.kind(&*host).map(|k| k.id(&*host)) else { continue };
         let Some(species) = species_of(&kind).map(String::from) else { continue };
-        let Some(b) = behaviour(&species) else { continue };
+        let Some(base) = behaviour(&species) else { continue };
+        let (aspects, level) = crate::render::published(host, id);
+        let selected = profile(&species, &aspects, base);
+        // The debug command caches a species-wide speed override. Keep the active form's other fields.
         let custom = crate::commands::tools::custom_behaviours(host, id);
-        let view = custom.as_deref().map(|l| custom_view(b, l));
-        let b = view.as_ref().unwrap_or(b);
-        let brain = map.entry(id).or_insert_with(|| Brain::new(&species, owner));
-        if brain.species != species || brain.owner != owner || brain.custom != custom {
-            *brain = Brain::new(&species, owner);
+        let mut view = custom.as_deref().map(|l| custom_view(selected, l));
+        if let Some(speed) = crate::commands::dev::walk_speed(&species) {
+            view.get_or_insert_with(|| selected.clone())["ws"] = speed.into();
+        }
+        let b = view.as_ref().unwrap_or(selected);
+        let brain = map.entry(id).or_insert_with(|| Brain::new(&species, owner, selected));
+        if brain.species != species || brain.owner != owner || brain.custom != custom || !std::ptr::eq(brain.profile, selected) {
+            *brain = Brain::new(&species, owner, selected);
             brain.custom = custom;
         }
+        if brain.set_up && brain.level != level && level > 0 {
+            update_attributes(host, e);
+        }
+        brain.level = level;
         if !brain.set_up {
             brain.set_up = true;
-            brain.alpha = crate::render::published(host, id).0.iter().any(|a| a == "alpha");
+            brain.alpha = aspects.iter().any(|a| a == "alpha");
             set_up(host, e, b, owner.is_some(), brain.alpha);
         }
         for &(_, attacker) in hurts.iter().filter(|h| h.0 == id) {
@@ -517,7 +557,22 @@ pub fn tick(host: &mut dyn ServerHost, wild: &[u32]) {
         } else {
             think(host, e, b, brain, now);
         }
-        let bits = (brain.activity == Activity::Sleeping) as u8 | (brain.flying as u8) << 1;
+        let mut bits = (brain.activity == Activity::Sleeping) as u8 | (brain.flying as u8) << 1;
+        // Only these three 1.8.4 posers test isInWaterOrRain. Piggyback on the pose change packet.
+        if matches!(species.as_str(), "kingler" | "krabby" | "quaquaval")
+            && let Some(level) = e.level(&*host)
+            && level.is_raining(&*host) == Some(true)
+            && let Some(pos) = e.position(&*host)
+        {
+            let feet = block(pos);
+            let wet = |p| level.is_raining_at(&*host, p) == Some(true);
+            if wet(feet) || e.bounding_box(&*host).is_some_and(|[_, hi]| {
+                let top = [feet[0], hi[1].floor() as i32, feet[2]];
+                top != feet && wet(top)
+            }) {
+                bits |= crate::render::IN_RAIN;
+            }
+        }
         if brain.shown != Some(bits) {
             brain.shown = Some(bits);
             crate::render::set_state(host, id, bits);
@@ -543,7 +598,8 @@ fn manage_flight_in_battle(host: &mut dyn ServerHost, e: EntityRef, b: &Value, b
 }
 
 /// PokemonServerDelegate.updateAttributes + updateHealth: hearts, armour and melee damage from the stats.
-// shortcut: applied once when the brain is set up, not again on level-up or HP change; upgrade if hearts drift.
+// shortcut: setup and level changes refresh the attributes. Reapplying on every tick would undo
+// world damage unless HP-only changes are tracked separately from the entity's own hearts.
 fn update_attributes(host: &mut dyn ServerHost, e: EntityRef) {
     let Some(p) = crate::party::entity_load(host, e.id()) else { return };
     let Some(l) = host.living(e) else { return };
@@ -572,6 +628,11 @@ fn update_attributes(host: &mut dyn ServerHost, e: EntityRef) {
     }
 }
 
+/// PokemonServerDelegate.updatePathfindingPenalties permits wandering in lava only for lava breathers.
+fn lava_malus(b: &Value) -> f32 {
+    if !flag(b, "sl") { -1.0 } else if flag(b, "bl") { 0.0 } else { 12.0 }
+}
+
 /// The brain's configuration (BehaviourConfigurationContext.apply): the wolf's goals go; looking, floating and
 /// melee stay as the vanilla goals Cobblemon's tasks match.
 fn set_up(host: &mut dyn ServerHost, e: EntityRef, b: &Value, owned: bool, alpha: bool) {
@@ -591,10 +652,10 @@ fn set_up(host: &mut dyn ServerHost, e: EntityRef, b: &Value, owned: bool, alpha
     for g in mob.target_goals(&*host).unwrap_or_default() {
         mob.remove_target_goal(host, g.id);
     }
-    // PokemonServerDelegate.updatePathfindingPenalties (canBreatheUnderlava isn't in the converted behaviour).
+    // PokemonServerDelegate.updatePathfindingPenalties.
     let malus = |name: &str, v: f32| (mod_api::PathType::from_name(name), v);
     for (t, v) in [
-        malus("LAVA", if flag(b, "sl") { 12.0 } else { -1.0 }),
+        malus("LAVA", lava_malus(b)),
         malus("WATER", if flag(b, "bu") { 0.0 } else if flag(b, "sw") { 12.0 } else { -1.0 }),
         malus("WATER_BORDER", if flag(b, "sw") || flag(b, "al") || flag(b, "bu") { 6.0 } else { -1.0 }),
     ] {
@@ -701,7 +762,6 @@ fn follow_walk(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut B
         walk.until = now + 150 + rand(101) as u64;
         walk.started = true;
     }
-    let d = dist(walk.pos, pos);
     let arrived = reached(pos, walk.pos, walk.within);
     let done = match walk.mode {
         Mode::Ground => {
@@ -787,10 +847,12 @@ fn think(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, 
             }
         }
     }
-    // attack_angry_at (retaliates, defend_owner): the target the melee goal chases.
+    brain.x.prey = b.get("target_magikarp").and_then(Value::as_f64)
+        .and_then(|range| tasks::target_magikarp(&*host, e, brain, pos, now, range));
+    // Explicit anger takes precedence over target_entity.
     if let Some(m) = host.mob(e) {
-        let target = brain.angry.and_then(|a| alive(host, a.0)).and_then(|t| host.living(t));
-        if target.is_some() != m.target(&*host).is_some() {
+        let target = brain.angry.map(|a| a.0).or(brain.x.prey).and_then(|id| alive(host, id)).and_then(|t| host.living(t));
+        if target.map(|t| t.entity().id()) != m.target(&*host).map(|t| t.entity().id()) {
             m.set_target(host, target);
         }
         // MeleeAttackGoal for a pure flier: fly at the target (repathed every 20 ticks), hit within reach every 20.
@@ -857,7 +919,7 @@ fn think(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, 
         }
         Activity::Fight => {
             // switch_from_fight
-            if brain.angry.is_none() {
+            if brain.angry.is_none() && brain.x.prey.is_none() {
                 brain.activity = Activity::Idle;
             }
         }
@@ -902,13 +964,17 @@ fn idle(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, p
         tasks::hate_entity(host, e, b, brain, pos, now);
     }
     // 1: switch_to_fight (retaliates)
-    if brain.angry.is_some() && (party && on(b, "cobblemon:defend_owner", flag(b, "do")) || !party && on(b, "cobblemon:retaliates", flag(b, "ds") || brain.alpha)) {
+    if (brain.angry.is_some() || brain.x.prey.is_some()) && (party && on(b, "cobblemon:defend_owner", flag(b, "do")) || !party && on(b, "cobblemon:retaliates", flag(b, "ds") || brain.alpha)) {
         brain.activity = Activity::Fight;
         return;
     }
     // 0-2: pokemon_bee's switch to pollination; item pickup, pokemon_fox and eat_grass
     if tasks::idle(host, e, b, brain, pos, now) {
         return;
+    }
+    // 2: point_to_spawn (Nosepass).
+    if brain.walk.is_none() && brain.custom.is_none() && flag(b, "point_to_spawn") {
+        tasks::point_to_spawn(host, e, level, pos[1]);
     }
     let no_underwater = on(b, "cobblemon:avoids_water", !flag(b, "bu") && !flag(b, "ww"));
     // 3: move_into_fluid (moves_to_water)
@@ -997,7 +1063,9 @@ fn idle(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Brain, p
         }
         if on(b, "cobblemon:wanders_hover", flag(b, "f")) && brain.walk.is_none() && brain.cooldown <= now && rand_f() <= 1.0 / 120.0 {
             brain.cooldown = now + 100;
-            let t = (0..4).find_map(|_| hover_pos(&W { host: &*host, level }, pos, 10, 5, 0, 6));
+            let lo = b["hover"][0].as_i64().unwrap_or(0) as i32;
+            let hi = b["hover"][1].as_i64().unwrap_or(6) as i32;
+            let t = (0..4).find_map(|_| hover_pos(&W { host: &*host, level }, pos, 10, 5, lo, hi));
             if let Some(t) = t {
                 set_walk(host, e, b, brain, center(t), 0.35, 0.0, now);
             }
@@ -1162,10 +1230,9 @@ fn best_match(b: &Value, my_level: i32, leader: &crate::party::Pokemon) -> Optio
 /// count_followers, find_herd_leader and maintain_herd_leader over every brain; the leader's walk is followed in
 /// `follow_leader`.
 fn herd(host: &mut dyn ServerHost, map: &mut HashMap<u32, Brain>, now: u64) {
-    let info: HashMap<u32, (String, Vec<String>, i32, [f64; 3])> = map.iter().filter_map(|(&id, br)| {
+    let info: HashMap<u32, (&'static Value, i32, [f64; 3])> = map.iter().filter_map(|(&id, br)| {
         let e = host.entity(id)?;
-        let (aspects, level) = crate::render::published(host, id);
-        Some((id, (br.species.clone(), aspects, level, e.position(&*host)?)))
+        Some((id, (br.profile, br.level, e.position(&*host)?)))
     }).collect();
     // count_followers, every 10 ticks
     if now % 10 == 0 {
@@ -1186,8 +1253,8 @@ fn herd(host: &mut dyn ServerHost, map: &mut HashMap<u32, Brain>, now: u64) {
             continue;
         }
         let custom = br.custom.as_deref().map(|l| l.iter().any(|x| x == "cobblemon:pokemon_herds"));
-        let Some(b) = behaviour(&br.species).filter(|b| custom != Some(false) && b["h"]["l"].as_array().is_some_and(|l| !l.is_empty())) else { continue };
-        let Some((_, _, my_level, my_pos)) = info.get(&id).cloned() else { continue };
+        let Some(&(b, my_level, my_pos)) = info.get(&id) else { continue };
+        if custom == Some(false) || !b["h"]["l"].as_array().is_some_and(|l| !l.is_empty()) { continue; }
         if let Some(l) = br.leader {
             if !info.contains_key(&l) {
                 map.get_mut(&id).unwrap().leader = None;
@@ -1201,8 +1268,8 @@ fn herd(host: &mut dyn ServerHost, map: &mut HashMap<u32, Brain>, now: u64) {
         }
         let current = br.leader;
         let tier_of = |leader: u32, follower: u32| -> i64 {
-            let (Some(lp), Some((fs, _, fl, _))) = (mons.get(&leader), info.get(&follower)) else { return 0 };
-            behaviour(fs).and_then(|fb| best_match(fb, *fl, lp)).map_or(0, |m| m.0)
+            let (Some(lp), Some(&(fb, fl, _))) = (mons.get(&leader), info.get(&follower)) else { return 0 };
+            best_match(fb, fl, lp).map_or(0, |m| m.0)
         };
         let my_tier = match current {
             Some(l) => tier_of(l, id),
@@ -1210,9 +1277,9 @@ fn herd(host: &mut dyn ServerHost, map: &mut HashMap<u32, Brain>, now: u64) {
         };
         let mut best_tier = current.map_or(0, |_| my_tier + 1);
         let (mut best, mut best_d) = (None, f64::MAX);
-        for (&other, (sp, _, _, op)) in &info {
+        for (&other, (other_profile, _, op)) in &info {
             let Some(ob) = map.get(&other) else { continue };
-            let max = behaviour(sp).and_then(|x| x["h"]["m"].as_u64()).unwrap_or(0) as u32;
+            let max = other_profile["h"]["m"].as_u64().unwrap_or(0) as u32;
             let size = ob.leader.and_then(|l| map.get(&l)).map_or(ob.herd_size, |l| l.herd_size);
             if other == id || ob.owner.is_some() || size >= max || ob.drowsy || dist(*op, my_pos) > 16.0 {
                 continue;
@@ -1316,10 +1383,40 @@ mod tests {
     }
 
     #[test]
+    fn lava_swimmers_and_breathers_have_distinct_costs() {
+        for species in ["slugma", "magcargo", "sizzlipede", "centiskorch"] {
+            assert_eq!(lava_malus(behaviour(species).unwrap()), 0.0, "{species}");
+        }
+        assert_eq!(lava_malus(behaviour("vulpix").unwrap()), 12.0);
+        assert_eq!(lava_malus(&serde_json::json!({"bl": true})), -1.0);
+    }
+
+    #[test]
+    fn regional_brains() {
+        let articuno = behaviour("articuno").unwrap();
+        assert!(flag(articuno, "w"));
+        assert!(!flag(profile("articuno", &["galarian".into(), "shiny".into()], articuno), "w"));
+        let vulpix = behaviour("vulpix").unwrap();
+        let alola = profile("vulpix", &["alolan".into()], vulpix);
+        assert!(flag(vulpix, "sl") && !flag(alola, "sl"));
+        assert_eq!(alola["ab"], vulpix["ab"]);
+        assert!(std::ptr::eq(vulpix, profile("vulpix", &["shiny".into()], vulpix)));
+        let tauros = behaviour("tauros").unwrap();
+        let blaze = profile("tauros", &["paldean".into(), "blaze-breed".into()], tauros);
+        assert!(!flag(tauros, "sl") && flag(blaze, "sl"));
+    }
+
+    #[test]
     fn data_and_rules() {
         let pidgey = behaviour("pidgey").expect("pidgey behaviour");
         assert!(flag(pidgey, "w") && flag(pidgey, "f") && num(pidgey, "ws") > 0.0);
-        assert!(breathes("cobblemon:magikarp") && !breathes("cobblemon:pidgey") && !breathes("cobblemon:thrown_poke_ball"));
+        assert!(breathes("cobblemon:magikarp", || panic!()));
+        assert!(!breathes("cobblemon:pidgey", || panic!()));
+        assert!(!breathes("cobblemon:thrown_poke_ball", || panic!()));
+        assert!(breathes("cobblemon:stunfisk", Vec::new));
+        assert!(!breathes("cobblemon:stunfisk", || vec!["galarian".into()]));
+        assert!(!breathes("cobblemon:eiscue", Vec::new));
+        assert!(breathes("cobblemon:eiscue", || vec!["noice_face".into()]));
         let day = [Value::from("day")];
         assert!(in_times(&day, 23500) && in_times(&day, 6000) && !in_times(&day, 18000));
         assert!(in_times(&[Value::from("night")], 18000));
@@ -1342,7 +1439,14 @@ mod tests {
 
 /// Table lengths for stats.rs (local leak check).
 pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
-    out.push(("ai::BRAINS", BRAINS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+    let (total, moving, eating, angry, queued) = BRAINS.lock().ok().and_then(|g| {
+        let map = g.as_ref()?;
+        Some((map.len(), map.values().filter(|b| b.walk.is_some()).count(),
+            map.values().filter(|b| b.x.feeding()).count(), map.values().filter(|b| b.angry.is_some()).count(),
+            map.values().map(|b| b.path.len()).sum::<usize>()))
+    }).unwrap_or_default();
+    out.extend([("ai::BRAINS", total), ("ai::moving", moving), ("ai::feeding", eating),
+        ("ai::angry", angry), ("ai::path_nodes", queued)]);
     out.push(("ai::OWNED", OWNED.lock().map_or(0, |g| g.len())));
     out.push(("ai::HURT", HURT.lock().map_or(0, |g| g.len())));
     out.push(("ai::BALL_HITS", BALL_HITS.lock().map_or(0, |g| g.len())));

@@ -12,6 +12,30 @@ mod sounds;
 mod sounds_data;
 pub(crate) mod terrain;
 
+/// Horizon stores sky in the low byte and block light in the next, in sixteenths.
+fn pack_light(sky: i32, block: i32) -> u32 {
+    ((sky.clamp(0, 15) as u32) << 4) | ((block.clamp(0, 15) as u32) << 12)
+}
+
+/// Missing chunks retain the original light. Zero means actual darkness.
+pub(crate) fn adjacent_light(host: &dyn mod_api::ClientHost, pos: [i32; 3], face: &str) -> Option<u32> {
+    let at = add(pos, offset(face));
+    let level = host.local_player()?.entity().level(host)?;
+    let sky = level.brightness(host, mod_api::LightLayer::Sky, at)?;
+    let block = level.brightness(host, mod_api::LightLayer::Block, at)?;
+    Some(pack_light(sky, block))
+}
+
+#[test]
+fn adjacent_light_preserves_darkness_and_layer_order() {
+    assert_eq!(pack_light(0, 0), 0);
+    assert_eq!(pack_light(15, 0), 0x00f0);
+    assert_eq!(pack_light(0, 11), 0xb000);
+    assert_eq!(pack_light(15, 15), crate::FULL_BRIGHT);
+    assert_eq!(add([2, 5, -1], offset("up")), [2, 6, -1]);
+    assert_eq!(add([2, 5, -1], offset("west")), [1, 5, -1]);
+}
+
 pub(crate) fn register(r: &mut dyn Registrar) {
     terrain::register(r);
     decor::register(r);
@@ -80,9 +104,7 @@ fn is_air(id: &str) -> bool {
     matches!(id, "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
 }
 
-/// Stands in for `isFaceSturdy` / `isSolid` on a LevelHost, which cannot read face support.
-/// shortcut: engine-blocked: any block that isn't air or #minecraft:replaceable counts as a support; upgrade when LevelHost can
-/// answer block_face_sturdy as LevelRef does.
+/// shortcut: approximate the legacy isSolid flag only. Face support is queried separately.
 fn solid(level: &dyn LevelHost, pos: [i32; 3]) -> bool {
     level.block_state(pos).is_some() && !replaceable(level, pos)
 }
@@ -126,6 +148,30 @@ fn offset(d: &str) -> [i32; 3] {
     }
 }
 
+/// Horizontal placement direction, including DirectionalPlaceContext's north fallback.
+pub(crate) fn placement_yaw(source: mod_api::PlacementSource) -> f32 {
+    use mod_api::PlacementSource::*;
+    match source {
+        Player { yaw, .. } => yaw,
+        Directional { direction: Direction::South } => 0.0,
+        Directional { direction: Direction::West } => 90.0,
+        Directional { direction: Direction::East } => -90.0,
+        _ => 180.0,
+    }
+}
+
+/// DirectionalPlaceContext always looks down first.
+pub(crate) fn placement_pitch(source: mod_api::PlacementSource) -> f32 {
+    match source {
+        mod_api::PlacementSource::Player { pitch, .. } => pitch,
+        _ => 90.0,
+    }
+}
+
+pub(crate) fn screen_slot(position: [f32; 2]) -> Option<mod_api::ScreenSlot> {
+    Some(mod_api::ScreenSlot { position, no_item_icon: None })
+}
+
 /// Direction.fromYRot(yaw).opposite: the horizontal side facing the placer.
 fn facing_placer(yaw: f32) -> &'static str {
     match ((yaw / 90.0 + 0.5).floor() as i32) & 3 {
@@ -138,7 +184,18 @@ fn facing_placer(yaw: f32) -> &'static str {
 
 /// BlockPlaceContext.getNearestLookingDirections (Direction.orderedByNearest): the six directions by how closely the
 /// player looks along them.
-fn nearest_looking(yaw: f32, pitch: f32) -> Vec<&'static str> {
+fn nearest_looking(source: mod_api::PlacementSource) -> Vec<&'static str> {
+    if let mod_api::PlacementSource::Directional { direction } = source {
+        return match direction {
+            Direction::Up => vec!["down", "up", "north", "east", "south", "west"],
+            Direction::North => vec!["down", "north", "east", "west", "up", "south"],
+            Direction::South => vec!["down", "south", "east", "west", "up", "north"],
+            Direction::West => vec!["down", "west", "south", "up", "north", "east"],
+            Direction::East => vec!["down", "east", "south", "up", "north", "west"],
+            _ => vec!["down", "north", "east", "south", "west", "up"],
+        };
+    }
+    let (yaw, pitch) = (placement_yaw(source), placement_pitch(source));
     let (y, p) = (yaw.to_radians(), pitch.to_radians());
     let look = [-y.sin() * p.cos(), -p.sin(), y.cos() * p.cos()];
     let mut dirs: Vec<(&'static str, f32)> = ["north", "south", "east", "west", "up", "down"]

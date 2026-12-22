@@ -23,6 +23,34 @@ use crate::party::{self, rand, sendout, Pokemon};
 
 mod data;
 
+pub const SOUND: &str = "cobblemon:interaction_sound";
+type Cue = (String, usize, [f64; 3], f32, f32);
+static CUES: Mutex<Vec<Cue>> = Mutex::new(Vec::new());
+
+pub struct SoundHandler;
+
+impl mod_api::IPayloadHandler for SoundHandler {
+    fn handle(&self, payload: mod_api::PayloadBytes, _: &mut dyn mod_api::IPayloadContext) -> Result<(), mod_api::PayloadHandleError> {
+        if let Ok(cue) = serde_json::from_slice::<Cue>(&payload.0) {
+            let mut cues = CUES.lock().unwrap_or_else(|e| e.into_inner());
+            if cues.len() < 128 {
+                cues.push(cue);
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn sound_tick(host: &mut dyn mod_api::ClientHost) {
+    let cues = std::mem::take(&mut *CUES.lock().unwrap_or_else(|e| e.into_inner()));
+    for (id, idx, pos, volume, pitch) in cues {
+        if let Some(&source) = SoundSource::ALL.get(idx) {
+            let sound = mod_api::SoundPlay::at(&id, source, pos).with_volume(volume).with_pitch(pitch);
+            host.play_local_sound(&sound, 0);
+        }
+    }
+}
+
 pub enum Effect {
     /// DropItemEffect: item, amount range (inclusive).
     Drop(&'static str, u32, u32),
@@ -391,15 +419,23 @@ fn apply_effect(host: &mut dyn ServerHost, player: PlayerRef, entity: u32, p: &m
             let damageable = host.living(player.entity()).and_then(|l| l.hand_item(&*host, Hand::Main)).is_some_and(|s| ItemResource::of(&s).damageable(&*host));
             if damageable { hurt_tool(host, player, infinite, n) } else if !infinite { consume(host, player, n) }
         }
-        Effect::Sound { id, source, around, distance: _, volume, pitch } => {
+        Effect::Sound { id, source, around, distance, volume, pitch } => {
+            // PlaySoundEffect always plays at the Pokémon, including owner-only sounds.
+            let Some(e) = host.entity(entity) else { return };
+            let (Some(level), Some(at)) = (e.level(&*host), e.position(&*host)) else { return };
+            let Ok(bytes) = serde_json::to_vec(&(id, source.index(), at, volume, pitch)) else { return };
+            let channel = mod_api::PayloadId(SOUND.into());
             if around {
-                // shortcut: engine-blocked: heard within the sound's own range rather than PlaySoundEffect's `distance` (64 for all
-                // 1.8.4 files); upgrade with a ranged per-player send.
-                let Some(e) = host.entity(entity) else { return };
-                let (Some(level), Some(at)) = (e.level(&*host), e.position(&*host)) else { return };
-                level.play_sound(host, id, at, source, volume, pitch);
+                let near = crate::particles::around(at, distance);
+                for recipient in host.players().server_players() {
+                    let target = recipient.entity();
+                    if target.level(&*host).is_some_and(|l| l.dimension() == level.dimension())
+                        && target.position(&*host).is_some_and(&near) {
+                        let _ = recipient.send_payload(host, &channel, mod_api::PayloadBytes(bytes.clone()));
+                    }
+                }
             } else {
-                let _ = player.play_sound(host, id, source, volume, pitch);
+                let _ = player.send_payload(host, &channel, mod_api::PayloadBytes(bytes));
             }
         }
         // The only 1.8.4 interaction script is Furfrou's `q.pokemon.run_action_effect('cobblemon:furfrou_trim')`.

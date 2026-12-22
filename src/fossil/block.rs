@@ -4,7 +4,7 @@
 use mod_api::{
     AnalogOutputEvent, BlockEntityOnLoadEvent, BlockEntityPart, BlockEntitySubmitEvent, BlockEntityUpdateTagEvent,
     BlockPart, BlockPos, BlockState, BlockUpdateFlags, ClientHost, Compound, Direction, HasAnalogOutputEvent, HostSide,
-    Identifier, InteractionResult, ItemDisplayContext, ItemPart, ItemStack, LevelHost, LevelTicksHost,
+    Identifier, InteractionResult, ItemDisplayContext, ItemPart, ItemStack, LevelHost, LevelTicksHost, LevelWriteHost,
     NeighborChangedEvent, OnBlockPlacedByEvent, PistonPushReactionEvent, PushReaction, Registrar, ServerHost,
     StandaloneModelsEvent, StateForPlacementEvent, Tag, UpdateShapeEvent, UseWithoutItemEvent,
 };
@@ -84,7 +84,7 @@ struct AnalyzerBlock;
 #[mod_api::horizon_part]
 impl BlockPart for AnalyzerBlock {
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        Some(level.block_state_id(&format!("{ANALYZER}[facing={},on=false]", facing(ev.context.yaw))))
+        Some(level.block_state_id(&format!("{ANALYZER}[facing={},on=false]", facing(crate::blocks::placement_yaw(ev.context.source)))))
     }
 
     fn use_without_item(&self, host: &mut dyn ServerHost, ev: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
@@ -111,7 +111,7 @@ impl BlockPart for MonitorBlock {
     }
 
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        Some(level.block_state_id(&format!("{MONITOR}[facing={},screen=off]", facing(ev.context.yaw))))
+        Some(level.block_state_id(&format!("{MONITOR}[facing={},screen=off]", facing(crate::blocks::placement_yaw(ev.context.source)))))
     }
 
     fn has_analog_output(&self, _: &dyn LevelHost, ev: &mut HasAnalogOutputEvent) {
@@ -137,7 +137,7 @@ impl BlockPart for TankBlock {
         if y + 1 >= level.min_y() + level.height() || !crate::blocks::replaceable(level, [x, y + 1, z]) {
             return Some(None);
         }
-        Some(level.block_state_id(&format!("{TANK}[facing={},part=bottom,on=false,triggered=false]", facing(ev.context.yaw))))
+        Some(level.block_state_id(&format!("{TANK}[facing={},part=bottom,on=false,triggered=false]", facing(crate::blocks::placement_yaw(ev.context.source)))))
     }
 
     /// updateShape: each half goes when the other one does.
@@ -164,7 +164,7 @@ impl BlockPart for TankBlock {
     }
 
     /// neighborChanged: a rising signal on either half lets a finished Pokémon out (onTriggerEvent).
-    fn neighbor_changed(&self, level: &mut dyn LevelTicksHost, ev: &mut NeighborChangedEvent) {
+    fn neighbor_changed(&self, level: &mut dyn LevelWriteHost, ev: &mut NeighborChangedEvent) {
         let p = arr(ev.pos);
         let powered = level.has_neighbor_signal(p) || level.has_neighbor_signal([p[0], p[1] + 1, p[2]]);
         super::tank_signal(ev.dimension.key().id(), p, powered);
@@ -363,6 +363,14 @@ fn draw_analyzer(host: &dyn ClientHost, ev: &mut BlockEntitySubmitEvent<'_>, v: 
     }
 }
 
+// RestorationTankRenderer.putBulkData: all faces receive 0.75 RGB,
+// including faces with no tint index. The material comes from the model.
+const TANK_COLOR: u32 = 0xFFBF_BFBF;
+
+fn tank_stage(running: bool, created: bool, fill: i32) -> usize {
+    if running { 9 } else if created { 8 } else { fill.clamp(1, 8) as usize }
+}
+
 /// RestorationTankRenderer: the connector toward the analyzer, the embryos and fetus growing while it runs, and the
 /// fluid's level.
 fn draw_tank(host: &dyn ClientHost, ev: &mut BlockEntitySubmitEvent<'_>, v: &Value) {
@@ -382,7 +390,7 @@ fn draw_tank(host: &dyn ClientHost, ev: &mut BlockEntitySubmitEvent<'_>, v: &Val
     d.rotate_about([0.0, 1.0, 0.0], turn, [0.5, 0.0, 0.5]);
     if connector.is_some() {
         if let Some(m) = model(0) {
-            let _ = d.model(m, 0xFFFF_FFFF);
+            let _ = d.terrain_model_colored(m, Default::default(), TANK_COLOR);
         }
     }
     let organic = v["OrganicContent"].as_i64().unwrap_or(0) as i32;
@@ -398,15 +406,29 @@ fn draw_tank(host: &dyn ClientHost, ev: &mut BlockEntitySubmitEvent<'_>, v: &Val
     }
     let d = &mut *ev.draw;
     // FLUID_MODELS: bubbling while running, the full tank once done, else the fill stage.
-    let index = if running { 9 } else if created { 8 } else { fill.clamp(1, 8) as usize };
-    // shortcut: engine-blocked: drawn with the model's own materials, not vanilla's translucent pass, and without the 0.75 shade.
+    let index = tank_stage(running, created, fill);
     if let Some(m) = model(index) {
-        let _ = d.model(m, 0xFFFF_FFFF);
+        let _ = d.terrain_model_colored(m, Default::default(), TANK_COLOR);
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tank_materials_and_stages() {
+        assert_eq!(super::tank_stage(true, true, 0), 9);
+        assert_eq!(super::tank_stage(false, true, 1), 8);
+        assert_eq!(super::tank_stage(false, false, 9), 8);
+        for (i, name) in super::MODELS.iter().enumerate().skip(1) {
+            if i <= 8 {
+                assert_eq!(super::tank_stage(false, false, i as i32), i);
+            }
+            let file = format!("{}/assets/cobblemon/models/block/{name}.json", env!("CARGO_MANIFEST_DIR"));
+            let v: serde_json::Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+            assert_eq!(v["render_type"], "minecraft:translucent", "{name}");
+        }
+    }
+
     #[test]
     fn growth_curves() {
         // early: only the first embryo; at the end: only the fetus, at full size.

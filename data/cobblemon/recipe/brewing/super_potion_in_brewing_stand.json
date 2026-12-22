@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "cobblemon:medicinal_brew"
+  },
+  "reagent": {
+    "item": "#cobblemon:super_potion_ingredients"
+  },
+  "output": {
+    "id": "cobblemon:super_potion"
+  }
+}

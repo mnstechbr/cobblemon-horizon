@@ -1,91 +1,159 @@
-//! EjectButtonBlock: a button of BlockSetType.IRON (no arrows, stone button clicks) that stays pressed 40 ticks.
-//! The block file's template is the stone button, whose signal reads POWERED; the press and its 40 ticks are here,
-//! since the template's own press lasts 20.
-//! shortcut: engine-blocked: an explosion or wind charge press (ButtonBlock.onExplosionHit) goes through the template and lasts 20
-//! ticks; upgrade with a press-duration content property.
-use std::sync::Mutex;
-
-use mod_api::{BlockPart, BlockUpdateFlags, InteractionResult, NeighbourUpdate, Registrar, ServerHost, SoundSource, UseWithoutItemEvent};
+//! EjectButtonBlock uses the stone button's press, sounds, neighbours and scheduled release.
+//! Delay that release once for both interaction and explosion-triggered presses.
+use std::sync::{Mutex, atomic::{AtomicBool, Ordering}};
+use mod_api::{ConfigPath, ServerHost};
+use mod_api::{BlockPart, Flow, LevelSide, LevelWriteHost, OnBlockStateChangeEvent, Registrar, TickBlockEvent};
 
 pub const BLOCK: &str = "cobblemon:eject_button";
-const TICKS_TO_STAY_PRESSED: u32 = 40;
+const TEMPLATE_TICKS: i32 = 20;
+const PRESS_TICKS: i32 = 40;
+type Key = (String, [i32; 3]);
+static PRESSED: Mutex<Vec<Key>> = Mutex::new(Vec::new());
 
-/// Pressed buttons: (dimension, position, ticks left).
-static PRESSED: Mutex<Vec<(String, [i32; 3], u32)>> = Mutex::new(Vec::new());
+// The scheduled tick is saved by Horizon. Save only which presses still need the extra delay.
+const FILE: &str = "eject_button_presses.json";
+static LOADED: AtomicBool = AtomicBool::new(false);
+static DIRTY: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn load(host: &dyn ServerHost) {
+    if LOADED.load(Ordering::Acquire) || LOADED.swap(true, Ordering::AcqRel) { return; }
+    let Ok(path) = ConfigPath::new(FILE) else { return };
+    let Ok(bytes) = host.world_data_files().read(&path) else { return };
+    let Ok(saved) = serde_json::from_slice::<Vec<Key>>(&bytes) else {
+        eprintln!("[cobblemon] invalid saved button presses");
+        return;
+    };
+    let mut pending = PRESSED.lock().unwrap();
+    for key in saved {
+        if !pending.contains(&key) { pending.push(key); }
+    }
+}
+
+pub(crate) fn flush(host: &dyn ServerHost) {
+    if !LOADED.load(Ordering::Acquire) || !DIRTY.swap(false, Ordering::AcqRel) { return; }
+    let Ok(path) = ConfigPath::new(FILE) else { return };
+    let Ok(bytes) = serde_json::to_vec(&*PRESSED.lock().unwrap()) else { return };
+    if let Err(e) = host.world_data_files().write(&path, &bytes) {
+        DIRTY.store(true, Ordering::Release);
+        eprintln!("[cobblemon] button presses not saved: {e}");
+    }
+}
 
 pub(crate) fn register(r: &mut dyn Registrar) {
     let b = r.block_key(BLOCK);
     r.block_part(b, EjectButton);
 }
 
-/// ButtonBlock.updateNeighbours: the button's block and the one it is attached to.
-fn update(host: &mut dyn ServerHost, dim: &str, pos: [i32; 3]) {
-    let Some(level) = host.level(dim) else { return };
-    let Some(state) = level.block_state(&*host, pos) else { return };
-    let face = level.block_property(&*host, pos, "face").unwrap_or_default();
-    let facing = level.block_property(&*host, pos, "facing").unwrap_or_default();
-    let [x, y, z] = pos;
-    let attached = match (face.as_str(), facing.as_str()) {
-        ("floor", _) => [x, y - 1, z],
-        ("ceiling", _) => [x, y + 1, z],
-        (_, "north") => [x, y, z + 1],
-        (_, "south") => [x, y, z - 1],
-        (_, "east") => [x - 1, y, z],
-        _ => [x + 1, y, z],
-    };
-    let _ = level.update_neighbors(host, pos, state, NeighbourUpdate::Neighbours);
-    let _ = level.update_neighbors(host, attached, state, NeighbourUpdate::Neighbours);
+fn pressed(state: &str) -> bool {
+    state.strip_prefix(BLOCK).and_then(|s| s.strip_prefix('['))
+        .is_some_and(|props| props.trim_end_matches(']').split(',').any(|p| p == "powered=true"))
 }
 
-fn set_powered(host: &mut dyn ServerHost, dim: &str, pos: [i32; 3], on: bool) -> bool {
-    let Some(level) = host.level(dim) else { return false };
-    let Some(text) = level.block_state(&*host, pos).and_then(|s| host.block_state_string(s)) else { return false };
-    if !text.starts_with(BLOCK) {
-        return false;
-    }
-    let (from, to) = if on { ("powered=false", "powered=true") } else { ("powered=true", "powered=false") };
-    let Some(new) = host.block_state_id(&text.replace(from, to)) else { return false };
-    let _ = level.set_block(host, pos, new, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS);
-    let sound = if on { "minecraft:block.stone_button.click_on" } else { "minecraft:block.stone_button.click_off" };
-    level.play_sound(host, sound, [pos[0] as f64 + 0.5, pos[1] as f64 + 0.5, pos[2] as f64 + 0.5], SoundSource::Blocks, 1.0, 1.0);
-    update(host, dim, pos);
+fn take_press(pending: &mut Vec<Key>, key: &Key) -> bool {
+    let Some(i) = pending.iter().position(|x| x == key) else { return false };
+    pending.swap_remove(i);
     true
+}
+
+fn wall_backing([x, y, z]: [i32; 3], facing: &str) -> Option<[i32; 3]> {
+    match facing {
+        "north" => Some([x, y, z + 1]),
+        "south" => Some([x, y, z - 1]),
+        "west" => Some([x + 1, y, z]),
+        "east" => Some([x - 1, y, z]),
+        _ => None,
+    }
+}
+
+#[test]
+fn wall_button_checks_the_block_opposite_its_facing() {
+    let p = [-1, 3, 4];
+    for (dir, at) in [("north", [-1, 3, 5]), ("south", [-1, 3, 3]), ("east", [-2, 3, 4]), ("west", [0, 3, 4])] {
+        assert_eq!(wall_backing(p, dir), Some(at));
+    }
+    assert_eq!(wall_backing(p, "up"), None);
+    // A slab is solid by calculateSolid even though its side is not a full face.
+    assert_eq!(crate::spawn::block_solidity("minecraft:stone_slab", || Some(vec![[0., 0., 0., 1., 0.5, 1.]])), Some(true));
 }
 
 struct EjectButton;
 
 #[mod_api::horizon_part]
 impl BlockPart for EjectButton {
-    /// ButtonBlock.useWithoutItem: a pressed button does nothing; else press, 40 ticks.
-    fn use_without_item(&self, host: &mut dyn ServerHost, ev: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
-        let dim = ev.click.dimension.key().id().to_string();
-        let pos = ev.click.pos;
-        let level = host.level(&dim)?;
-        if level.block_property(&*host, pos, "powered").as_deref() == Some("true") {
-            return Some(InteractionResult::Consume);
+    // EjectButtonBlock.canSurvive uses canSupportCenter for the horizontal panels.
+    // The template rechecks this hook on support updates and schedules water ticks.
+    fn can_survive(&self, level: &dyn mod_api::LevelHost, ev: &mut mod_api::CanSurviveEvent) -> Option<bool> {
+        use mod_api::{BlockFace, SupportType};
+        let p = ev.pos;
+        let (support, face) = match level.state_property(ev.state, "face")? {
+            "floor" => ([p.x, p.y - 1, p.z], BlockFace::Up),
+            "ceiling" => {
+                let above = [p.x, p.y + 1, p.z];
+                if level.block_in_tag(level.block_state(above)?.block(), "minecraft:unstable_bottom_center") == Some(true) {
+                    return Some(false);
+                }
+                (above, BlockFace::Down)
+            }
+            "wall" => {
+                let at = wall_backing([p.x, p.y, p.z], level.state_property(ev.state, "facing")?)?;
+                let state = level.block_state(at)?;
+                let id = level.state_block(state)?;
+                // Use the live isSolid flag, falling back to collision when the probe is unavailable.
+                return crate::spawn::state_solidity(id, state, || level.state_string(state), || level.collision_shape(at));
+            }
+            _ => return None,
+        };
+        level.face_sturdy(support, face, SupportType::Center)
+    }
+
+    fn on_block_state_change(&self, side: LevelSide, ev: &mut OnBlockStateChangeEvent) {
+        let LevelSide::Server(level) = side else { return };
+        if ev.predicted { return; }
+        let was = level.state_string(ev.old).is_some_and(|s| pressed(&s));
+        let now = level.state_string(ev.new).is_some_and(|s| pressed(&s));
+        if was == now { return; }
+        let key = (ev.dimension.key().id().to_string(), [ev.pos.x, ev.pos.y, ev.pos.z]);
+        let mut pending = PRESSED.lock().unwrap();
+        let removed = take_press(&mut pending, &key);
+        let add = now && ev.old.block() == ev.new.block();
+        if add { pending.push(key); }
+        if removed || add { DIRTY.store(true, Ordering::Release); }
+    }
+
+    fn tick_block(&self, level: &mut dyn LevelWriteHost, ev: &mut TickBlockEvent) -> Flow {
+        let pos = [ev.pos.x, ev.pos.y, ev.pos.z];
+        let key = (ev.dimension.key().id().to_string(), pos);
+        let first = take_press(&mut PRESSED.lock().unwrap(), &key);
+        if first { DIRTY.store(true, Ordering::Release); }
+        // Never suppress the native release if the replacement tick cannot be queued.
+        if first && level.schedule_block_tick(pos, ev.state.block(), PRESS_TICKS - TEMPLATE_TICKS) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
         }
-        if set_powered(host, &dim, pos, true) {
-            PRESSED.lock().unwrap().push((dim, pos, TICKS_TO_STAY_PRESSED));
-        }
-        Some(InteractionResult::Success)
     }
 }
 
-/// Server tick: buttons whose 40 ticks ran out pop back up.
-pub fn tick(host: &mut dyn ServerHost) {
-    let due: Vec<(String, [i32; 3])> = {
-        let mut g = PRESSED.lock().unwrap();
-        g.iter_mut().for_each(|p| p.2 = p.2.saturating_sub(1));
-        let due = g.iter().filter(|p| p.2 == 0).map(|p| (p.0.clone(), p.1)).collect();
-        g.retain(|p| p.2 > 0);
-        due
-    };
-    for (dim, pos) in due {
-        set_powered(host, &dim, pos, false);
-    }
+pub(crate) fn stop(host: &dyn ServerHost) {
+    flush(host);
+    PRESSED.lock().unwrap().clear();
+    LOADED.store(false, Ordering::Release);
+    DIRTY.store(false, Ordering::Release);
 }
 
-/// Table lengths for stats.rs (local leak check).
 pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
     out.push(("items::eject_button::PRESSED", PRESSED.lock().map_or(0, |g| g.len())));
+}
+
+#[test]
+fn extend_only_first_release_in_same_dimension() {
+    assert!(pressed("cobblemon:eject_button[face=floor,powered=true]"));
+    assert!(!pressed("minecraft:stone_button[powered=true]"));
+    assert!(!pressed("cobblemon:eject_button[powered=false]"));
+    let k = ("overworld".into(), [0; 3]);
+    let saved = serde_json::to_vec(&[k.clone()]).unwrap();
+    let mut pending: Vec<Key> = serde_json::from_slice(&saved).unwrap();
+    assert!(!take_press(&mut pending, &("nether".into(), [0; 3])));
+    assert!(take_press(&mut pending, &k));
+    assert!(!take_press(&mut pending, &k));
 }

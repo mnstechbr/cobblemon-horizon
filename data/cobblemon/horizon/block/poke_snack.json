@@ -15,7 +15,8 @@
   "properties": {
     "hardness": 0.5,
     "requires_tool": false,
-    "occludes": false
+    "occludes": false,
+    "random_ticks": true
   },
   "state_properties": {
     "bites": {

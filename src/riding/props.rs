@@ -54,7 +54,7 @@ impl Key {
             Key::Boat => "boat",
         }
     }
-    fn parse(s: &str) -> Option<Key> {
+    pub(super) fn parse(s: &str) -> Option<Key> {
         [Key::Horse, Key::Bird, Key::Hover, Key::Jet, Key::Rocket, Key::Dolphin, Key::Submarine, Key::Boat].into_iter().find(|k| k.name() == s)
     }
 }

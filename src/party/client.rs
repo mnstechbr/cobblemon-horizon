@@ -4,7 +4,7 @@
 use std::sync::Mutex;
 
 use mod_api::{
-    ClientHost, Compound, DrawContext, GuiEntity, GuiEntityLook, GuiEntityView, IPayloadContext, IPayloadHandler,
+    ClientHost, DrawContext, GuiEntityLook, GuiEntityView, IPayloadContext, IPayloadHandler,
     InputKeyEvent, KeyAction, PayloadBytes, PayloadHandleError, Text,
 };
 use serde_json::{json, Value};
@@ -365,7 +365,7 @@ fn rgb(r: f32, g: f32, b: f32) -> u32 {
 
 pub(crate) fn model(d: &mut dyn DrawContext, species: &str, rect: [f32; 4], size: f32, offset: f32, yaw: f32) {
     let view = GuiEntityView::new(rect, size, offset, GuiEntityLook::Turned { yaw, pitch: 5.0 });
-    let _ = d.entity(&GuiEntity::Kind { kind: format!("cobblemon:{species}"), data: Compound::new() }, view);
+    crate::render::gui_model(d, species, &[], 0xFFFFFF, view);
 }
 
 /// A Pokémon (its client_view) drawn as Cobblemon's GUI code does.

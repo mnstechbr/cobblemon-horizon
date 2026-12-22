@@ -15,13 +15,7 @@
   "parent": "cobblemon:catching/first_evolution",
   "criteria": {
     "evolve_gholdengo_netherite": {
-      "trigger": "cobblemon:aspects_collected",
-      "conditions": {
-        "species": "cobblemon:gholdengo",
-        "aspects": [
-          "netherite-coating-full"
-        ]
-      }
+      "trigger": "minecraft:impossible"
     }
   }
 }

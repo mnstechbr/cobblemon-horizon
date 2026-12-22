@@ -20,7 +20,7 @@ const MAX_FLIGHT: u32 = 20;
 pub const THROW_TICKS: u32 = 10;
 /// SendOutPokemonHandler.SEND_OUT_DURATION (1.5 s): how long a recall's beam plays before the entity goes.
 const RECALL_TICKS: u32 = 30;
-/// S→C `<entity id> <dx> <dy> <dz> <h> [owner id]`: entity starts its recall beam toward its owner (the offset from
+/// Sâ†’C `<entity id> <dx> <dy> <dz> <h> [owner id]`: entity starts its recall beam toward its owner (the offset from
 /// its feet), its middle `h` blocks above its feet; the client follows the owner when it tracks them.
 pub const RECALL: &str = "cobblemon:recall_beam";
 
@@ -109,10 +109,10 @@ pub fn toggle(host: &mut dyn ServerHost, player: u128, slot: usize) {
     send_out_mon(host, player, mon, pos, None, false);
 }
 
-/// Pokemon.isFireImmune: Fire types and lava swimmers.
-// shortcut: behaviour.fireImmune isn't in the converted behaviour data; no species sets it without being Fire-type or a lava swimmer today.
+/// Pokemon.isFireImmune: Fire types, lava swimmers or the form's explicit immunity.
 fn fire_immune(mon: &super::Pokemon) -> bool {
-    mon.data().is_some_and(|d| d.types.iter().any(|t| t == "fire")) || crate::ai::species_flag(&mon.species, "sl")
+    let profile = crate::ai::pokemon_profile(mon);
+    mon.data().is_some_and(|d| d.types.iter().any(|t| t == "fire")) || profile["sl"] == true || profile["fi"] == true
 }
 
 /// The block reads raycastSafeSendout needs.
@@ -121,7 +121,7 @@ trait Probe {
     /// BlockState.isSolid (the legacy solid flag: a collision shape near a full block).
     fn solid(&self, p: [i32; 3]) -> bool;
     fn fire_immune(&self) -> bool;
-    /// An OUTLINE ray without fluids: (hit block, face entered, hit point), None for a miss.
+    /// An OUTLINE ray including fluids: (hit block, face entered, hit point), None for a miss.
     fn clip(&self, from: [f64; 3], to: [f64; 3]) -> Option<([i32; 3], mod_api::BlockFace, [f64; 3])>;
 }
 
@@ -152,7 +152,7 @@ impl Probe for LevelProbe<'_> {
         self.fire_immune
     }
     fn clip(&self, from: [f64; 3], to: [f64; 3]) -> Option<([i32; 3], mod_api::BlockFace, [f64; 3])> {
-        self.level.clip(self.host, from, to, ClipBlock::Outline, ClipFluid::None).filter(|h| !h.miss).map(|h| (h.block, h.face, h.location))
+        self.level.clip(self.host, from, to, ClipBlock::Outline, ClipFluid::Any).filter(|h| !h.miss).map(|h| (h.block, h.face, h.location))
     }
 }
 
@@ -197,7 +197,6 @@ fn trace_down(w: &dyn Probe, start: [f64; 3], max: f64) -> Option<([f64; 3], [i3
 
 /// ServerPlayer.raycastSafeSendout: where a send-out from `eye` looking `rot` (yaw, pitch) lands, for a Pokémon of
 /// `size` (hitbox width and height times baseScale); None when there is no safe spot.
-// shortcut: engine-blocked: the ray passes through fluids (ClipFluid has no ANY mode), so aiming at water lands on its bed.
 fn raycast_safe_sendout(w: &dyn Probe, eye: [f64; 3], rot: [f32; 2], size: [f64; 2], max: f64, drop: f64) -> Option<[f64; 3]> {
     use mod_api::BlockFace;
     let (f, g) = (rot[1], rot[0]);
@@ -303,7 +302,7 @@ pub struct SendOutSpot {
     pub foe_width: Option<f64>,
     /// battleType.pokemonPerSide.
     pub per_side: usize,
-    /// The slot letter of the pnx (`p1a` → 'a').
+    /// The slot letter of the pnx (`p1a` â†’ 'a').
     pub letter: char,
     /// battle.isPvW.
     pub pvw: bool,
@@ -562,6 +561,7 @@ struct Beam {
     owner: Option<u32>,
     h: f32,
     start: Option<f32>,
+    ticks: u8,
 }
 
 static BEAMS: Mutex<Option<HashMap<u32, Beam>>> = Mutex::new(None);
@@ -581,11 +581,7 @@ impl IPayloadHandler for RecallHandler {
         let owner = w.get(5).and_then(|s| s.parse().ok());
         let mut all = BEAMS.lock().unwrap();
         let all = all.get_or_insert_default();
-        // shortcut: entries of gone entities are only dropped in bulk or when stale; fine at this size.
-        if all.len() > 64 {
-            all.clear();
-        }
-        all.insert(id, Beam { to: [x, y, z], owner, start: None, h });
+        all.insert(id, Beam { to: [x, y, z], owner, start: None, h, ticks: 0 });
         Ok(())
     }
 }
@@ -594,6 +590,13 @@ impl IPayloadHandler for RecallHandler {
 /// Pokémon's feet (kept where it was when either isn't tracked).
 pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
     let mut all = BEAMS.lock().unwrap();
+    if let Some(beams) = all.as_mut() {
+        // Also age off-screen recalls, where recall_frame never runs. Allow one tick for a late spawn.
+        beams.retain(|id, beam| {
+            beam.ticks += 1;
+            beam.ticks <= 60 && (beam.ticks == 1 || host.entity(*id).is_some())
+        });
+    }
     for (id, b) in all.iter_mut().flatten() {
         let Some(o) = b.owner.and_then(|o| host.entity(o)) else { continue };
         let (Some(eye), Some(rot), Some(pos)) = (o.eye_position(&*host), o.rotation(&*host), host.entity(*id).and_then(|e| e.position(&*host))) else { continue };

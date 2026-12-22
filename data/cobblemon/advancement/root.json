@@ -13,7 +13,7 @@
   },
   "criteria": {
     "picked_starter": {
-      "trigger": "cobblemon:pick_starter"
+      "trigger": "minecraft:impossible"
     }
   },
   "sends_telemetry_event": false

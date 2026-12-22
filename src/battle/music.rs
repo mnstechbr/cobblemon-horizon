@@ -51,6 +51,19 @@ static CURRENT: Mutex<Option<Music>> = Mutex::new(None);
 /// SoundManager.isActive(BattleMusicController.music): the mixins filter sounds only while this holds.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static WAS_BATTLING: AtomicBool = AtomicBool::new(false);
+static PAUSED_HERE: Mutex<[bool; 2]> = Mutex::new([false; 2]);
+
+fn pause_background(host: &dyn ClientHost, active: bool) {
+    let mut ours = PAUSED_HERE.lock().unwrap_or_else(|e| e.into_inner());
+    for (paused, source) in ours.iter_mut().zip([SoundSource::Ambient, SoundSource::Records]) {
+        if active && !host.sound_source_paused(source) {
+            host.sound_source_pause(source, true);
+            *paused = true;
+        } else if !active && std::mem::take(paused) {
+            host.sound_source_pause(source, false);
+        }
+    }
+}
 
 pub struct MusicHandler;
 
@@ -146,6 +159,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     }
     let active = cur.as_ref().is_some_and(|m| is_active(host, m));
     if ACTIVE.swap(active, Ordering::Relaxed) != active {
+        pause_background(host, active);
         trace(&format!("active={active} {}", cur.as_ref().map_or("", |m| m.id.as_str())));
     }
     if !active && cur.as_ref().is_some_and(|m| m.fade.is_some_and(|t| t >= FADE_TICKS) || !is_active(host, m)) {
@@ -162,8 +176,8 @@ pub fn music(ev: &mut MusicEvent<'_>) {
 
 /// SoundEngineMixin: while the battle music plays, new ambient, music and record sounds are kept out (the battle
 /// music itself aside).
-// shortcut: engine-blocked: sounds of those sources already playing are muted on their live refresh but not paused and resumed
-// (SoundManager.pauseSounds/resumeSounds has no Horizon API), upgrade when the engine can pause a source.
+// shortcut: engine-blocked: existing Music is muted on refresh. Pausing that source would pause the battle
+// track too. Ambient and Records pause at the source, preserving playback position.
 pub fn play_sound(ev: &mut PlaySoundEvent<'_>) {
     if !ACTIVE.load(Ordering::Relaxed) || !matches!(ev.original.source, SoundSource::Ambient | SoundSource::Music | SoundSource::Records) {
         return;

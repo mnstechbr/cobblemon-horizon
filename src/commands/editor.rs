@@ -3,13 +3,11 @@
 //! Save) and DebugKeybindings, on the shared "cobblemon" mod screen, at Cobblemon's coordinates and textures
 //! (textures/gui/npc). tools.rs opens and closes them; Save sends SaveNPCPacket / SetEntityBehaviourPacket.
 //! Edit boxes are vanilla EditBoxes (edit_box.rs); the lists clip their rows and draw the vanilla scroller.
-//! shortcut: engine-blocked: the NPC model's framing is approximate (GuiEntityView, not drawProfile, which
-//! GuiEntity has no call for); upgrade with a GUI widget API.
 use std::collections::HashMap;
 use std::sync::Mutex;
 
 use mod_api::{
-    ClientHost, DrawContext, GuiEntity, GuiEntityLook, GuiEntityView, IPayloadContext, IPayloadHandler, InputKeyEvent, KeyAction, PayloadBytes,
+    ClientHost, DrawContext, IPayloadContext, IPayloadHandler, InputKeyEvent, KeyAction, PayloadBytes,
     PayloadHandleError, PayloadId, SoundPlay, Text,
 };
 use serde_json::{json, Value};
@@ -332,13 +330,31 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
     });
 }
 
+fn npc_preview(l: f32, t: f32) -> crate::render::GuiPlace {
+    use crate::render::{GuiPlace, GuiFrame, ProfileKind};
+    let (x, y) = (l + 12.0, t + 35.0);
+    GuiPlace {
+        clip: [x, y, x + 116.0, y + 112.0],
+        at: [x + 58.0, y + 140.0],
+        frame: GuiFrame::Profile { scale: 120.0, rot: [5.0, -32.0, 0.0], kind: ProfileKind::Profile, pose: "PORTRAIT" },
+        animate: true,
+    }
+}
+
+#[test]
+fn npc_widget_matches_java_anchor() {
+    let p = npc_preview(10.0, 20.0);
+    assert_eq!(p.clip, [22.0, 55.0, 138.0, 167.0]);
+    assert_eq!(p.at, [80.0, 195.0]);
+}
+
 fn draw_npc(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2], n: &mut NpcEd, focus: Option<Focus>, hits: &mut Vec<([f32; 4], Act)>, tip: &mut Option<Text>) {
     let [l, t] = origin(d);
     blit(d, "npc/base", [0.0, 0.0, BASE[0], BASE[1]], [l, t, BASE[0], BASE[1]], WHITE);
     // NPCRenderWidget (116 x 112).
-    if let Some(e) = host.entity(n.id) {
-        let view = GuiEntityView::new([l + 12.0, t + 35.0, l + 128.0, t + 147.0], 60.0, 0.0, GuiEntityLook::Turned { yaw: 0.0, pitch: 0.0 });
-        let _ = d.entity(&GuiEntity::Existing(e), view);
+    if let Some(resource) = n.dto["resourceIdentifier"].as_str() {
+        let aspects: Vec<String> = n.aspects.value.split(',').map(|a| a.trim().to_string()).collect();
+        crate::npc::render::gui_npc(d, resource, &aspects, npc_preview(l, t));
     }
     // The name: SimpleNPCTextInputWidget(left + 12, top + 9, 192 x 22), an unbordered EditBox inset by TEXT_PADDING.
     let [name_r, asp_r] = boxes(l, t);
@@ -735,9 +751,10 @@ pub const DEBUG_KEYS: [(&str, &str); 8] = [
 ];
 
 /// CobblemonKeyBinds queues the debug keys when config.enableDebugKeys is on.
-/// shortcut: engine-blocked: the config is not loaded yet when keys are registered, so they are always registered and do nothing
-/// unless enableDebugKeys is on (read from this machine's main.json); upgrade when the config loads before register.
-pub fn register_keys(r: &mut dyn mod_api::Registrar) {
+pub fn register_keys(r: &mut dyn mod_api::Registrar, cx: &mod_api::RegistrationContext) {
+    if !crate::config::register_debug_keys(cx) {
+        return;
+    }
     for (id, key) in DEBUG_KEYS {
         r.register_key_mapping(mod_api::KeyRegistration::new(id, key).label(&format!("key.cobblemon.{id}")).category("key.cobblemon.categories.cobblemon.debug"));
     }

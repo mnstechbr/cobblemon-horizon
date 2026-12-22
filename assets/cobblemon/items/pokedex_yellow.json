@@ -1,6 +1,27 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "cobblemon:item/pokedex_yellow"
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "cobblemon:flat",
+        "model": {
+          "type": "minecraft:model",
+          "model": "cobblemon:item/pokedex_yellow_model_flat"
+        }
+      },
+      {
+        "when": "cobblemon:flat_off",
+        "model": {
+          "type": "minecraft:model",
+          "model": "cobblemon:item/pokedex_yellow_model_flat_off"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "cobblemon:item/pokedex_yellow"
+    }
   }
 }

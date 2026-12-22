@@ -26,7 +26,7 @@ static SIGNALS: Mutex<Option<HashMap<(String, [i32; 3]), i32>>> = Mutex::new(Non
 /// Disc shelves' filled slots (bit per slot) by (dimension, pos), for the note block hook.
 static SHELVES: Mutex<Option<HashMap<(String, [i32; 3]), u16>>> = Mutex::new(None);
 /// Note block pulses heard over a shelf this tick: (dimension, note block pos, sound, filled slots).
-static PULSES: Mutex<Vec<(String, [i32; 3], &'static str, u16)>> = Mutex::new(Vec::new());
+static PULSES: Mutex<Vec<(String, [i32; 3], &'static str, u16, Option<mod_api::BlockState>)>> = Mutex::new(Vec::new());
 /// The Pokédex colour and lectern position a lectern asked the client to open.
 static OPEN: Mutex<Option<String>> = Mutex::new(None);
 /// Client to server: the Pokédex read at this lectern closed (AdjustBlockEntityViewerCountPacket, increment false).
@@ -68,6 +68,7 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             _ => {}
         }
         r.block_container(&block, ModContainer {
+            facing: None,
             slots,
             faces: std::array::from_fn(|_| all.clone()),
             inputs: all.clone(),
@@ -227,6 +228,20 @@ fn prop(state: &str, name: &str) -> String {
     state.split(['[', ',', ']']).find_map(|kv| kv.strip_prefix(name)?.strip_prefix('=').map(str::to_owned)).unwrap_or_default()
 }
 
+/// Select the existing Blockbench model on the renderer's private copy of the stack.
+/// Like technical_machine.json, the new item definitions read strings[0], not an integer.
+fn select_display_model(stack: &mut ItemStack, variant: &str) {
+    let mut patch = stack.components().map(|c| c.as_nbt().clone()).unwrap_or_default();
+    let mut data = Compound::new();
+    data.insert("strings".into(), Tag::List(vec![Tag::String(variant.into())]));
+    patch.insert("minecraft:custom_model_data".into(), Tag::Compound(data));
+    let _ = stack.set_components(patch);
+}
+
+fn lectern_variant(state: &str) -> &'static str {
+    if state.contains("emit_light=true") { "cobblemon:flat" } else { "cobblemon:flat_off" }
+}
+
 /// Direction.toYRot.
 fn y_rot(dir: &str) -> f32 {
     match dir {
@@ -283,7 +298,7 @@ impl BlockPart for CaseBlock {
     /// getStateForPlacement: FACING and ITEM_DIRECTION the first horizontal way the placer looks (it survives
     /// anywhere).
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        let dir = looking(ev.context.yaw);
+        let dir = looking(crate::blocks::placement_yaw(ev.context.source));
         Some(level.state_with_property(ev.state, "facing", dir).and_then(|s| level.state_with_property(s, "item_facing", dir)))
     }
 
@@ -393,19 +408,16 @@ impl BlockEntityPart for CaseEntity {
     fn block_entity_submit(&self, host: &dyn ClientHost, ev: &mut BlockEntitySubmitEvent<'_>) {
         let Some(Some(mut stack)) = view(host, &ev.entity.nbt).into_iter().next() else { return };
         let id = stack.item().id(host);
-        // The coin pouch shows its CustomModelData 1 model.
+        // The coin pouch uses its 3D model in the display case.
         if id == "cobblemon:relic_coin_pouch" {
-            let mut patch = Compound::new();
-            patch.insert("minecraft:custom_model_data".into(), Tag::Int(1));
-            let _ = stack.set_components(patch);
+            select_display_model(&mut stack, "cobblemon:case");
         }
         const HEADS: [&str; 7] = [
             "minecraft:skeleton_skull", "minecraft:wither_skeleton_skull", "minecraft:zombie_head", "minecraft:piglin_head",
             "minecraft:player_head", "minecraft:dragon_head", "minecraft:creeper_head",
         ];
         // (translate y, extra y rotation, item model)
-        // shortcut: engine-blocked: BLOCK_MODEL is chosen for any item with a block, as no Host call reads an item
-        // model's gui3d (BakedModel.isGui3d); upgrade when one does.
+        // shortcut: engine-blocked: mixed 2D/3D model branches need BakedModel.isGui3d for the active stack.
         let (ty, rot, item_model) = if HEADS.contains(&id.as_str()) || id == "minecraft:decorated_pot" {
             (-0.025, 180.0, false)
         } else if id.ends_with("_bed") {
@@ -424,7 +436,7 @@ impl BlockEntityPart for CaseEntity {
             (0.0375, 0.0, false)
         } else if id == "minecraft:shield" {
             (-0.045, 180.0, false)
-        } else if host.item_block(stack.item()).is_some() {
+        } else if host.item_block(stack.item()).is_some() && !flat_block_item(host, &id) {
             (-0.15, 0.0, false)
         } else {
             (0.04, 0.0, true)
@@ -523,7 +535,7 @@ fn give_or_drop(host: &mut dyn ServerHost, player: PlayerRef, level: LevelRef, p
 impl BlockPart for ShelfBlock {
     /// getStateForPlacement: facing the placer.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        Some(level.state_with_property(ev.state, "facing", opposite(looking(ev.context.yaw))))
+        Some(level.state_with_property(ev.state, "facing", opposite(looking(crate::blocks::placement_yaw(ev.context.source)))))
     }
 
     /// DiscShelfBlockEntity.handleUseItem: a valid item goes into the clicked slot (what was there comes back).
@@ -604,17 +616,17 @@ impl BlockEntityPart for ShelfEntity {
             _ => return,
         };
         let state = host.block_state_string(ev.state).unwrap_or_default();
-        let rotation = match prop(&state, "facing").as_str() {
+        let facing = prop(&state, "facing");
+        let rotation = match facing.as_str() {
             "south" => 180.0,
             "west" => 90.0,
             "east" => -90.0,
             _ => 0.0,
         };
         let d = &mut *ev.draw;
-        // shortcut: engine-blocked: the light is the block's own (or full), not LevelRenderer.getLightColor in front
-        // of the shelf; BlockEntityDrawContext has no level-light read. Upgrade when it does.
-        if d.light() == 0 {
-            d.set_light(crate::FULL_BRIGHT);
+        let light = d.light();
+        if let Some(front) = crate::blocks::adjacent_light(host, ev.pos, &facing) {
+            d.set_light(front);
         }
         d.push();
         d.rotate_about([0.0, 1.0, 0.0], rotation, [0.5; 3]);
@@ -631,13 +643,309 @@ impl BlockEntityPart for ShelfEntity {
             d.quad(t, [[x + w, y + h, z], [x + w, y, z], [x, y, z], [x, y + h, z]], [0.0, 0.0, 6.0, 2.0], 0xFFA6_A6A6);
         }
         d.pop();
+        d.set_light(light);
     }
+}
+
+/// Horizon 26.3 c666da0: facts.states[i][0] paired with block-behaviours.states[i][8].
+/// All states of each vanilla block agree. Omit harp, use BIT for air per NoteBlockMixin,
+/// and group by sound to avoid hundreds of individual match arms.
+fn vanilla_shelf_instrument(id: &str) -> &'static str {
+    static SOUNDS: std::sync::OnceLock<HashMap<&'static str, &'static str>> = std::sync::OnceLock::new();
+    const GROUPS: &[(&str, &str)] = &[
+        ("minecraft:block.note_block.banjo", "
+            hay_block"),
+        ("minecraft:block.note_block.basedrum", "
+            andesite andesite_slab andesite_stairs andesite_wall basalt bedrock black_concrete black_concrete_slab
+            black_concrete_stairs black_glazed_terracotta black_terracotta blackstone blackstone_slab blackstone_stairs
+            blackstone_wall blast_furnace blue_concrete blue_concrete_slab blue_concrete_stairs blue_glazed_terracotta
+            blue_terracotta brain_coral_block brick_slab brick_stairs brick_wall bricks brown_concrete brown_concrete_slab
+            brown_concrete_stairs brown_glazed_terracotta brown_terracotta bubble_coral_block calcite chiseled_cinnabar
+            chiseled_deepslate chiseled_nether_bricks chiseled_polished_blackstone chiseled_quartz_block
+            chiseled_red_sandstone chiseled_resin_bricks chiseled_sandstone chiseled_stone_bricks chiseled_sulfur
+            chiseled_tuff chiseled_tuff_bricks cinnabar cinnabar_brick_slab cinnabar_brick_stairs cinnabar_brick_wall
+            cinnabar_bricks cinnabar_slab cinnabar_stairs cinnabar_wall coal_block coal_ore cobbled_deepslate
+            cobbled_deepslate_slab cobbled_deepslate_stairs cobbled_deepslate_wall cobblestone cobblestone_slab
+            cobblestone_stairs cobblestone_wall copper_ore cracked_deepslate_bricks cracked_deepslate_tiles
+            cracked_nether_bricks cracked_polished_blackstone_bricks cracked_stone_bricks creaking_heart crimson_nylium
+            crying_obsidian cut_red_sandstone cut_red_sandstone_slab cut_sandstone cut_sandstone_slab cyan_concrete
+            cyan_concrete_slab cyan_concrete_stairs cyan_glazed_terracotta cyan_terracotta dark_prismarine
+            dark_prismarine_slab dark_prismarine_stairs dead_brain_coral dead_brain_coral_block dead_brain_coral_fan
+            dead_brain_coral_wall_fan dead_bubble_coral dead_bubble_coral_block dead_bubble_coral_fan
+            dead_bubble_coral_wall_fan dead_fire_coral dead_fire_coral_block dead_fire_coral_fan dead_fire_coral_wall_fan
+            dead_horn_coral dead_horn_coral_block dead_horn_coral_fan dead_horn_coral_wall_fan dead_tube_coral
+            dead_tube_coral_block dead_tube_coral_fan dead_tube_coral_wall_fan deepslate deepslate_brick_slab
+            deepslate_brick_stairs deepslate_brick_wall deepslate_bricks deepslate_coal_ore deepslate_copper_ore
+            deepslate_diamond_ore deepslate_emerald_ore deepslate_gold_ore deepslate_iron_ore deepslate_lapis_ore
+            deepslate_redstone_ore deepslate_tile_slab deepslate_tile_stairs deepslate_tile_wall deepslate_tiles
+            diamond_ore diorite diorite_slab diorite_stairs diorite_wall dispenser dripstone_block dropper emerald_ore
+            enchanting_table end_portal_frame end_stone end_stone_brick_slab end_stone_brick_stairs end_stone_brick_wall
+            end_stone_bricks ender_chest fire_coral_block furnace gilded_blackstone gold_ore granite granite_slab
+            granite_stairs granite_wall gray_concrete gray_concrete_slab gray_concrete_stairs gray_glazed_terracotta
+            gray_terracotta green_concrete green_concrete_slab green_concrete_stairs green_glazed_terracotta
+            green_terracotta horn_coral_block iron_ore lapis_ore light_blue_concrete light_blue_concrete_slab
+            light_blue_concrete_stairs light_blue_glazed_terracotta light_blue_terracotta light_gray_concrete
+            light_gray_concrete_slab light_gray_concrete_stairs light_gray_glazed_terracotta light_gray_terracotta
+            lime_concrete lime_concrete_slab lime_concrete_stairs lime_glazed_terracotta lime_terracotta magenta_concrete
+            magenta_concrete_slab magenta_concrete_stairs magenta_glazed_terracotta magenta_terracotta magma_block
+            mossy_cobblestone mossy_cobblestone_slab mossy_cobblestone_stairs mossy_cobblestone_wall mossy_stone_brick_slab
+            mossy_stone_brick_stairs mossy_stone_brick_wall mossy_stone_bricks mud_brick_slab mud_brick_stairs
+            mud_brick_wall mud_bricks nether_brick_fence nether_brick_slab nether_brick_stairs nether_brick_wall
+            nether_bricks nether_gold_ore nether_quartz_ore netherrack observer obsidian orange_concrete
+            orange_concrete_slab orange_concrete_stairs orange_glazed_terracotta orange_terracotta petrified_oak_slab
+            pink_concrete pink_concrete_slab pink_concrete_stairs pink_glazed_terracotta pink_terracotta pointed_dripstone
+            polished_andesite polished_andesite_slab polished_andesite_stairs polished_basalt polished_blackstone
+            polished_blackstone_brick_slab polished_blackstone_brick_stairs polished_blackstone_brick_wall
+            polished_blackstone_bricks polished_blackstone_pressure_plate polished_blackstone_slab
+            polished_blackstone_stairs polished_blackstone_wall polished_cinnabar polished_cinnabar_slab
+            polished_cinnabar_stairs polished_cinnabar_wall polished_deepslate polished_deepslate_slab
+            polished_deepslate_stairs polished_deepslate_wall polished_diorite polished_diorite_slab
+            polished_diorite_stairs polished_granite polished_granite_slab polished_granite_stairs polished_sulfur
+            polished_sulfur_slab polished_sulfur_stairs polished_sulfur_wall polished_tuff polished_tuff_slab
+            polished_tuff_stairs polished_tuff_wall potent_sulfur prismarine prismarine_brick_slab prismarine_brick_stairs
+            prismarine_bricks prismarine_slab prismarine_stairs prismarine_wall purple_concrete purple_concrete_slab
+            purple_concrete_stairs purple_glazed_terracotta purple_terracotta purpur_block purpur_pillar purpur_slab
+            purpur_stairs quartz_block quartz_bricks quartz_pillar quartz_slab quartz_stairs raw_copper_block
+            raw_gold_block raw_iron_block red_concrete red_concrete_slab red_concrete_stairs red_glazed_terracotta
+            red_nether_brick_slab red_nether_brick_stairs red_nether_brick_wall red_nether_bricks red_sandstone
+            red_sandstone_slab red_sandstone_stairs red_sandstone_wall red_terracotta redstone_ore reinforced_deepslate
+            resin_block resin_brick_slab resin_brick_stairs resin_brick_wall resin_bricks respawn_anchor sandstone
+            sandstone_slab sandstone_stairs sandstone_wall smoker smooth_basalt smooth_quartz smooth_quartz_slab
+            smooth_quartz_stairs smooth_red_sandstone smooth_red_sandstone_slab smooth_red_sandstone_stairs
+            smooth_sandstone smooth_sandstone_slab smooth_sandstone_stairs smooth_stone smooth_stone_slab spawner stone
+            stone_brick_slab stone_brick_stairs stone_brick_wall stone_bricks stone_pressure_plate stone_slab stone_stairs
+            stonecutter sulfur sulfur_brick_slab sulfur_brick_stairs sulfur_brick_wall sulfur_bricks sulfur_slab
+            sulfur_spike sulfur_stairs sulfur_wall terracotta trial_spawner tube_coral_block tuff tuff_brick_slab
+            tuff_brick_stairs tuff_brick_wall tuff_bricks tuff_slab tuff_stairs tuff_wall vault warped_nylium
+            white_concrete white_concrete_slab white_concrete_stairs white_glazed_terracotta white_terracotta
+            yellow_concrete yellow_concrete_slab yellow_concrete_stairs yellow_glazed_terracotta yellow_terracotta"),
+        ("minecraft:block.note_block.bass", "
+            acacia_door acacia_fence acacia_fence_gate acacia_hanging_sign acacia_log acacia_planks acacia_pressure_plate
+            acacia_shelf acacia_sign acacia_slab acacia_stairs acacia_trapdoor acacia_wall_hanging_sign acacia_wall_sign
+            acacia_wood bamboo_block bamboo_door bamboo_fence bamboo_fence_gate bamboo_hanging_sign bamboo_mosaic
+            bamboo_mosaic_slab bamboo_mosaic_stairs bamboo_planks bamboo_pressure_plate bamboo_shelf bamboo_sign
+            bamboo_slab bamboo_stairs bamboo_trapdoor bamboo_wall_hanging_sign bamboo_wall_sign barrel bee_nest beehive
+            birch_door birch_fence birch_fence_gate birch_hanging_sign birch_log birch_planks birch_pressure_plate
+            birch_shelf birch_sign birch_slab birch_stairs birch_trapdoor birch_wall_hanging_sign birch_wall_sign
+            birch_wood black_banner black_wall_banner blue_banner blue_wall_banner bookshelf brown_banner
+            brown_mushroom_block brown_wall_banner campfire cartography_table cherry_door cherry_fence cherry_fence_gate
+            cherry_hanging_sign cherry_log cherry_planks cherry_pressure_plate cherry_shelf cherry_sign cherry_slab
+            cherry_stairs cherry_trapdoor cherry_wall_hanging_sign cherry_wall_sign cherry_wood chest chiseled_bookshelf
+            composter crafting_table crimson_door crimson_fence crimson_fence_gate crimson_hanging_sign crimson_hyphae
+            crimson_planks crimson_pressure_plate crimson_shelf crimson_sign crimson_slab crimson_stairs crimson_stem
+            crimson_trapdoor crimson_wall_hanging_sign crimson_wall_sign cyan_banner cyan_wall_banner dark_oak_door
+            dark_oak_fence dark_oak_fence_gate dark_oak_hanging_sign dark_oak_log dark_oak_planks dark_oak_pressure_plate
+            dark_oak_shelf dark_oak_sign dark_oak_slab dark_oak_stairs dark_oak_trapdoor dark_oak_wall_hanging_sign
+            dark_oak_wall_sign dark_oak_wood daylight_detector fletching_table gray_banner gray_wall_banner green_banner
+            green_wall_banner jukebox jungle_door jungle_fence jungle_fence_gate jungle_hanging_sign jungle_log
+            jungle_planks jungle_pressure_plate jungle_shelf jungle_sign jungle_slab jungle_stairs jungle_trapdoor
+            jungle_wall_hanging_sign jungle_wall_sign jungle_wood lectern light_blue_banner light_blue_wall_banner
+            light_gray_banner light_gray_wall_banner lime_banner lime_wall_banner loom magenta_banner magenta_wall_banner
+            mangrove_door mangrove_fence mangrove_fence_gate mangrove_hanging_sign mangrove_log mangrove_planks
+            mangrove_pressure_plate mangrove_roots mangrove_shelf mangrove_sign mangrove_slab mangrove_stairs
+            mangrove_trapdoor mangrove_wall_hanging_sign mangrove_wall_sign mangrove_wood mushroom_stem note_block oak_door
+            oak_fence oak_fence_gate oak_hanging_sign oak_log oak_planks oak_pressure_plate oak_shelf oak_sign oak_slab
+            oak_stairs oak_trapdoor oak_wall_hanging_sign oak_wall_sign oak_wood orange_banner orange_wall_banner
+            pale_oak_door pale_oak_fence pale_oak_fence_gate pale_oak_hanging_sign pale_oak_log pale_oak_planks
+            pale_oak_pressure_plate pale_oak_shelf pale_oak_sign pale_oak_slab pale_oak_stairs pale_oak_trapdoor
+            pale_oak_wall_hanging_sign pale_oak_wall_sign pale_oak_wood pink_banner pink_wall_banner poplar_door
+            poplar_fence poplar_fence_gate poplar_hanging_sign poplar_log poplar_planks poplar_pressure_plate poplar_shelf
+            poplar_sign poplar_slab poplar_stairs poplar_trapdoor poplar_wall_hanging_sign poplar_wall_sign poplar_wood
+            purple_banner purple_wall_banner red_banner red_mushroom_block red_wall_banner smithing_table soul_campfire
+            spruce_door spruce_fence spruce_fence_gate spruce_hanging_sign spruce_log spruce_planks spruce_pressure_plate
+            spruce_shelf spruce_sign spruce_slab spruce_stairs spruce_trapdoor spruce_wall_hanging_sign spruce_wall_sign
+            spruce_wood stripped_acacia_log stripped_acacia_wood stripped_bamboo_block stripped_birch_log
+            stripped_birch_wood stripped_cherry_log stripped_cherry_wood stripped_crimson_hyphae stripped_crimson_stem
+            stripped_dark_oak_log stripped_dark_oak_wood stripped_jungle_log stripped_jungle_wood stripped_mangrove_log
+            stripped_mangrove_wood stripped_oak_log stripped_oak_wood stripped_pale_oak_log stripped_pale_oak_wood
+            stripped_poplar_log stripped_poplar_wood stripped_spruce_log stripped_spruce_wood stripped_warped_hyphae
+            stripped_warped_stem trapped_chest warped_door warped_fence warped_fence_gate warped_hanging_sign warped_hyphae
+            warped_planks warped_pressure_plate warped_shelf warped_sign warped_slab warped_stairs warped_stem
+            warped_trapdoor warped_wall_hanging_sign warped_wall_sign white_banner white_wall_banner yellow_banner
+            yellow_wall_banner"),
+        ("minecraft:block.note_block.bell", "
+            gold_block"),
+        ("minecraft:block.note_block.bit", "
+            air cave_air emerald_block void_air"),
+        ("minecraft:block.note_block.chime", "
+            packed_ice"),
+        ("minecraft:block.note_block.cow_bell", "
+            soul_sand"),
+        ("minecraft:block.note_block.didgeridoo", "
+            pumpkin"),
+        ("minecraft:block.note_block.flute", "
+            clay"),
+        ("minecraft:block.note_block.guitar", "
+            black_wool black_wool_slab black_wool_stairs blue_wool blue_wool_slab blue_wool_stairs brown_wool
+            brown_wool_slab brown_wool_stairs cyan_wool cyan_wool_slab cyan_wool_stairs gray_wool gray_wool_slab
+            gray_wool_stairs green_wool green_wool_slab green_wool_stairs light_blue_wool light_blue_wool_slab
+            light_blue_wool_stairs light_gray_wool light_gray_wool_slab light_gray_wool_stairs lime_wool lime_wool_slab
+            lime_wool_stairs magenta_wool magenta_wool_slab magenta_wool_stairs orange_wool orange_wool_slab
+            orange_wool_stairs pink_wool pink_wool_slab pink_wool_stairs purple_wool purple_wool_slab purple_wool_stairs
+            red_wool red_wool_slab red_wool_stairs white_wool white_wool_slab white_wool_stairs yellow_wool
+            yellow_wool_slab yellow_wool_stairs"),
+        ("minecraft:block.note_block.hat", "
+            beacon black_stained_glass black_stained_glass_pane blue_stained_glass blue_stained_glass_pane
+            brown_stained_glass brown_stained_glass_pane conduit cyan_stained_glass cyan_stained_glass_pane glass
+            glass_pane gray_stained_glass gray_stained_glass_pane green_stained_glass green_stained_glass_pane
+            light_blue_stained_glass light_blue_stained_glass_pane light_gray_stained_glass light_gray_stained_glass_pane
+            lime_stained_glass lime_stained_glass_pane magenta_stained_glass magenta_stained_glass_pane
+            orange_stained_glass orange_stained_glass_pane pink_stained_glass pink_stained_glass_pane purple_stained_glass
+            purple_stained_glass_pane red_stained_glass red_stained_glass_pane sea_lantern tinted_glass white_stained_glass
+            white_stained_glass_pane yellow_stained_glass yellow_stained_glass_pane"),
+        ("minecraft:block.note_block.imitate.creeper", "
+            creeper_head"),
+        ("minecraft:block.note_block.imitate.ender_dragon", "
+            dragon_head"),
+        ("minecraft:block.note_block.imitate.piglin", "
+            piglin_head"),
+        ("minecraft:block.note_block.imitate.skeleton", "
+            skeleton_skull"),
+        ("minecraft:block.note_block.imitate.wither_skeleton", "
+            wither_skeleton_skull"),
+        ("minecraft:block.note_block.imitate.zombie", "
+            zombie_head"),
+        ("minecraft:block.note_block.iron_xylophone", "
+            iron_block"),
+        ("minecraft:block.note_block.pling", "
+            glowstone"),
+        ("minecraft:block.note_block.snare", "
+            black_concrete_powder blue_concrete_powder brown_concrete_powder cyan_concrete_powder gravel
+            gray_concrete_powder green_concrete_powder heavy_core light_blue_concrete_powder light_gray_concrete_powder
+            lime_concrete_powder magenta_concrete_powder orange_concrete_powder pink_concrete_powder purple_concrete_powder
+            red_concrete_powder red_sand sand suspicious_gravel suspicious_sand white_concrete_powder
+            yellow_concrete_powder"),
+        ("minecraft:block.note_block.trumpet", "
+            chiseled_copper copper_block cut_copper cut_copper_slab cut_copper_stairs waxed_chiseled_copper
+            waxed_copper_block waxed_cut_copper waxed_cut_copper_slab waxed_cut_copper_stairs"),
+        ("minecraft:block.note_block.trumpet_exposed", "
+            exposed_chiseled_copper exposed_copper exposed_cut_copper exposed_cut_copper_slab exposed_cut_copper_stairs
+            waxed_exposed_chiseled_copper waxed_exposed_copper waxed_exposed_cut_copper waxed_exposed_cut_copper_slab
+            waxed_exposed_cut_copper_stairs"),
+        ("minecraft:block.note_block.trumpet_oxidized", "
+            oxidized_chiseled_copper oxidized_copper oxidized_cut_copper oxidized_cut_copper_slab
+            oxidized_cut_copper_stairs waxed_oxidized_chiseled_copper waxed_oxidized_copper waxed_oxidized_cut_copper
+            waxed_oxidized_cut_copper_slab waxed_oxidized_cut_copper_stairs"),
+        ("minecraft:block.note_block.trumpet_weathered", "
+            waxed_weathered_chiseled_copper waxed_weathered_copper waxed_weathered_cut_copper
+            waxed_weathered_cut_copper_slab waxed_weathered_cut_copper_stairs weathered_chiseled_copper weathered_copper
+            weathered_cut_copper weathered_cut_copper_slab weathered_cut_copper_stairs"),
+        ("minecraft:block.note_block.xylophone", "
+            bone_block"),
+    ];
+    let sounds = SOUNDS.get_or_init(|| {
+        let mut sounds = HashMap::new();
+        for &(sound, names) in GROUPS {
+            for name in names.split_ascii_whitespace() {
+                sounds.insert(name, sound);
+            }
+        }
+        sounds
+    });
+    sounds.get(id).copied().unwrap_or("minecraft:block.note_block.harp")
+}
+
+/// Fallback for levels where a placement preview is unavailable (parked or unloaded).
+/// Use the vanilla table and CobblemonBlocks declarations, including copied stair and log properties.
+fn shelf_instrument(id: &str) -> &'static str {
+    if let Some(name) = id.strip_prefix("minecraft:") {
+        return vanilla_shelf_instrument(name);
+    }
+    match id {
+        "cobblemon:hearty_grain_bale"
+            => "minecraft:block.note_block.banjo",
+        "cobblemon:black_tumblestone_block" | "cobblemon:black_tumblestone_brick_slab"
+        | "cobblemon:black_tumblestone_brick_wall" | "cobblemon:black_tumblestone_bricks"
+        | "cobblemon:chiseled_black_tumblestone_bricks" | "cobblemon:chiseled_polished_black_tumblestone"
+        | "cobblemon:chiseled_polished_sky_tumblestone" | "cobblemon:chiseled_polished_tumblestone"
+        | "cobblemon:chiseled_sky_tumblestone_bricks" | "cobblemon:chiseled_tumblestone_bricks"
+        | "cobblemon:dripstone_moon_stone_ore" | "cobblemon:nether_fire_stone_ore"
+        | "cobblemon:polished_black_tumblestone" | "cobblemon:polished_black_tumblestone_slab"
+        | "cobblemon:polished_black_tumblestone_wall" | "cobblemon:polished_sky_tumblestone"
+        | "cobblemon:polished_sky_tumblestone_slab" | "cobblemon:polished_sky_tumblestone_wall"
+        | "cobblemon:polished_tumblestone" | "cobblemon:polished_tumblestone_slab" | "cobblemon:polished_tumblestone_wall"
+        | "cobblemon:sky_tumblestone_block" | "cobblemon:sky_tumblestone_brick_slab"
+        | "cobblemon:sky_tumblestone_brick_wall" | "cobblemon:sky_tumblestone_bricks"
+        | "cobblemon:smooth_black_tumblestone" | "cobblemon:smooth_black_tumblestone_slab"
+        | "cobblemon:smooth_sky_tumblestone" | "cobblemon:smooth_sky_tumblestone_slab" | "cobblemon:smooth_tumblestone"
+        | "cobblemon:smooth_tumblestone_slab" | "cobblemon:terracotta_sun_stone_ore" | "cobblemon:tumblestone_block"
+        | "cobblemon:tumblestone_brick_slab" | "cobblemon:tumblestone_brick_wall" | "cobblemon:tumblestone_bricks"
+            => "minecraft:block.note_block.basedrum",
+        "cobblemon:apricorn_door" | "cobblemon:apricorn_fence" | "cobblemon:apricorn_log" | "cobblemon:apricorn_planks"
+        | "cobblemon:apricorn_slab" | "cobblemon:apricorn_stairs" | "cobblemon:apricorn_trapdoor"
+        | "cobblemon:apricorn_wood" | "cobblemon:disc_shelf" | "cobblemon:lectern" | "cobblemon:saccharine_door"
+        | "cobblemon:saccharine_fence" | "cobblemon:saccharine_fence_gate" | "cobblemon:saccharine_log"
+        | "cobblemon:saccharine_log_slathered" | "cobblemon:saccharine_planks" | "cobblemon:saccharine_pressure_plate"
+        | "cobblemon:saccharine_slab" | "cobblemon:saccharine_stairs" | "cobblemon:saccharine_trapdoor"
+        | "cobblemon:saccharine_wood" | "cobblemon:stripped_apricorn_log" | "cobblemon:stripped_apricorn_wood"
+        | "cobblemon:stripped_saccharine_log" | "cobblemon:stripped_saccharine_wood"
+            => "minecraft:block.note_block.bass",
+        "cobblemon:dawn_stone_block" | "cobblemon:dusk_stone_block" | "cobblemon:fire_stone_block"
+        | "cobblemon:ice_stone_block" | "cobblemon:leaf_stone_block" | "cobblemon:moon_stone_block"
+        | "cobblemon:shiny_stone_block" | "cobblemon:sun_stone_block" | "cobblemon:thunder_stone_block"
+        | "cobblemon:water_stone_block"
+            => "minecraft:block.note_block.bit",
+        _ => "minecraft:block.note_block.harp",
+    }
+}
+
+#[test]
+fn shelf_uses_the_instrument_below_it() {
+    assert_eq!(shelf_instrument("minecraft:air"), "minecraft:block.note_block.bit");
+    assert_eq!(shelf_instrument("minecraft:oxidized_copper"), "minecraft:block.note_block.trumpet_oxidized");
+    assert_eq!(shelf_instrument("minecraft:black_stained_glass"), "minecraft:block.note_block.hat");
+    assert_eq!(shelf_instrument("minecraft:dragon_head"), "minecraft:block.note_block.imitate.ender_dragon");
+    assert_eq!(shelf_instrument("cobblemon:apricorn_stairs"), "minecraft:block.note_block.bass");
+    assert_eq!(shelf_instrument("minecraft:gold_block"), "minecraft:block.note_block.bell");
+    assert_eq!(shelf_instrument("cobblemon:saccharine_planks"), "minecraft:block.note_block.bass");
+    assert_eq!(shelf_instrument("cobblemon:nether_fire_stone_ore"), "minecraft:block.note_block.basedrum");
+    assert_eq!(shelf_instrument("other:gold_block"), "minecraft:block.note_block.harp");
+}
+
+// The real note block sits one block above the shelf. Previewing a note block
+// at the shelf instead queries the block below it without placing or updating anything.
+// Head instruments only work above notes, so also probe below a possible head.
+// shortcut: engine-blocked: a parked level cannot preview placement and custom_head
+// sounds require the head's own data. The SDK does not expose BlockState.instrument.
+fn other_mod_sound(host: &mut dyn ServerHost, level: LevelRef, [x, y, z]: [i32; 3], original: mod_api::BlockState) -> Option<String> {
+    if level.block_state(&*host, [x, y - 2, z])? != original { return None; }
+    let note = host.block_key("minecraft:note_block")?;
+    let mut preview = |height| {
+        let pos = mod_api::BlockPos::new(x, height, z);
+        let ctx = mod_api::PlacementContext::new(pos, mod_api::Direction::Up, None);
+        let state = level.state_for_placement(host, note, &ctx).ok()??;
+        let text = host.block_state_string(state)?;
+        Some(prop(&text, "instrument"))
+    };
+    let name = preview(y - 1)?;
+    if name == "harp" {
+        if let Some(sound) = preview(y - 3).and_then(|head| head_sound(&head)) {
+            return Some(sound);
+        }
+    }
+    if !mod_api::NoteInstrument::ALL.iter().any(|instrument| instrument.name() == name) { return None; }
+    Some(format!("minecraft:block.note_block.{name}"))
+}
+
+fn head_sound(name: &str) -> Option<String> {
+    let mob = match name {
+        "dragon" => "ender_dragon",
+        "zombie" | "skeleton" | "creeper" | "wither_skeleton" | "piglin" => name,
+        _ => return None,
+    };
+    Some(format!("minecraft:block.note_block.imitate.{mob}"))
+}
+
+#[test]
+fn shelf_preview_does_not_use_the_block_under_a_head() {
+    assert_eq!(head_sound("dragon").as_deref(), Some("minecraft:block.note_block.imitate.ender_dragon"));
+    assert_eq!(head_sound("piglin").as_deref(), Some("minecraft:block.note_block.imitate.piglin"));
+    assert!(head_sound("bell").is_none());
+    assert!(head_sound("custom_head").is_none());
 }
 
 /// NoteBlockMixin: a note block on top of a disc shelf plays the shelf's chord (NOTE_SLOT_TO_SEMITONE, an octave
 /// up with slot 1 filled, down with slot 12) and not its own note. The sounds play in the server tick.
-// shortcut: engine-blocked: the instrument is the bit when the block under the shelf is air, else the harp, as no
-// Host call reads a block's NoteBlockInstrument (BlockState.instrument); upgrade when one does.
 pub fn note_block_play(level: &dyn LevelHost, ev: &mut NoteBlockPlayEvent<'_>) -> Flow {
     let pos = [ev.pos.x, ev.pos.y, ev.pos.z];
     let shelf = [pos[0], pos[1] - 1, pos[2]];
@@ -647,29 +955,29 @@ pub fn note_block_play(level: &dyn LevelHost, ev: &mut NoteBlockPlayEvent<'_>) -
     }
     let dim = ev.dimension.key().id().to_owned();
     let filled = SHELVES.lock().unwrap().as_ref().and_then(|m| m.get(&(dim.clone(), shelf)).copied()).unwrap_or(0);
-    let below = level.block_state([pos[0], pos[1] - 2, pos[2]]).and_then(|s| level.state_block(s));
-    let sound = if matches!(below, None | Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")) {
-        "minecraft:block.note_block.bit"
-    } else {
-        "minecraft:block.note_block.harp"
-    };
+    let below = level.block_state([pos[0], pos[1] - 2, pos[2]]);
+    let id = below.and_then(|s| level.state_block(s)).unwrap_or("minecraft:air");
+    let sound = shelf_instrument(id);
+    let preview = below.filter(|_| !id.starts_with("minecraft:") && !id.starts_with("cobblemon:"));
     let mut p = PULSES.lock().unwrap();
     // lastNotePulseTick: once per shelf per tick.
-    if !p.iter().any(|(d, at, _, _)| *d == dim && *at == pos) {
-        p.push((dim, pos, sound, filled));
+    if !p.iter().any(|(d, at, _, _, _)| *d == dim && *at == pos) {
+        p.push((dim, pos, sound, filled, preview));
     }
     ev.cancelled = true;
     Flow::Cancel
 }
 
-/// Slot → semitone (C = 0).
+/// Slot â†’ semitone (C = 0).
 const NOTE_SLOTS: [(usize, i32); 12] = [(0, 5), (2, 4), (4, 3), (6, 2), (8, 1), (10, 0), (3, 11), (5, 10), (7, 9), (9, 8), (11, 7), (13, 6)];
 
 /// Server tick: the queued shelf chords.
 pub fn tick(host: &mut dyn ServerHost) {
     let pulses = std::mem::take(&mut *PULSES.lock().unwrap());
-    for (dim, pos, sound, filled) in pulses {
+    for (dim, pos, sound, filled, preview) in pulses {
         let Some(level) = host.level(&dim) else { continue };
+        let resolved = preview.and_then(|state| other_mod_sound(host, level, pos, state));
+        let sound = resolved.as_deref().unwrap_or(sound);
         let (up, down) = (filled & (1 << 1) != 0, filled & (1 << 12) != 0);
         let shift = match (up, down) {
             (true, false) => 12,
@@ -699,7 +1007,7 @@ fn pokedex_colour(id: &str) -> Option<&'static str> {
 impl BlockPart for LecternBlock {
     /// getStateForPlacement: facing the placer, not lit.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        Some(level.state_with_property(ev.state, "facing", opposite(looking(ev.context.yaw))).and_then(|s| level.state_with_property(s, "emit_light", "false")))
+        Some(level.state_with_property(ev.state, "facing", opposite(looking(crate::blocks::placement_yaw(ev.context.source)))).and_then(|s| level.state_with_property(s, "emit_light", "false")))
     }
 
     /// useWithoutItem: with a Pokédex on it, crouching takes it back (the vanilla lectern returns), otherwise its
@@ -778,11 +1086,12 @@ impl BlockEntityPart for LecternEntity {
     }
 
     /// LecternBlockEntityRenderer: the book lying open on the slope.
-    // shortcut: engine-blocked: the Pokédex's own item model, not its "flat_off" lectern model, as a block entity
-    // draw can only submit an ItemStack's own model (no draw by item model id); upgrade when it can.
     fn block_entity_submit(&self, host: &dyn ClientHost, ev: &mut BlockEntitySubmitEvent<'_>) {
-        let Some(Some(stack)) = view(host, &ev.entity.nbt).into_iter().next() else { return };
+        let Some(Some(mut stack)) = view(host, &ev.entity.nbt).into_iter().next() else { return };
         let state = host.block_state_string(ev.state).unwrap_or_default();
+        if pokedex_colour(&stack.item().id(host)).is_some() {
+            select_display_model(&mut stack, lectern_variant(&state));
+        }
         let y = y_rot(&prop(&state, "facing"));
         let d = &mut *ev.draw;
         d.push();
@@ -796,6 +1105,34 @@ impl BlockEntityPart for LecternEntity {
 }
 
 struct PokedexOnLectern;
+
+#[cfg(test)]
+#[test]
+fn lectern_and_display_case_models_keep_inventory_fallbacks() {
+    let check = |raw: &str, item: &str, variants: &[(&str, &str)]| {
+        let data: serde_json::Value = serde_json::from_str(raw).unwrap();
+        let selector = &data["model"];
+        assert_eq!(selector["property"], "minecraft:custom_model_data");
+        assert_eq!(selector["index"], 0);
+        assert_eq!(selector["fallback"]["model"], format!("cobblemon:item/{item}"));
+        for &(key, suffix) in variants {
+            let case = selector["cases"].as_array().unwrap().iter().find(|c| c["when"] == key).unwrap();
+            assert_eq!(case["model"]["model"], format!("cobblemon:item/{item}{suffix}"));
+        }
+    };
+    let variants = [
+        (lectern_variant("cobblemon:lectern[facing=east,emit_light=false]"), "_model_flat_off"),
+        (lectern_variant("cobblemon:lectern[emit_light=true,facing=south]"), "_model_flat"),
+    ];
+    macro_rules! dex {
+        ($($color:literal),+) => { $(
+            check(include_str!(concat!("../../assets/cobblemon/items/pokedex_", $color, ".json")),
+                  concat!("pokedex_", $color), &variants);
+        )+ };
+    }
+    dex!("black", "blue", "green", "pink", "red", "white", "yellow");
+    check(include_str!("../../assets/cobblemon/items/relic_coin_pouch.json"), "relic_coin_pouch", &[("cobblemon:case", "_case")]);
+}
 
 #[mod_api::horizon_part]
 impl ItemPart for PokedexOnLectern {
@@ -867,7 +1204,6 @@ fn viewers(host: &mut dyn ServerHost, ev: &mut BlockEntityTickEvent<'_>) {
 
 /// getInRangeViewerCount's filter: the player's box within 5 blocks of the lectern and isPlayerLookingAt (the
 /// block ray along its view out to its block interaction range ends on the lectern).
-// shortcut: engine-blocked: the ray ignores fluids (ClipContext.Fluid.ANY upstream), as ClipFluid has only None.
 fn looks_at(host: &dyn ServerHost, level: LevelRef, player: PlayerRef, pos: [i32; 3]) -> bool {
     let e = player.entity();
     let Some([lo, hi]) = e.bounding_box(host) else { return false };
@@ -877,7 +1213,7 @@ fn looks_at(host: &dyn ServerHost, level: LevelRef, player: PlayerRef, pos: [i32
     let (Some(eye), Some(dir)) = (e.eye_position(host), e.view_vector(host)) else { return false };
     let range = host.living(e).and_then(|l| l.attribute_value(host, "minecraft:block_interaction_range")).unwrap_or(4.5);
     let end: [f64; 3] = std::array::from_fn(|i| eye[i] + dir[i] * range);
-    level.clip(host, eye, end, mod_api::ClipBlock::Outline, mod_api::ClipFluid::None).is_some_and(|h| h.block == pos)
+    level.clip(host, eye, end, mod_api::ClipBlock::Outline, mod_api::ClipFluid::Any).is_some_and(|h| h.block == pos)
 }
 
 pub struct LecternCloseHandler;
@@ -929,4 +1265,90 @@ pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
     out.push(("items::display::SHELVES", SHELVES.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
     out.push(("items::display::PULSES", PULSES.lock().map_or(0, |g| g.len())));
     out.push(("items::display::VIEWERS", VIEWERS.lock().map_or(0, |g| g.len())));
+}
+
+static FLAT: std::sync::LazyLock<Mutex<HashMap<String, bool>>> = std::sync::LazyLock::new(Default::default);
+
+pub(crate) fn reset_models() { FLAT.lock().unwrap().clear(); }
+
+fn generated_parent(id: &str, read: impl Fn(&str, &str) -> Option<serde_json::Value>) -> Option<bool> {
+    let item = read("items", id)?;
+    // Classify a dynamic model only when every possible choice agrees. FLAT caches
+    // the answer per id, so a stack-dependent guess would affect unrelated stacks.
+    let mut budget = 64;
+    branch_flat(&item["model"], &read, &mut budget)
+}
+
+fn branch_flat(model: &serde_json::Value, read: &impl Fn(&str, &str) -> Option<serde_json::Value>, budget: &mut usize) -> Option<bool> {
+    *budget = budget.checked_sub(1)?;
+    let ty = model["type"].as_str()?;
+    match ty.strip_prefix("minecraft:").unwrap_or(ty) {
+        "condition" => {
+            let flat = branch_flat(&model["on_true"], read, budget)?;
+            return (flat == branch_flat(&model["on_false"], read, budget)?).then_some(flat);
+        }
+        kind @ ("select" | "range_dispatch") => {
+            let flat = branch_flat(&model["fallback"], read, budget)?;
+            let field = if kind == "select" { "cases" } else { "entries" };
+            for branch in model[field].as_array()? {
+                if flat != branch_flat(&branch["model"], read, budget)? { return None; }
+            }
+            return Some(flat);
+        }
+        "model" => {}
+        _ => return None,
+    }
+    let mut path = model["model"].as_str()?.to_owned();
+    for _ in 0..16 {
+        match path.strip_prefix("minecraft:").unwrap_or(&path) {
+            "item/generated" | "builtin/generated" => return Some(true),
+            "block/block" => return Some(false),
+            _ => {}
+        }
+        *budget = budget.checked_sub(1)?;
+        let json = read("models", &path)?;
+        if json.get("elements").is_some() { return Some(false); }
+        path = json["parent"].as_str()?.to_owned();
+    }
+    None
+}
+
+fn flat_block_item(host: &dyn ClientHost, id: &str) -> bool {
+    if let Some(v) = FLAT.lock().unwrap().get(id) { return *v; }
+    let flat = generated_parent(id, |dir, key| {
+        let (ns, path) = key.split_once(':').unwrap_or(("minecraft", key));
+        let at = mod_api::Identifier::from_parts(ns, &format!("{dir}/{path}.json")).ok()?;
+        serde_json::from_slice(&host.resource(mod_api::PackType::ClientResources, &at)?).ok()
+    }).unwrap_or(false);
+    FLAT.lock().unwrap().insert(id.to_string(), flat);
+    flat
+}
+
+#[test]
+fn display_flat_and_solid_models() {
+    let read = |dir: &str, key: &str| match dir {
+        "items" => Some(serde_json::json!({"model":{"type":"minecraft:model","model":key}})),
+        _ if key == "door" => serde_json::from_str(include_str!("../../assets/cobblemon/models/item/apricorn_door.json")).ok(),
+        _ if key == "stone" => Some(serde_json::json!({"elements":[{}]})),
+        _ => Some(serde_json::json!({"parent":key})),
+    };
+    assert_eq!(generated_parent("door", read), Some(true));
+    assert_eq!(generated_parent("stone", read), Some(false));
+    assert_eq!(generated_parent("cycle", read), None);
+}
+
+#[test]
+fn display_dynamic_models_require_unanimous_parents() {
+    use serde_json::json;
+    let flat = json!({"type":"minecraft:model","model":"minecraft:item/generated"});
+    let solid = json!({"type":"model","model":"block/block"});
+    let read = |_: &str, _: &str| None;
+    let mut model = json!({"type":"minecraft:select", "cases":[{"model":flat}], "fallback":{
+        "type":"condition","on_true":flat,"on_false":flat}});
+    assert_eq!(branch_flat(&model, &read, &mut 64), Some(true));
+    assert_eq!(branch_flat(&model, &read, &mut 2), None);
+    model["fallback"]["on_false"] = solid.clone();
+    assert_eq!(branch_flat(&model, &read, &mut 64), None);
+    let ranges = json!({"type":"range_dispatch","entries":[{"model":solid}],"fallback":solid});
+    assert_eq!(branch_flat(&ranges, &read, &mut 64), Some(false));
 }

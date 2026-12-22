@@ -14,130 +14,67 @@
   "parent": "cobblemon:agriculture/root_agriculture",
   "criteria": {
     "use_serious_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:serious_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_lonely_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:lonely_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_adamant_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:adamant_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_naughty_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:naughty_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_brave_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:brave_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_bold_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:bold_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_impish_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:impish_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_lax_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:lax_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_relaxed_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:relaxed_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_modest_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:modest_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_mild_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:mild_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_rash_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:rash_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_quiet_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:quiet_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_calm_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:calm_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_gentle_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:gentle_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_careful_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:careful_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_sassy_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:sassy_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_timid_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:timid_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_hasty_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:hasty_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_jolly_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:jolly_mint"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_naive_mint": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:naive_mint"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

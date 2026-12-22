@@ -4,8 +4,8 @@
 //! renderSpawnerVisuals: while held, the pool's species (DisplaySpecies) spin in the cage in turn, with smoke and
 //! flame inside it.
 //! shortcut: engine-blocked: the mimicked block's sound type (HabitatBlock.getSoundType) and break particles stay the
-//! template's: BlockPart::sound_type gets no Host (cannot read the block entity's MimicId) and there is no
-//! destroy-particles hook; upgrade when either exists.
+//! template's: sound_type_v2 supplies a LevelHost, but no BlockEntityRef for reading MimicId by position.
+//! block_break_effect adds an effect; it cannot suppress the template's destroy particles.
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -105,7 +105,7 @@ fn holding_habitat(host: &dyn ClientHost) -> bool {
         .is_some_and(|s| s.item().id(host) == BLOCK)
 }
 
-fn spawner_visuals(ev: &mut BlockEntitySubmitEvent<'_>) {
+fn spawner_visuals(host: &dyn ClientHost, ev: &mut BlockEntitySubmitEvent<'_>) {
     let species = display_species(&ev.entity.nbt);
     let mut spins = SPINS.lock().unwrap();
     let spins = spins.get_or_insert_default();
@@ -124,11 +124,9 @@ fn spawner_visuals(ev: &mut BlockEntitySubmitEvent<'_>) {
     let (base, hitbox) = crate::aspects::form(name, &[]).map_or((1.0, [0.5, 0.5]), |f| (f.base_scale, f.hitbox));
     // PokemonEntity.getDimensions: the form's hitbox at its scale.
     let scale = fitted_scale(hitbox[0] * base, hitbox[1] * base);
-    // shortcut: engine-blocked: the light is the block's own (or full), not LevelRenderer.getLightColor at the block
-    // above; BlockEntityDrawContext has no level-light read. Upgrade when it does.
     let light = d.light();
-    if light == 0 {
-        d.set_light(crate::FULL_BRIGHT);
+    if let Some(above) = super::adjacent_light(host, ev.pos, "up") {
+        d.set_light(above);
     }
     d.push();
     d.translate([0.5, VISUAL_Y_OFFSET + MODEL_Y_ADJUST + 0.4, 0.5]);
@@ -175,7 +173,7 @@ pub(crate) fn update_tag(ev: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compo
 
 pub(crate) fn submit(host: &dyn ClientHost, ev: &mut BlockEntitySubmitEvent<'_>) {
     if holding_habitat(host) {
-        spawner_visuals(ev);
+        spawner_visuals(host, ev);
         let text = host.block_state_string(ev.state).unwrap_or_default();
         let props: Vec<(String, String)> = text
             .trim_end_matches(']')

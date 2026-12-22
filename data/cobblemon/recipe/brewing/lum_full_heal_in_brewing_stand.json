@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "minecraft:glass_bottle"
+  },
+  "reagent": {
+    "item": "cobblemon:lum_berry"
+  },
+  "output": {
+    "id": "cobblemon:full_heal"
+  }
+}

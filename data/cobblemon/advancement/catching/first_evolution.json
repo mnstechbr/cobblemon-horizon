@@ -14,12 +14,7 @@
   },
   "criteria": {
     "evolve": {
-      "trigger": "cobblemon:pokemon_evolved",
-      "conditions": {
-        "species": "any",
-        "evolution": "any",
-        "times": 1
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "sends_telemetry_event": false

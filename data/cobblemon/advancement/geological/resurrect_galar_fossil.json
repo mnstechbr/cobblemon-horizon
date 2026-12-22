@@ -13,28 +13,16 @@
   "parent": "cobblemon:geological/resurrect_pokemon",
   "criteria": {
     "resurrected_dracozolt": {
-      "trigger": "cobblemon:resurrect_pokemon",
-      "conditions": {
-        "species": "cobblemon:dracozolt"
-      }
+      "trigger": "minecraft:impossible"
     },
     "resurrected_dracovish": {
-      "trigger": "cobblemon:resurrect_pokemon",
-      "conditions": {
-        "species": "cobblemon:dracovish"
-      }
+      "trigger": "minecraft:impossible"
     },
     "resurrected_arctozolt": {
-      "trigger": "cobblemon:resurrect_pokemon",
-      "conditions": {
-        "species": "cobblemon:arctozolt"
-      }
+      "trigger": "minecraft:impossible"
     },
     "resurrected_arctovish": {
-      "trigger": "cobblemon:resurrect_pokemon",
-      "conditions": {
-        "species": "cobblemon:arctovish"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

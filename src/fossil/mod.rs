@@ -553,41 +553,31 @@ fn create(s: &Structure) -> Option<Pokemon> {
     Some(p)
 }
 
-fn passable(host: &dyn ServerHost, level: LevelRef, p: [i32; 3]) -> bool {
-    level.block_state(host, p).and_then(|st| level.block_shape(host, st, p, mod_api::BlockShapeKind::Collision)).is_some_and(|b| b.is_empty())
+fn tank_offset(width: f64) -> i32 {
+    (width / 2.0).ceil() as i32 + 1
 }
 
-/// makeSuitableY, on whole blocks: up out of a wall onto the floor above, or down onto the floor below.
-/// shortcut: engine-blocked: the Pokémon is taken as one block in size and water is no floor for swimmers; use its hitbox when
-/// entity dimensions reach the port.
-fn suitable_y(host: &dyn ServerHost, level: LevelRef, p: [i32; 3]) -> Option<[i32; 3]> {
-    if !passable(host, level, p) {
-        (1..=15).map(|i| add(p, [0, i, 0])).find(|q| passable(host, level, *q) && !passable(host, level, add(*q, [0, -1, 0])))
-    } else {
-        (1..=15).find(|i| !passable(host, level, add(p, [0, -i, 0]))).map(|i| add(p, [0, 1 - i, 0]))
-    }
+#[test]
+fn fossil_exit_distance_rounds_half_the_actual_width_up() {
+    assert_eq!(tank_offset(0.5), 2);
+    assert_eq!(tank_offset(2.0), 2);
+    assert_eq!(tank_offset(2.01), 3);
+    assert_eq!(tank_offset(4.5), 4);
 }
 
-/// spawn: a wild Pokémon behind the machine, `dir` being the way out.
+/// FossilMultiblockStructure.spawn refreshes the standing dimensions before choosing a floor.
 fn spawn(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], dir: [i32; 3], p: &Pokemon) -> bool {
-    // ceil(width / 2) + 1 with a one-block width.
-    let ideal = add(pos, [dir[0] * 2, dir[1] * 2, dir[2] * 2]);
-    for i in 0..6 {
-        let n = i + 1;
-        let Some(at) = suitable_y(&*host, level, add(ideal, [dir[0] * n, dir[1] * n, dir[2] * n])) else { continue };
-        let where_ = [at[0] as f64 + 0.5, at[1] as f64, at[2] as f64 + 0.5];
-        return match level.spawn_mob(host, &format!("cobblemon:{}", p.species), where_, SpawnReason::Triggered) {
-            Some(e) => {
-                party::entity_save(host, e.id(), p);
-                true
-            }
-            None => {
-                eprintln!("[cobblemon] Couldn't spawn resurrected Pokémon for some reason");
-                false
-            }
-        };
-    }
-    false
+    let Some(form) = crate::aspects::form(&p.species, &p.all_aspects()) else { return false };
+    let scale = form.base_scale * p.effective_scale();
+    let size = [f64::from(form.hitbox[0] * scale), f64::from(form.hitbox[1] * scale)];
+    let Some(at) = crate::pasture::find_floor(host, level, pos, [dir[0], dir[2]],
+        tank_offset(size[0]), size, crate::ai::pokemon_profile(p)) else { return false };
+    let Some(e) = level.spawn_mob(host, &format!("cobblemon:{}", p.species), at, SpawnReason::Triggered) else {
+        eprintln!("[cobblemon] Couldn't spawn resurrected Pokémon for some reason");
+        return false;
+    };
+    party::entity_save(host, e.id(), p);
+    true
 }
 
 fn facing_out(host: &dyn ServerHost, level: LevelRef, tank: [i32; 3]) -> [i32; 3] {

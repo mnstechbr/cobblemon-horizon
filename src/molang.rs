@@ -237,7 +237,59 @@ pub fn random() -> f64 {
     (x >> 11) as f64 / (1u64 << 53) as f64
 }
 
+// BedrockAnimationAdapter uses BedrockK 1.1.20 parseExpression(), which
+// stops at the first non-continuation token. These pairs are the consumed
+// expression and the unconsumed tail of each affected 1.8.4 animation.
+// Only an exact match after strict parsing fails gets this behavior.
+const ANIMATION_PREFIXES: &[(&str, &str)] = &[
+    ("-2.4985+math.sin(q.anim_time*90*5-150)*2-1", ")+6*(math.sin(q.anim_time*90*5/2-90)*10"),
+    ("0+math.sin(q.anim_time*90*3-10)*1-1", ")+6*(math.sin(q.anim_time*90*3/2-90)*10"),
+    ("0+math.sin(q.anim_time*90*5-10)*1-1", ")+6*(math.sin(q.anim_time*90*6/2-90)*10"),
+    ("0.3933+math.sin(q.anim_time*90*3-150)*1-1", ")+6*(math.sin(q.anim_time*90*3/2-90)*10"),
+    ("math.sin(q.anim_time*90*2-150)*1-1", ")+6*(math.sin(q.anim_time*90*1-90)*5"),
+    ("math.sin(q.anim_time*90*3-10)*1-1", ")+6*(math.sin(q.anim_time*90*3/2-90)*10"),
+    ("math.sin(q.anim_time*90*3-150)*1-1", ")+6*(math.sin(q.anim_time*90*3/2-90)*10"),
+    ("math.sin(q.anim_time*90*4-150)*1-1", ")+6*(math.sin(q.anim_time*90*2-90)*10"),
+    ("math.sin(q.anim_time*90*4-210)*1-1", ")+6*(math.sin(q.anim_time*90*2-180)*-10"),
+    ("-math.clamp(math.sin(-q.anim_time*90*8+120)*20,-20,5)-math.clamp(math.sin(q.anim_time*90*8-120)*40,-50,5)", "0"),
+    ("-math.clamp(q.r.pitch_change(0),0,1)*5", "math.clamp(q.r.pitch_change(0),-1,0)*20-math.clamp(q.r.input_forward(5),-1,0)*30"),
+    ("30-12.5*q.r.pitch_change(0)", "30*(-1*q.r.yaw_change(0))"),
+    ("q.r.yaw_change(2)", "4+q.r.roll_change(2)*-3"),
+    ("-(q.r.pitch_change(0))*-10+math.abs(q.r.yaw_change(0)*5)", ")"),
+    ("-(q.r.pitch_change(0)*5)", ")"),
+    ("0.532", ".5+q.r.velocity_y(0)*-0.75"),
+    ("0.532", ".5-q.r.velocity_y(0)*-0.75"),
+    ("2.5+math.cos(q.anim_time*90*3/2)", "1"),
+    ("-112.5-math.cos(q.anim_time*90*1-120)", "5"),
+    ("2.52", ".5+math.sin(q.anim_time*90*4+0)*2"),
+    ("Math.cos(query.anim_time*90*4)*-0.0", ".5"),
+    ("0+math.sin(q.anim_time*90*3-130)*4", ",46"),
+    ("-2+math.sin(q.anim_time*90*3-130)*4", ",46"),
+    ("-4+math.sin(q.anim_time*90*3-130)*4", ",46"),
+    ("-5+math.sin(q.anim_time*90*3-130)*4", ",46"),
+];
+
+// JsonPose calls parse() instead of parseExpression(). BedrockK stops even
+// before "is_ridden" in Orthworm's standing pose due to the stray quote.
+const POSE_PREFIXES: &[(&str, &str)] = &[
+    ("!q.in_air && !q.is_sprinting && q.riding_style != 'AIR'", ": 1.0 ? 0.0"),
+    ("!q.in_air && q.riding_style != 'AIR'", ": 1.0 ? 0.0"),
+    ("!q.in_air", "' && q.is_ridden)"),
+    ("!q.in_air && q.is_ridden && !q.is_sprinting", "')"),
+];
+
 pub fn parse(s: &str) -> Result<Expr, String> {
+    parse_strict(s).or_else(|err| {
+        for &(prefix, rest) in ANIMATION_PREFIXES.iter().chain(POSE_PREFIXES) {
+            if s.strip_prefix(prefix) == Some(rest) {
+                return parse_strict(prefix);
+            }
+        }
+        Err(err)
+    })
+}
+
+fn parse_strict(s: &str) -> Result<Expr, String> {
     let mut p = P { b: s.as_bytes(), i: 0 };
     let mut list = p.stmts(None)?;
     p.ws();
@@ -446,6 +498,65 @@ impl P<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bundled_animation_literals() {
+        struct Riding;
+        impl Query for Riding {
+            fn call(&self, name: &str, _: &[Val]) -> Val {
+                assert!(matches!(name, "q.r.pitch_change" | "q.r.yaw_change"));
+                Val::N(0.25)
+            }
+        }
+        // BedrockK MoLangRuntime at anim_time = 0.5 and riding deltas = 0.25.
+        let expected = [
+            -1.5666483474218633, -0.18084795571100798, -1.5735764363510458, -0.8655190451025208, -1.8660254037844386,
+            -0.18084795571100798, -1.2588190451025207, -0.5, -1.5, 29.641016151377535,
+            -1.25, 26.875, 0.25, 3.75, -1.25,
+            0.532, 0.532, 2.8826834323650896, -112.75881904510253, 2.52,
+            0.0, 0.34862297099063266, -1.6513770290093674, -3.6513770290093674, -4.6513770290093674,
+        ];
+        assert_eq!(ANIMATION_PREFIXES.len(), expected.len());
+        for (&(prefix, tail), value) in ANIMATION_PREFIXES.iter().zip(expected) {
+            let source = format!("{prefix}{tail}");
+            assert!(parse_strict(&source).is_err(), "{source}");
+            let result = parse(&source).unwrap().eval_q(0.5, &Riding);
+            assert!((result - value).abs() < 1e-9, "{source}: {result} != {value}");
+            assert!(parse(&format!("{source}??")).is_err());
+        }
+        assert_eq!(parse("math.clamp(math.max(4,46),0,30)").unwrap().eval(0.0), 30.0);
+        assert!(parse("1*4,46").is_err());
+        assert!(parse("math.sin(1))").is_err());
+    }
+
+    #[test]
+    fn bundled_pose_conditions() {
+        struct Pose(u8);
+        impl Query for Pose {
+            fn var(&self, name: &str) -> Val {
+                let mask = match name {
+                    "q.in_air" => 1,
+                    "q.is_sprinting" => 2,
+                    "q.is_ridden" => 4,
+                    "q.riding_style" => return Val::S(if self.0 & 8 != 0 { "AIR" } else { "LAND" }.into()),
+                    _ => panic!("unexpected query {name}"),
+                };
+                Val::N((self.0 & mask != 0) as u8 as f64)
+            }
+        }
+        // BedrockK 1.1.20 with StringValue for q.riding_style, masks 0..16.
+        let expected = ["1000100000000000", "1010101000000000", "1010101010101010", "0000100000001000"];
+        assert_eq!(POSE_PREFIXES.len(), expected.len());
+        for (&(prefix, tail), bits) in POSE_PREFIXES.iter().zip(expected) {
+            let source = format!("{prefix}{tail}");
+            assert!(parse_strict(&source).is_err());
+            let expr = parse(&source).unwrap();
+            for (i, bit) in bits.bytes().enumerate() {
+                assert_eq!(expr.eval_q(0.0, &Pose(i as u8)), (bit - b'0') as f64, "{source} at {i}");
+            }
+            assert!(parse(&format!("{source}??")).is_err());
+        }
+    }
+
     #[test]
     fn evaluates() {
         let e = |s: &str, t: f64| parse(s).unwrap().eval(t);

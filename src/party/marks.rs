@@ -261,6 +261,23 @@ pub fn spawn_potentials(p: &mut Pokemon, at: &Place) {
     add_potential(p, PERSONALITY);
 }
 
+// MotionBlocking includes glass roofs that can_see_sky alone would miss.
+// Values are the first free Y in each column, stored in x + z * 16 order.
+fn above_roof(map: &[i16], [x, y, z]: [i32; 3]) -> bool {
+    let index = x.rem_euclid(16) + 16 * z.rem_euclid(16);
+    map.get(index as usize).is_some_and(|height| y >= i32::from(*height))
+}
+
+#[test]
+fn snow_mark_requires_clear_column_even_at_negative_coordinates() {
+    let mut map = [64; 256];
+    map[15 + 16 * 2] = 73;
+    assert!(!above_roof(&map, [-17, 72, -14]));
+    assert!(above_roof(&map, [-17, 73, -14]));
+    assert!(above_roof(&map, [-16, 64, -14]));
+    assert!(!above_roof(&[], [0, 64, 0]));
+}
+
 /// The natural-spawn hook (CobblemonEvents.ENTITY_SPAWN callbacks, apply_marks then apply_potential_marks, in file
 /// order) for a Pokémon about to be saved on its entity.
 pub fn on_spawn(host: &dyn mod_api::Host, level: LevelRef, pos: [f64; 3], p: &mut Pokemon) {
@@ -268,12 +285,16 @@ pub fn on_spawn(host: &dyn mod_api::Host, level: LevelRef, pos: [f64; 3], p: &mu
     let b = [pos[0].floor() as i32, pos[1].floor() as i32, pos[2].floor() as i32];
     let biome = level.biome_at(host, b).unwrap_or_default();
     let raining = level.is_raining(host).unwrap_or(false);
-    let raining_here = level.is_raining_at(host, b).unwrap_or(false);
-    let tag = move |t: &str| level.biome_in_tag(host, &biome, t).unwrap_or(false);
-    // shortcut: engine-blocked: Level.isSnowingAt has no host call; raining, open sky, no rain here and a freezing or snowy biome
-    // stand in for the biome's cold precipitation at the position.
-    let snowing_here = raining && !raining_here && level.can_see_sky(host, b).unwrap_or(false)
-        && (tag("cobblemon:is_freezing") || tag("cobblemon:is_snowy"));
+    let local_rain = level.is_raining_at(host, b);
+    let raining_here = local_rain == Some(true);
+    let tag = |t: &str| level.biome_in_tag(host, &biome, t).unwrap_or(false);
+    // is_raining_at applies the biome's height and frozen-ocean adjustments; a biome with precipitation
+    // under open sky that currently gets no rain receives snow, even if a pack gave it no snowy tag.
+    let snowing_here = raining && local_rain == Some(false) && level.can_see_sky(host, b) == Some(true)
+        && level.biome_properties(host, &biome).is_some_and(|climate| climate.has_precipitation)
+        && host.chunk(level, [b[0].div_euclid(16), b[2].div_euclid(16)])
+            .and_then(|chunk| chunk.heightmap(host, mod_api::Heightmap::MotionBlocking))
+            .is_some_and(|map| above_roof(&map, b));
     let tags: HashMap<&str, bool> = [
         "cobblemon:is_freezing", "cobblemon:is_sandy", "cobblemon:is_arid", "minecraft:is_overworld",
         "minecraft:increased_fire_burnout", "minecraft:snow_golem_melts",

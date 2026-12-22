@@ -118,7 +118,7 @@ fn set_behaviours(host: &mut dyn ServerHost, entity: u32, list: &[String]) {
     }
 }
 
-fn send(host: &mut dyn ServerHost, player: u128, channel: &str, v: &Value) {
+pub(super) fn send(host: &mut dyn ServerHost, player: u128, channel: &str, v: &Value) {
     if let Some(p) = host.player(player) {
         let _ = p.send_payload(host, &PayloadId(channel.into()), PayloadBytes(v.to_string().into_bytes()));
     }

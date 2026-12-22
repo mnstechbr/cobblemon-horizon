@@ -114,13 +114,16 @@ def bedrock_of(m, t):
 
 def poses_of(t):
     t = re.sub(r'\s+', '', t)
-    if t.startswith('setOf('):
-        return [x.split('.')[-1] for x in split_top(t[6:-1])]
+    # Treat setOf(...) as one operand so subsequent + UI_POSES / - STAND
+    # is not swallowed into a bogus type such as STAND)+UI_POSE.
     out, sign = [], '+'
-    for tok in re.findall(r'[+-]|[\w.]+', t):
+    for tok in re.findall(r'setOf\([^()]*\)|[+-]|[\w.]+', t):
         if tok in '+-': sign = tok; continue
-        n = tok.split('.')[-1]
-        items = SETS.get(n, [n])
+        if tok.startswith('setOf('):
+            items = [x.split('.')[-1] for x in split_top(tok[6:-1]) if x]
+        else:
+            n = tok.split('.')[-1]
+            items = SETS.get(n, [n])
         if sign == '+': out += [x for x in items if x not in out]
         else: out = [x for x in out if x not in items]
     return out
@@ -139,12 +142,31 @@ def cond_of(c):
     c = re.sub(r'\(it\.getEntity\(\) as\? PokemonEntity\)\?\.ownerUUID\s*==\s*null', 'q.is_wild', c)
     c = re.sub(r'it\.containsAspect\(DataKeys\.HAS_BEEN_SHEARED\)\.get\(\)', "q.has_aspect('sheared')", c)
     c = c.replace('it.isBattling', 'q.is_in_battle').replace('it.isUnderWater', 'q.is_underwater') \
-        .replace('it.isInWaterOrRain', 'q.is_touching_water').replace('it.isInWater', 'q.is_touching_water')
+        .replace('it.isInWaterOrRain', 'q.is_in_water_or_rain').replace('it.isInWater', 'q.is_touching_water')
     return None if 'it.' in c or 'it)' in c else c
 
 
 def anim_of(m, t, warn):
     t = t.strip().rstrip(',')
+    if t.startswith('WaveAnimation('):
+        _, kw = kwargs(t[t.index('(') + 1:-1])
+        if (kw.get('basedOnLimbSwing') == 'true' and kw.get('moveHead', 'false') == 'false'
+                and kw['rotationAxis'].endswith('Y_AXIS') and kw['waveFunction'].startswith('sineFunction(')):
+            _, wave = kwargs(kw['waveFunction'][len('sineFunction('):-1])
+            args = [m.num(wave['amplitude']), m.num(wave['period']), m.num(kw['oscillationsScalar']), m.num(kw['headLength'])]
+            segments = {}
+            for var, fields in re.findall(r'val\s+(\w+)\s*=\s*WaveSegment\(([^)]+)\)', m.s):
+                pos, named = kwargs(fields)
+                part, length = pos if pos else (named['modelPart'], named['length'])
+                segments[var] = (m.parts[part], m.num(length))
+            for segment in split_top(kw['segments'][len('arrayOf('):-1]):
+                args.extend(segments[segment])
+            return 'q.limb_wave_y(' + ', '.join(map(repr, args)) + ')'
+    if t.startswith('rootPart.translation(') and 'state.animationSeconds' in t:
+        _, kw = kwargs(t[t.index('(') + 1:balanced(t, t.index('(')) - 1])
+        if kw['axis'].endswith('Y_AXIS') and kw['function'].startswith('sineFunction('):
+            _, wave = kwargs(kw['function'][len('sineFunction('):-1])
+            return "q.sine_translation_y('%s', %g, %g)" % (m.parts['rootPart'], m.num(wave['amplitude']), m.num(wave['period']))
     if t.startswith('bedrock'):
         g = bedrock_of(m, t)
         return g and f"q.bedrock('{g[0]}', '{g[1]}')"
@@ -171,8 +193,17 @@ def anim_of(m, t, warn):
         right = (frame or {}).get('rightWing') or m.bone('rightWing', 'wing_right')
         f = kw.get('flapFunction', '')
         _, fk = kwargs(f[f.index('(') + 1:-1]) if '(' in f else ([], {})
-        # shortcut: triangle and parabola waves play as a sine of the same amplitude and period
         axis = 'xyz'[AXES.get((kw.get('axis') or 'Y_AXIS').split('.')[-1], 1)]
+        if f.startswith('triangleFunction('):
+            # The second wing pair starts 10 ms ahead in all three dragonfly models.
+            clock = kw['timeVariable'].split('->')[-1].strip(' }')
+            offset = re.fullmatch(r'(?:(\d+(?:\.\d+)?F?)\s*\+\s*)?state\.animationSeconds', clock)
+            if not offset:
+                warn(clock)
+                return None
+            return "q.triangle_wing_flap(%g, %g, %g, '%s', '%s', '%s', %g)" % (
+                m.num(fk.get('amplitude'), 1), m.num(fk.get('period'), 1), m.num(fk.get('verticalShift'), 0),
+                axis, left, right, m.num(offset.group(1), 0) - m.num(fk.get('phaseShift'), 0))
         return "q.sine_wing_flap(%g, %g, %g, '%s', '%s', '%s')" % (m.num(fk.get('amplitude'), 0.9), m.num(fk.get('period'), 0.9), m.num(fk.get('verticalShift'), 0.0), axis, left, right)
     warn(t[:60])
     return None
@@ -185,7 +216,13 @@ def part_of(m, t):
     for fn, args in re.findall(r'\.(\w+)\(([^()]*(?:\([^()]*\)[^()]*)*)\)', x.group(2)):
         a = split_top(args)
         if fn == 'withVisibility':
-            p['isVisible'] = (kwargs(args)[1].get('visibility') or a[0]).strip() == 'true'
+            value = (kwargs(args)[1].get('visibility') or a[0]).strip()
+            if value in ('true', 'false'):
+                p['isVisible'] = value == 'true'
+            elif value == 'isNotSheared' and 'val isNotSheared' in m.s:
+                p['isVisible'] = "!q.has_aspect('sheared')"
+            else:
+                raise ValueError(f"Unknown part visibility: {value}")
         elif fn in ('addPosition', 'addRotation', 'addRotationDegrees') and len(a) == 2:
             k = AXES.get(a[0].split('.')[-1], 1)
             v = m.num(a[1], 0.0)
@@ -219,6 +256,9 @@ def convert(src, warn):
     if cry: anims['cry'] = f"q.bedrock_stateful('{cry.group(1)}', '{cry.group(2)}')"
     faint = re.search(r'override fun getFaintAnimation\([^)]*\)[^\n]*?bedrock(?:Stateful)?\(\s*"([^"]+)"\s*,\s*"([^"]+)"', m.s)
     if faint: anims['faint'] = f"q.bedrock_primary('{faint.group(1)}', '{faint.group(2)}', q.curve('one'))"
+    # Explicit animation assignments in registerPoses override provider defaults.
+    for name, expression in re.findall(r'animations\s*\[\s*"(\w+)"\s*\]\s*=\s*"([^"\n]+)"\.asExpressionLike\(\)', m.s):
+        anims[name] = expression
     if anims: out['animations'] = anims
     poses = {}
     for n, (_, args, _) in enumerate(calls(m.s, 'registerPose')):
@@ -246,16 +286,16 @@ def convert(src, warn):
 
 
 def main():
-    repo = open(f'{K}/repository/VaryingModelRepository.kt').read()
+    repo = open(f'{K}/repository/VaryingModelRepository.kt', encoding='utf8').read()
     files = {os.path.basename(f)[:-3]: f for f in glob.glob(f'{K}/pokemon/**/*.kt', recursive=True)}
     # registerJsonPosers runs after registerInBuiltPosers: a JSON poser of the same name wins
-    json_posers = {os.path.basename(f)[:-5] for f in glob.glob(os.path.normpath(os.path.join(OUT, '..')) + '/**/*.json', recursive=True) if '/kotlin/' not in f}
+    json_posers = {os.path.basename(f)[:-5] for f in glob.glob(os.path.normpath(os.path.join(OUT, '..')) + '/**/*.json', recursive=True) if os.path.normpath(os.path.dirname(f)) != os.path.normpath(OUT)}
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(f'{OUT}/*.json'): os.remove(f)
     n, warns = 0, []
-    for name, cls in re.findall(r'inbuilt\("([^"]+)",\s*::(\w+)\)', repo):
+    for name, cls in re.findall(r'inbuilt\("([^"]+)",\s*::\s*(\w+)\)', repo):
         if cls not in files or name in json_posers: continue
-        out = convert(open(files[cls]).read(), lambda w: warns.append(f'{name}: {w}'))
+        out = convert(open(files[cls], encoding='utf8').read(), lambda w: warns.append(f'{name}: {w}'))
         if not out['poses']: continue
         # keys in file order matter (first suitable pose wins); json.dump keeps dict order
         with open(f'{OUT}/{name}.json', 'w') as f: json.dump(out, f, indent=1)

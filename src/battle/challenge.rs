@@ -1,7 +1,7 @@
 //! The battle request flow between players: RequestInteractionsHandler (the send key at a player opens the player
 //! interaction wheel with what is possible), ChallengeManager (single/double/triple challenges and team-to-team
 //! multi challenges), TeamManager (teaming up for multi battles) and SpectateBattleHandler. All of it rides one
-//! C→S channel (`REQUEST`, text commands) and one S→C channel (`NOTIFY`, JSON); the battles themselves are pvp.rs.
+//! Câ†’S channel (`REQUEST`, text commands) and one Sâ†’C channel (`NOTIFY`, JSON); the battles themselves are pvp.rs.
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -12,11 +12,11 @@ use super::pvp::{self, Format, Kind};
 use super::wild::{dist, traced};
 use crate::party;
 
-/// C→S: `challenge <target> <lead uuid> <kind> <level>`, `respond <target> <request> <lead uuid> <0|1>`,
+/// Câ†’S: `challenge <target> <lead uuid> <kind> <level>`, `respond <target> <request> <lead uuid> <0|1>`,
 /// `team <target>`, `team_respond <target> <request> <0|1>`, `team_leave`, `spectate <target>` (targets are
 /// player uuids in hex).
 pub const REQUEST: &str = "cobblemon:battle_request";
-/// S→C: `{"t": "options" | "challenge" | "challenge_expired" | "team" | "team_expired", ...}`.
+/// Sâ†’C: `{"t": "options" | "challenge" | "challenge_expired" | "team" | "team_expired", ...}`.
 pub const NOTIFY: &str = "cobblemon:battle_requests";
 
 /// Cobblemon config: battlePvPMaxDistance, tradeMaxDistance (team requests use it), battleSpectateMaxDistance,
@@ -184,9 +184,24 @@ fn can_interact(host: &dyn ServerHost, player: u128, target: u128, max: f64) -> 
     dist(a, b) <= max && traced(host, p.entity()) == Some(t.entity().id())
 }
 
-/// RequestManager.isBusy (trading is not ported).
-fn busy(player: u128) -> bool {
-    super::wild::in_battle(player)
+/// RequestManager.isBusy, shared by challenges, team requests and trades.
+/// Only sent-out entities have busy locks. A flying send-out ball is not one.
+pub(crate) fn busy(player: u128) -> bool {
+    if super::wild::in_battle(player) || crate::trade::is_trading(player) {
+        return true;
+    }
+    let out = party::sendout::out_uuids(player);
+    let entities = out.iter().map(|uuid| (uuid.as_str(), party::sendout::entity_of(player, uuid)));
+    party_busy(entities, |uuid, entity| {
+        crate::evolution::animating(uuid)
+            || crate::shoulder::mounting(player, entity, uuid)
+            || crate::capture::busy(entity)
+            || super::entity_battling(entity)
+    })
+}
+
+fn party_busy<'a>(mut party: impl Iterator<Item = (&'a str, Option<u32>)>, locked: impl Fn(&str, u32) -> bool) -> bool {
+    party.any(|(uuid, entity)| entity.is_some_and(|id| locked(uuid, id)))
 }
 
 fn healthy(host: &mut dyn ServerHost, player: u128) -> usize {
@@ -699,6 +714,18 @@ pub fn logged_out(host: &mut dyn ServerHost, player: u128) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn request_checks_every_sent_out_member_and_ignores_unspawned_ones() {
+        let party = [("lead", Some(10)), ("ball", None), ("second", Some(12))];
+        let busy = |lock: &str| super::party_busy(party.into_iter(), |uuid, _| uuid == lock);
+        assert!(!busy("ball"));
+        assert!(!busy("in_pc"));
+        assert!(busy("second"));
+        assert!(!busy(""));
+        assert!(busy("lead"));
+        assert!(!super::party_busy(std::iter::empty(), |_, _| true));
+    }
+
     #[test]
     fn proximity() {
         let near = [[0.0, 64.0, 0.0], [3.0, 70.0, 0.0], [0.0, 64.0, 3.0], [3.0, 0.0, 3.0]];

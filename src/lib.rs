@@ -31,6 +31,8 @@ mod cosmetics;
 mod dispenser;
 mod cooking;
 mod evolution;
+#[doc(hidden)]
+pub use evolution::capture_structure_references;
 mod fishing;
 mod healing;
 mod fossil;
@@ -50,6 +52,8 @@ mod render;
 mod riding;
 mod shoulder;
 mod spawn;
+#[doc(hidden)]
+pub use spawn::capture_state_solidity;
 mod species;
 mod starter;
 mod trade;
@@ -73,6 +77,12 @@ struct Mod;
 
 #[mod_api::horizon_mod]
 impl Hooks for Mod {
+    fn component_types(&self, _: &RegistrationContext, event: &mut mod_api::ComponentTypesEvent<'_>) {
+        event.types.extend(cooking::COMPONENTS.map(str::to_owned));
+        event.types.push(cooking::CRAFTED.to_owned());
+        event.types.extend(["cobblemon:tm_move".to_owned(), "cobblemon:bait".to_owned()]);
+    }
+
     fn register(&self, r: &mut dyn mod_api::Registrar, cx: &RegistrationContext) {
         packs::remember_mods(cx);
         bug_report::remember(cx);
@@ -84,6 +94,7 @@ impl Hooks for Mod {
         fishing::register(r);
         pokedex::scan::register(r);
         particles::register(r);
+        ai::register_food_particles(r);
         pc::block::register(r);
         healing::register(r);
         boat::register(r);
@@ -104,13 +115,14 @@ impl Hooks for Mod {
         for (id, key) in [(party::client::UP, "key.keyboard.up"), (party::client::DOWN, "key.keyboard.down"), (party::client::SUMMARY, "key.keyboard.m"), (party::client::HIDE, "key.keyboard.o")] {
             r.register_key_mapping(mod_api::KeyRegistration::new(id, key).label(&format!("key.cobblemon.{id}")));
         }
-        commands::editor::register_keys(r);
+        commands::editor::register_keys(r, cx);
         r.payload_handlers()
             .registrar("1")
             .optional()
             .play_to_server(mod_api::PayloadId(battle::wild::ACTION.into()), Arc::new(battle::wild::ActionHandler))
             .play_to_server(mod_api::PayloadId(commands::tools::SAVE_NPC.into()), Arc::new(commands::tools::SaveNpcHandler))
             .play_to_server(mod_api::PayloadId(commands::tools::SET_BEHAVIOURS.into()), Arc::new(commands::tools::SetBehavioursHandler))
+            .play_to_client(mod_api::PayloadId(commands::dev::OVERRIDES.into()), Some(Arc::new(commands::dev::OverridesHandler)))
             .play_to_client(mod_api::PayloadId(commands::tools::OPEN_NPC.into()), Some(Arc::new(commands::editor::OpenNpcHandler)))
             .play_to_client(mod_api::PayloadId(commands::tools::CLOSE_NPC.into()), Some(Arc::new(commands::editor::CloseHandler)))
             .play_to_client(mod_api::PayloadId(commands::tools::OPEN_BEHAVIOURS.into()), Some(Arc::new(commands::editor::OpenBehavioursHandler)))
@@ -120,6 +132,7 @@ impl Hooks for Mod {
             .play_to_client(mod_api::PayloadId(battle::wild::STATE.into()), Some(Arc::new(battle::ui::StateHandler)))
             .play_to_client(mod_api::PayloadId(battle::music::MUSIC.into()), Some(Arc::new(battle::music::MusicHandler)))
             .play_to_client(mod_api::PayloadId(party::SYNC.into()), Some(Arc::new(party::client::SyncHandler)))
+            .play_to_client(mod_api::PayloadId(interactions::SOUND.into()), Some(Arc::new(interactions::SoundHandler)))
             .play_to_server(mod_api::PayloadId(party::ACTION.into()), Arc::new(party::ActionHandler))
             .play_to_client(mod_api::PayloadId(ball::ANIM.into()), Some(Arc::new(ball::AnimHandler)))
             .play_to_client(mod_api::PayloadId(party::sendout::RECALL.into()), Some(Arc::new(party::sendout::RecallHandler)))
@@ -163,7 +176,9 @@ impl Hooks for Mod {
     fn should_apply_effect_tick_this_tick(&self, host: &dyn mod_api::Host, ev: &mut mod_api::ShouldApplyEffectTickThisTickEvent) { items::effects::should_apply(host, ev) }
     fn apply_effect_tick(&self, host: &dyn mod_api::Host, ev: &mut mod_api::ApplyEffectTickEvent<'_>) { items::effects::apply_tick(host, ev) }
     fn on_effect_added(&self, host: &mut dyn mod_api::ServerHost, ev: &mut mod_api::OnEffectAddedEvent) { items::effects::added(host, ev) }
-    fn player_advancement_done(&self, host: &mut dyn mod_api::ServerHost, ev: &mut mod_api::PlayerAdvancementDoneEvent<'_>) { evolution::advancement_done(host, ev.player, ev.advancement) }
+    fn player_advancement_progress(&self, _: &mut dyn mod_api::ServerHost, ev: &mut mod_api::PlayerAdvancementProgressEvent<'_>) {
+        evolution::advancement_progress(ev.player, ev.advancement, ev.progress.done);
+    }
     fn entity_invulnerability_check(&self, side: mod_api::LevelSide, ev: &mut mod_api::EntityInvulnerabilityCheckEvent<'_>) { gamerules::invulnerability(side, ev) }
     fn living_change_target(&self, _: &dyn mod_api::Host, ev: &mut mod_api::LivingChangeTargetEvent<'_>) -> mod_api::Flow { gamerules::change_target(ev) }
     fn note_block_play(&self, level: &dyn mod_api::LevelHost, ev: &mut mod_api::NoteBlockPlayEvent<'_>) -> mod_api::Flow { items::display::note_block_play(level, ev) }
@@ -188,6 +203,15 @@ impl Hooks for Mod {
         mod_api::Flow::Continue
     }
 
+    fn render_hand(&self, _: &dyn ClientHost, ev: &mut mod_api::RenderHandEvent<'_, '_>) -> mod_api::Flow {
+        fishing::render::hand_swing(ev.render.swing);
+        mod_api::Flow::Continue
+    }
+
+    fn submit_custom_geometry(&self, _: &dyn ClientHost, ev: &mut mod_api::SubmitCustomGeometryEvent<'_>) {
+        fishing::render::geometry(ev);
+    }
+
     fn register_entity_renderers(&self, _cx: &RegistrationContext, ev: &mut RegisterEntityRenderersEvent<'_>) {
         for &(species, scale) in species::SPECIES {
             ev.renderers.register(format!("cobblemon:{species}"), Arc::new(render::Pokemon { species: species.into(), scale }));
@@ -197,7 +221,13 @@ impl Hooks for Mod {
         }
         ev.renderers.register(npc::KIND.to_string(), Arc::new(npc::render::Renderer));
         ev.renderers.register("minecraft:fishing_bobber".to_string(), Arc::new(fishing::render::Renderer));
-        for &(name, chest) in boat::BOATS { ev.renderers.register(format!("cobblemon:{name}"), Arc::new(boat::Boat::new(name, chest))) }
+        // The pinned SDK rejects custom boat templates. Do not register renderers for absent entities.
+        if let Ok(types) = _cx.registry("minecraft:entity_type") {
+            for &(name, chest) in boat::BOATS {
+                let key = format!("cobblemon:{name}");
+                if types.contains(&key) { ev.renderers.register(key, Arc::new(boat::Boat::new(name, chest))) }
+            }
+        }
     }
 
     fn mod_container_viewers(&self, host: &mut dyn mod_api::ServerHost, ev: &mut mod_api::ModContainerViewersEvent<'_>) { blocks::decor::gilded_viewers(host, ev) }
@@ -283,13 +313,12 @@ impl Hooks for Mod {
         mod_api::Flow::Cancel
     }
 
-    fn chunk_load(&self, _: &mut dyn mod_api::ServerHost, ev: &mut mod_api::ChunkLoadEvent<'_>) { world::chunk_load(ev) }
-
     fn bonemeal(&self, side: mod_api::HostSide<'_>, ev: &mut mod_api::BonemealEvent<'_>) -> mod_api::Flow { if let mod_api::HostSide::Server(h) = side { plants::flowers::bonemeal(h, ev) } mod_api::Flow::Continue }
 
     fn server_about_to_start(&self, host: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerAboutToStartEvent) { config::load(&*host); plants::crops::cache_wet_grains(&*host) }
 
     fn server_tick(&self, host: &mut dyn mod_api::ServerHost, ev: &mut mod_api::ServerTickEvent<'_>) {
+        items::eject_button::load(host);
         // the hook fires at both ends of a tick; Cobblemon's server work runs once, on ServerTickEvent.Post
         if !matches!(ev.phase, mod_api::ServerTickPhase::ServerTickEnd { .. }) {
             return;
@@ -321,7 +350,6 @@ impl Hooks for Mod {
         timed!(npc::tick(host));
         timed!(gamerules::tick(host));
         timed!(commands::tools::tick(host));
-        timed!(world::tick(host));
         stats::tick();
         for line in battle::debug::tick(&chunks) {
             let _ = host.messages().broadcast(mod_api::Text::literal(line));
@@ -359,6 +387,8 @@ impl Hooks for Mod {
     }
 
     fn client_disconnecting(&self, _: &dyn ClientHost, _: &mut mod_api::ClientDisconnectingEvent) {
+        fishing::render::disconnect();
+        commands::dev::disconnect();
         starter::client::logout();
     }
 
@@ -402,6 +432,7 @@ impl Hooks for Mod {
         timed!(sound::client_tick(host));
         timed!(battle::request_ui::client_tick(host));
         timed!(party::client::client_tick(host));
+        timed!(interactions::sound_tick(host));
         timed!(party::sendout::client_tick(host));
         timed!(pc::client::client_tick(host));
         timed!(evolution::client::client_tick(host));
@@ -430,6 +461,10 @@ impl Hooks for Mod {
         ev.layers.push(mod_api::GuiLayer { id: party::client::LAYER.into(), placement: mod_api::GuiLayerPlacement::AboveAll });
     }
 
+    fn hud_status_layout(&self, host: &mut dyn ClientHost, ev: &mut mod_api::HudStatusLayoutEvent<'_>) {
+        riding::client::hud_layout(host, ev.layout);
+    }
+
     fn gui_layer_pre(&self, host: &dyn ClientHost, ev: &mut mod_api::GuiLayerPreEvent<'_>) -> mod_api::Flow {
         battle::ui::hide_chat(host, ev);
         mod_api::Flow::Continue
@@ -447,6 +482,12 @@ impl Hooks for Mod {
             toast::draw(host, ev.draw);
             riding::client::draw_overlay(host, ev.draw);
             pokedex::scan::draw(host, ev.draw);
+        }
+    }
+
+    fn screen_render_background(&self, host: &dyn ClientHost, ev: &mut mod_api::ScreenRenderBackgroundEvent<'_>) {
+        if ev.screen.menu == Some("minecraft:smithing") {
+            fishing::draw_template_slots(host, ev.draw);
         }
     }
 
@@ -588,21 +629,31 @@ impl Hooks for Mod {
     }
 
     fn level_save(&self, host: &mut dyn mod_api::ServerHost, _: &mut mod_api::LevelSaveEvent<'_>) {
+        items::eject_button::flush(host);
         pc::flush(host, None);
     }
 
     fn world_saved(&self, host: &mut dyn mod_api::ServerHost, _: &mut mod_api::WorldSavedEvent) {
+        items::eject_button::flush(host);
         pc::flush(host, None);
     }
 
     fn server_stopping(&self, host: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerStoppingEvent) {
+        items::eject_button::stop(host);
+        blocks::terrain::stop();
+        boat::stop();
+        cooking::snack::stop();
         pc::stop(host);
         fossil::stop(host);
+        spawn::influence::stop(host);
     }
 
     fn player_logged_in(&self, host: &mut dyn mod_api::ServerHost, ev: &mut mod_api::PlayerLoggedInEvent<'_>) {
         let party = party::load(host, ev.player);
         party::sync(host, ev.player, &party);
+        evolution::logged_out(ev.player);
+        evolution::load_done(host, ev.player);
+        commands::dev::logged_in(host, ev.player);
         pokedex::logged_in(host, ev.player);
         starter::logged_in(host, ev.player);
         shoulder::logged_in(host, ev.player);
@@ -614,6 +665,7 @@ impl Hooks for Mod {
     fn player_logged_out(&self, host: &mut dyn mod_api::ServerHost, ev: &mut mod_api::PlayerLoggedOutEvent<'_>) {
         riding::logged_out(host, ev.player);
         party::sendout::recall_all(host, ev.player);
+        evolution::logged_out(ev.player);
         pc::logged_out(ev.player);
         shoulder::logged_out(ev.player);
         trade::logged_out(host, ev.player);
@@ -639,8 +691,11 @@ impl Hooks for Mod {
         particles::groups(ev.groups);
     }
 
-    fn living_breathe(&self, _: &dyn LoopContext, ev: &mut mod_api::LivingBreatheEvent<'_>) {
-        ev.can_breathe |= spawn::wild::breathes(ev.kind);
+    fn living_breathe(&self, host: &mut dyn mod_api::ServerHost, ev: &mut mod_api::LivingBreatheEvent) {
+        if !ev.can_breathe && let Some(kind) = ev.entity.entity().kind(&*host) {
+            let id = kind.id(&*host);
+            ev.can_breathe = spawn::wild::breathes(host, ev.entity.entity().id(), &id);
+        }
     }
 
 

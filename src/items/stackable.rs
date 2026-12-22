@@ -5,7 +5,7 @@
 use mod_api::{BlockPart, BlockUpdateFlags, CanSurviveEvent, HostSide, ItemPart, LevelHost, LevelTicksHost, Registrar, StateForPlacementEvent, UseOnEvent};
 use mod_api::{BlockPos, BlockState, Direction, HostBlockStates, InteractionResult, SoundSource, UpdateShapeEvent};
 
-use crate::blocks::decor::{air, ring_survives};
+use crate::blocks::decor::{air, wall_survives};
 
 use super::stackable_data::STACKABLES;
 
@@ -46,17 +46,17 @@ impl BlockPart for StackBlock {
             (true, Direction::South) => "south",
             (true, Direction::East) => "east",
             (true, Direction::West) => "west",
-            _ => facing_placer(ev.context.yaw),
+            _ => facing_placer(crate::blocks::placement_yaw(ev.context.source)),
         };
         let s = level.state_with_property(ev.state, "facing", facing).and_then(|s| level.state_with_property(s, "amount", "1"));
-        let s = s.filter(|&s| !wall || ring_survives(level, xyz(ev.context.pos), s));
+        let s = s.filter(|&s| !wall || wall_survives(level, xyz(ev.context.pos), s));
         Some(s.map(|s| crate::blocks::waterlogged(level, s, &ev.fluid)))
     }
 
     /// WallAttachedDirectionalBlock.canSurvive: a wall tag needs the wall behind it.
     fn can_survive(&self, level: &dyn LevelHost, ev: &mut CanSurviveEvent) -> Option<bool> {
         let (_, wall) = entry(level.state_block(ev.state)?)?;
-        wall.then(|| ring_survives(level, xyz(ev.pos), ev.state))
+        wall.then(|| wall_survives(level, xyz(ev.pos), ev.state))
     }
 
     /// WallAttachedDirectionalBlock.updateShape: air when the wall behind it changes and it can't survive.
@@ -64,7 +64,7 @@ impl BlockPart for StackBlock {
         let (_, wall) = entry(level.state_block(ev.state)?)?;
         let facing = level.state_string(ev.state).and_then(|s| s.split(['[', ',', ']']).find_map(|kv| kv.strip_prefix("facing=").map(String::from)))?;
         let behind = match facing.as_str() { "north" => Direction::South, "south" => Direction::North, "east" => Direction::West, _ => Direction::East };
-        (wall && ev.direction == behind && !ring_survives(level, xyz(ev.pos), ev.state)).then(|| air(level)).flatten()
+        (wall && ev.direction == behind && !wall_survives(level, xyz(ev.pos), ev.state)).then(|| air(level)).flatten()
     }
 }
 
@@ -136,10 +136,10 @@ impl BlockPart for SixFace {
     /// SixFaceRotationalBlock.getStateForPlacement: by the nearest looking direction, up or down puts it on the
     /// ceiling or floor facing the placer, a side on the wall facing back (orbs and magnets survive anywhere).
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        let (yaw, pitch) = (ev.context.yaw.to_radians(), ev.context.pitch.to_radians());
+        let (yaw, pitch) = (crate::blocks::placement_yaw(ev.context.source).to_radians(), crate::blocks::placement_pitch(ev.context.source).to_radians());
         let look = [-yaw.sin() * pitch.cos(), -pitch.sin(), yaw.cos() * pitch.cos()];
         let (face, facing) = if look[1].abs() >= look[0].abs() && look[1].abs() >= look[2].abs() {
-            (if look[1] > 0.0 { "ceiling" } else { "floor" }, facing_placer(ev.context.yaw))
+            (if look[1] > 0.0 { "ceiling" } else { "floor" }, facing_placer(crate::blocks::placement_yaw(ev.context.source)))
         } else if look[0].abs() >= look[2].abs() {
             ("wall", if look[0] > 0.0 { "west" } else { "east" })
         } else {

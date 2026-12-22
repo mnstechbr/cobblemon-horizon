@@ -2,15 +2,8 @@
 # Cobblemon itself is by the Cobblemon team (https://cobblemon.com): code under the MPL-2.0, art under CC BY-NC 3.0 (LICENSE-ASSETS).
 id = "cobblemon"
 name = "Cobblemon"
-version = "1.8.4-horizon.20261213"
-description = """Cobblemon 1.8.4, ported to Horizon as a native Rust mod by Jean Vitor and MNS Tech. \
-Pokémon to catch, battle, train, ride and trade, with the original models, animations, spawns, \
-moves, items, NPCs, fishing, cooking and fossils. Original mod by the Cobblemon team \
-(https://cobblemon.com): code under its MPL-2.0 licence, models, textures and sounds under \
-CC BY-NC 3.0 (see LICENSE-ASSETS); this is an unofficial port, not made \
-or endorsed by the Cobblemon team. Sounds are \
-Cobblemon's own, re-encoded smaller so the package fits the registry. \
-Runs on Horizon Nightly 2026-12-13 (7ec3f5b); the version's last part is that Nightly's date."""
+version = "1.8.4-horizon.20261220"
+description = """Cobblemon 1.8.4 for Horizon Nightly 2026-12-20 (c666da0), game 26.3. Native port 1.8.4-horizon.20261220 by Jean Vitor and MNS Tech. Catch, train, ride, evolve and trade Pokémon. Battle trainers, fish, cook and revive fossils. Original mod by The Cobblemon Team (https://cobblemon.com). Code and data under MPL-2.0. Art and sounds under CC BY-NC 3.0 (see LICENSE-ASSETS). Sounds re-encoded for size. Unofficial, non-commercial port."""
 authors = ["Jean Vitor", "MNS Tech", "The Cobblemon Team (original mod)"]
 license = "MPL-2.0 AND CC-BY-NC-3.0"
 api = "0.2"
@@ -21,6 +14,32 @@ namespaces = ["adorn", "botanypots", "carryon", "supplementaries"]
 
 [native]
 game = "26.3"
-horizon = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
-mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+horizon = "c666da0ce8ba97d5542e9d321d40f9df10455e29"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
+[[native.loop]]
+id = "brewing_guard"
+loop = "block_entities.tick"
+helper = "src/loops/brewing_guard.rs"
+with = "BrewingGuard"
+
+[[native.mixin]]
+id = "evolution_structure_references"
+target = "horizon_client::game::native_level_refs::Game<'_>::level_structures_at"
+kind = "HEAD"
+helper = "src/evolution/structure_refs_head.rs"
+bindings = [
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+  { name = "level", ty = "LevelRef", value = "level" },
+  { name = "pos", ty = "[i32; 3]", value = "pos" },
+]
+
+[[native.mixin]]
+id = "legacy_state_solidity"
+target = "horizon_client::game::native_block_states::Game<'_>::block_state_string"
+kind = "HEAD"
+helper = "src/spawn/solidity_head.rs"
+bindings = [
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+  { name = "state", ty = "BlockStateId", value = "state" },
+]

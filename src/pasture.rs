@@ -4,7 +4,7 @@
 //! (PASTURE_CONFLICT, Pokemon.isPastureConflictEnabled) gives a willDefendOwner Pokémon attack_hostile_mobs.
 use std::sync::Mutex;
 
-use mod_api::{BlockFace, Compound, ConfigPath, GoalSpec, LevelRef, MobFilter, ServerHost, SpawnReason, SupportType, Tag, Text};
+use mod_api::{BlockShapeKind, Compound, ConfigPath, GoalSpec, HostBlockStates, LevelRef, ServerHost, SpawnReason, Tag, Text};
 use serde_json::{json, Value};
 
 use crate::party::{self, sendout::OUT_TAG, Pokemon};
@@ -137,7 +137,7 @@ pub fn open(host: &mut dyn ServerHost, player: u128, level: LevelRef, base: [i32
 }
 
 /// The pasture this player has open, while their PC link is still that block.
-fn linked(host: &dyn ServerHost, player: u128) -> Option<(LevelRef, String, [i32; 3])> {
+pub(crate) fn linked(host: &dyn ServerHost, player: u128) -> Option<(LevelRef, String, [i32; 3])> {
     let (level, pos) = pc::link(player)?;
     let d = dim(host, level);
     with(host, |s| s.links.iter().any(|l| l.0 == player && l.1 == d && l.2 == pos)).then_some((level, d, pos))
@@ -177,19 +177,16 @@ pub fn view(host: &dyn ServerHost, player: u128) -> Value {
     let Some((_, d, pos)) = linked(host, player) else { return Value::Null };
     let tethers = with(host, |s| s.pastures.iter().find(|p| p.dim == d && p.pos == pos).map_or(vec![], |p| p.tethers.clone()));
     let list: Vec<Value> = tethers.iter().filter_map(|t| {
-        let mut v = find(host, t.player, &t.pokemon)?.client_view();
+        let pokemon = find(host, t.player, &t.pokemon)?;
+        let mut v = pokemon.client_view();
         v["mine"] = json!(t.player == player);
         v["owner"] = json!(t.name);
         // PasturePokemonDataDTO: canDefend is the species' willDefendOwner; the toggle's state.
-        v["can_defend"] = json!(crate::ai::species_flag(&t_species(host, t), "do"));
+        v["can_defend"] = json!(crate::ai::pokemon_profile(&pokemon)["do"] == true);
         v["conflict"] = json!(t.conflict);
         Some(v)
     }).collect();
     json!({"limit": LIMIT(), "max": LIMIT(), "tethered": list})
-}
-
-fn t_species(host: &dyn ServerHost, t: &Tether) -> String {
-    find(host, t.player, &t.pokemon).map(|p| p.species).unwrap_or_default()
 }
 
 /// PokemonPastureBlockEntity.canAddPokemon's checks, before the nearby count.
@@ -254,7 +251,7 @@ pub fn action(host: &mut dyn ServerHost, player: u128, words: &[&str]) -> bool {
             let on = *on == "1";
             let Some(t) = with(host, |s| s.pastures.iter().find(|q| q.dim == d && q.pos == pos)
                 .and_then(|q| q.tethers.iter().find(|t| t.player == player && t.pokemon == *uuid)).cloned()) else { return false };
-            if t.conflict == on || !crate::ai::species_flag(&t_species(host, &t), "do") {
+            if t.conflict == on || !find(host, t.player, &t.pokemon).is_some_and(|p| crate::ai::pokemon_profile(&p)["do"] == true) {
                 return false;
             }
             with(host, |s| {
@@ -303,30 +300,102 @@ fn facing(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> [i32; 2] {
     }
 }
 
+/// Block.isFaceFull for either horizontal face. Slice the collision shape at the
+/// probes in Horizon's VoxelShape::calculate_face and cover each X strip along Z.
+/// A bounding box alone would let a hollow frame or two disconnected posts pass.
+fn standable_face(boxes: &[[f64; 6]]) -> bool {
+    const EPS: f64 = 1e-7;
+    for y in [1.0 - EPS, EPS] {
+        let mut face: Vec<_> = boxes.iter().filter(|b| b[1] <= y && y < b[4]).collect();
+        if face.is_empty() || face.iter().any(|b| b[0] < -EPS || b[2] < -EPS || b[3] > 1.0 + EPS || b[5] > 1.0 + EPS) {
+            continue;
+        }
+        let mut xs = vec![0.0, 1.0];
+        for b in &face {
+            xs.extend([b[0], b[3]]);
+        }
+        xs.sort_unstable_by(f64::total_cmp);
+        face.sort_unstable_by(|a, b| a[2].total_cmp(&b[2]));
+        if xs.windows(2).all(|strip| {
+            if strip[1] - strip[0] <= EPS {
+                return true;
+            }
+            let mut end = 0.0_f64;
+            for b in &face {
+                if b[0] > strip[0] + EPS || b[3] < strip[1] - EPS {
+                    continue;
+                }
+                if b[2] > end + EPS {
+                    break;
+                }
+                end = end.max(b[5]);
+            }
+            end >= 1.0 - EPS
+        }) {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn pasture_needs_one_complete_collision_face() {
+    let left = [0., 0., 0., 0.5, 0.25, 1.];
+    let right = [0.5, 0., 0., 1., 0.25, 1.];
+    assert!(standable_face(&[right, left]));
+    assert!(standable_face(&[[0., 0.5, 0., 1., 1., 1.]]));
+    assert!(!standable_face(&[left, [0.5, 0.75, 0., 1., 1., 1.]]));
+    assert!(!standable_face(&[left, [0.5, 0., 0.1, 1., 0.25, 1.]]));
+    assert!(!standable_face(&[[0., 0.1, 0., 1., 0.9, 1.]]));
+    assert!(!standable_face(&[]));
+}
+
 /// PokemonPastureBlockEntity.isSafeFloor: not air, and something to stand on, or water for a swimmer or water
-/// walker, or lava for a lava swimmer.
-// shortcut: engine-blocked: entityCanStandOn is a sturdy top face (no per-entity shapes), and canWalkOnLava isn't in the behaviour
-// data (no 1.8.4 species sets it); upgrade with a block support API taking the entity.
-fn safe_floor(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], species: &str) -> bool {
-    let id = level.block(host, pos).map(|b| b.id(host)).unwrap_or_default();
-    let air = id.is_empty() || id.ends_with(":air") || id.ends_with("_air");
-    if air {
+/// walker, or lava for a lava swimmer or walker.
+// shortcut: engine-blocked: block_shape supplies an empty collision context, without the pasture Pokémon.
+fn safe_floor(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], profile: &Value) -> bool {
+    let Some(state) = level.block_state(host, pos) else { return false };
+    if host.block_states().is_air(state) != Some(false) {
         return false;
     }
-    if level.block_face_sturdy(host, pos, BlockFace::Up, SupportType::Full).unwrap_or(false)
-        || level.block_face_sturdy(host, pos, BlockFace::Down, SupportType::Full).unwrap_or(false) {
+    if level.block_shape(host, state, pos, BlockShapeKind::Collision).is_some_and(|boxes| standable_face(&boxes)) {
         return true;
     }
     let fluid = level.fluid_state(host, pos).filter(|f| f.amount > 0).map(|f| f.fluid.id(host)).unwrap_or_default();
-    let flag = |k| crate::ai::species_flag(species, k);
-    (fluid.contains("water") && (flag("ww") || flag("sw"))) || (fluid.contains("lava") && flag("sl"))
+    let flag = |k: &str| profile[k] == true;
+    !fluid.is_empty() && (((flag("ww") || flag("sw")) && host.fluid_in_tag(&fluid, "minecraft:water") == Some(true))
+        || ((flag("sl") || flag("wl")) && host.fluid_in_tag(&fluid, "minecraft:lava") == Some(true)))
 }
 
-/// Level.collidesWithSuffocatingBlock for a box.
-// shortcut: engine-blocked: any block collision shape counts, not only suffocating ones (glass, leaves); upgrade with a
-// suffocation-filtered collision query.
-fn collides(host: &dyn ServerHost, level: LevelRef, b: [f64; 6]) -> bool {
-    level.has_collisions(host, b).unwrap_or(true)
+/// Filter the level's world-space collision boxes by the suffocation rule at each
+/// intersecting cell. Touching just the floor is not an overlap. Refuse unloaded cells.
+fn suffocating_overlap(b: [f64; 6], shape: [f64; 6], mut check: impl FnMut([i32; 3]) -> Option<bool>) -> bool {
+    let lo: [f64; 3] = std::array::from_fn(|i| b[i].max(shape[i]));
+    let hi: [f64; 3] = std::array::from_fn(|i| b[i+3].min(shape[i+3]));
+    if (0..3).any(|i| hi[i] - lo[i] <= 1e-7) {
+        return false;
+    }
+    let cells = |i: usize| lo[i].floor() as i32..hi[i].ceil() as i32;
+    cells(0).any(|x| cells(1).any(|y| cells(2).any(|z| check([x, y, z]).unwrap_or(true))))
+}
+
+pub(crate) fn collides(host: &dyn ServerHost, level: LevelRef, b: [f64; 6]) -> bool {
+    let Some(shapes) = level.collision_boxes(host, b) else { return true };
+    shapes.into_iter().any(|shape| suffocating_overlap(b, shape, |pos| {
+        let state = level.block_state(host, pos)?;
+        level.state_is_suffocating(host, state, pos)
+    }))
+}
+
+#[cfg(test)]
+#[test]
+fn pasture_filters_non_suffocating_shapes_and_floor_contact() {
+    let body = [-0.5, 1.0, 0.0, 0.5, 2.0, 1.0];
+    let shape = [-1.0, 1.0, 0.0, 0.0, 2.0, 1.0];
+    assert!(!suffocating_overlap(body, shape, |_| Some(false)));
+    assert!(suffocating_overlap(body, shape, |p| Some(p == [-1, 1, 0])));
+    assert!(suffocating_overlap(body, shape, |_| None));
+    assert!(!suffocating_overlap(body, moved(shape, [0.0, -1.0, 0.0]), |_| Some(true)));
 }
 
 fn moved(b: [f64; 6], d: [f64; 3]) -> [f64; 6] {
@@ -336,20 +405,27 @@ fn moved(b: [f64; 6], d: [f64; 3]) -> [f64; 6] {
 /// PokemonPastureBlockEntity.makeSuitableY: inside blocks, the first free box up to 15 above with a safe floor under
 /// it; in the open, the first box down to 15 below that meets ground over a safe floor. Kotlin's half-block x/z nudge
 /// of the trial box is kept.
-fn suitable_y(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], b: [f64; 6], species: &str) -> Option<[i32; 3]> {
+fn suitable_y(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], b: [f64; 6], profile: &Value) -> Option<[i32; 3]> {
     let at = |dy: i32| [pos[0], pos[1] + dy, pos[2]];
     if collides(host, level, b) {
-        (1..=15).find(|&i| !collides(host, level, moved(b, [0.5, i as f64, 0.5])) && safe_floor(host, level, at(i - 1), species)).map(at)
+        (1..=15).find(|&i| !collides(host, level, moved(b, [0.5, i as f64, 0.5])) && safe_floor(host, level, at(i - 1), profile)).map(at)
     } else {
-        (1..=15).find(|&i| collides(host, level, moved(b, [0.5, -i as f64, 0.5])) && safe_floor(host, level, at(-i), species)).map(|i| at(-i + 1))
+        (1..=15).find(|&i| collides(host, level, moved(b, [0.5, -i as f64, 0.5])) && safe_floor(host, level, at(-i), profile)).map(|i| at(-i + 1))
     }
 }
 
 /// PokemonPastureBlockEntity.tether's spot: ceil(width)+1 blocks behind the block, then up to 6 steps further out
 /// until makeSuitableY finds a floor; None when nothing fits.
-fn spot(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], size: [f64; 2], species: &str) -> Option<[f64; 3]> {
+fn spot(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], size: [f64; 2], profile: &Value) -> Option<[f64; 3]> {
     let [dx, dz] = facing(host, level, pos);
     let out = size[0].ceil() as i32 + 1;
+    find_floor(host, level, pos, [dx, dz], out, size, profile)
+}
+
+/// Both the pasture and the resurrection tank walk six candidate boxes outwards.
+/// Kotlin starts the tank half a width away and the pasture a full width away.
+pub(crate) fn find_floor(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3],
+    [dx, dz]: [i32; 2], out: i32, size: [f64; 2], profile: &Value) -> Option<[f64; 3]> {
     let ideal = [pos[0] + dx * out, pos[1], pos[2] + dz * out];
     let (hw, h) = (size[0] / 2.0, size[1]);
     let (cx, cz) = (ideal[0] as f64 + 0.5, ideal[2] as f64 + 0.5);
@@ -357,7 +433,7 @@ fn spot(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], size: [f64; 2], s
     for i in 0..=5 {
         b = moved(b, [dx as f64, 0.0, dz as f64]);
         let at = [ideal[0] + dx * (i + 1), ideal[1], ideal[2] + dz * (i + 1)];
-        if let Some(p) = suitable_y(host, level, at, b, species) {
+        if let Some(p) = suitable_y(host, level, at, b, profile) {
             return Some([p[0] as f64 + 0.5, p[1] as f64, p[2] as f64 + 0.5]);
         }
     }
@@ -365,8 +441,8 @@ fn spot(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], size: [f64; 2], s
 }
 
 /// Where a new tether's entity is first put: the floor search's spot, else ceil(width)+1 behind the block.
-fn back(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], size: [f64; 2], species: &str) -> [f64; 3] {
-    spot(host, level, pos, size, species).unwrap_or_else(|| {
+fn back(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], size: [f64; 2], profile: &Value) -> [f64; 3] {
+    spot(host, level, pos, size, profile).unwrap_or_else(|| {
         let [dx, dz] = facing(host, level, pos);
         let out = size[0].ceil() as i32 + 1;
         [(pos[0] + dx * out) as f64 + 0.5, pos[1] as f64, (pos[2] + dz * out) as f64 + 0.5]
@@ -377,54 +453,101 @@ fn size_of(host: &dyn ServerHost, e: mod_api::EntityRef) -> [f64; 2] {
     e.dimensions(host).unwrap_or([0.6, 0.85])
 }
 
-/// Vanilla's Enemy mobs, as AttackHostileMobsTask hunts them: no slimes or magma cubes, piglins or creepers.
-// shortcut: engine-blocked: the filter is a fixed species list (MobFilter takes no class); upgrade with an Enemy class filter, and
-// the target isn't dropped when it leaves the tether box (canRoamTo) beyond what restrict_to keeps.
-const HOSTILE: &[&str] = &[
-    "zombie", "husk", "drowned", "zombie_villager", "zombified_piglin", "skeleton", "stray", "wither_skeleton", "bogged",
-    "spider", "cave_spider", "enderman", "endermite", "silverfish", "witch", "pillager", "vindicator", "evoker",
-    "illusioner", "ravager", "vex", "guardian", "elder_guardian", "blaze", "ghast", "phantom", "shulker", "hoglin",
-    "zoglin", "warden", "breeze", "creaking", "giant", "wither",
-];
+/// PokemonPastureBlockEntity.Tethering.canRoamTo tests the target block centre
+/// against [base - radius, base + radius), including Y.
+fn can_roam(base: [i32; 3], radius: i32, target: [f64; 3]) -> bool {
+    (0..3).all(|i| {
+        let delta = target[i].floor() + 0.5 - base[i] as f64;
+        delta >= -(radius as f64) && delta < radius as f64
+    })
+}
 
-fn hunt() -> GoalSpec {
-    GoalSpec::NearestTarget {
-        prey: MobFilter::Species(HOSTILE.iter().map(|s| format!("minecraft:{s}")).collect()),
-        must_see: true,
-        must_reach: false,
-        interval: 10,
+/// AttackHostileMobsTask excludes Slime and AbstractPiglin subclasses and creepers.
+fn eligible_hostile(id: &str, enemy: bool) -> bool {
+    enemy && !matches!(id, "minecraft:slime" | "minecraft:magma_cube" | "minecraft:piglin"
+        | "minecraft:piglin_brute" | "minecraft:creeper")
+}
+
+fn defend(host: &mut dyn ServerHost, entity: u32, on: bool) {
+    let Some(mob) = host.entity(entity).and_then(|e| host.mob(e)) else { return };
+    // Template target goals would bypass canRoamTo. Keep only melee movement.
+    for g in mob.target_goals(&*host).unwrap_or_default() {
+        mob.remove_target_goal(host, g.id);
+    }
+    let has_melee = mob.goals(&*host).unwrap_or_default().iter().any(|g| g.id == "melee_attack");
+    if on && !has_melee {
+        mob.add_goal(host, 2, &GoalSpec::MeleeAttack { speed: 1.2, follow_unseen: false });
+    } else if !on {
+        if has_melee {
+            mob.remove_goal(host, "melee_attack");
+        }
+        if mob.target(&*host).is_some() {
+            mob.set_target(host, None);
+        }
     }
 }
 
-/// pokemon_owned's attack_hostile_mobs while `is_pastured && pasture_conflict_enabled`, on the template's goals:
-/// the hunt and a melee goal when on; otherwise no target goals at all (the template's own wild-prey and
-/// hurt-by goals never apply to a pastured Pokémon), and the current target dropped.
-fn defend(host: &mut dyn ServerHost, entity: u32, on: bool) {
-    let Some(mob) = host.entity(entity).and_then(|e| host.mob(e)) else { return };
-    let spec = hunt();
-    let mut has = false;
-    for g in mob.target_goals(&*host).unwrap_or_default() {
-        if on && g.id == spec.id() {
-            has = true;
-        } else {
-            mob.remove_target_goal(host, g.id);
+fn guard(host: &mut dyn ServerHost, id: u32, base: [i32; 3], dim: &str, tether: &str, tick: u32) {
+    let Some(e) = host.entity(id) else { return };
+    let Some(level) = e.level(&*host) else { return };
+    if level.dimension().id(&*host).is_none_or(|d| d.as_str() != dim)
+        || !e.tags(&*host).is_some_and(|t| t.iter().any(|v| v.strip_prefix("cobblemon_tether_") == Some(tether))) { return; }
+    let Some(mob) = host.mob(e) else { return };
+    let radius = WANDER();
+    if let Some(old) = mob.target(&*host) {
+        let target = old.entity();
+        if old.health(&*host).is_some_and(|h| h > 0.0) && target.level(&*host) == Some(level)
+            && target.position(&*host).is_some_and(|pos| can_roam(base, radius, pos)) {
+            return;
+        }
+        mob.set_target(host, None);
+        mob.stop(host);
+    }
+    // NearestLivingEntitySensor refreshes every 20 ticks. Stagger scans over the herd.
+    if tick % 20 != id % 20 { return; }
+    let (Some(pos), Some(observer)) = (e.position(&*host), host.living(e)) else { return };
+    let mut best = None;
+    let mut distance = f64::INFINITY;
+    for other in level.entities_in(&*host, pos.map(|x| x - 16.0), pos.map(|x| x + 16.0)).unwrap_or_default() {
+        if other.id() == id || host.mob(other).is_none() { continue; }
+        let Some(kind) = other.kind(&*host).map(|k| k.id(&*host)) else { continue };
+        if !eligible_hostile(&kind, host.entity_type_is_enemy(&kind)) { continue; }
+        let Some(at) = other.position(&*host).filter(|p| can_roam(base, radius, *p)) else { continue };
+        let d = (0..3).map(|i| (at[i] - pos[i]).powi(2)).sum::<f64>();
+        if d >= distance { continue; }
+        let Some(living) = host.living(other) else { continue };
+        if living.health(&*host).is_some_and(|v| v > 0.0) && observer.has_line_of_sight(&*host, other) == Some(true) {
+            best = Some(living);
+            distance = d;
         }
     }
-    if on && !has {
-        mob.add_target_goal(host, 2, &spec);
-        mob.remove_goal(host, "melee_attack");
-        mob.add_goal(host, 2, &GoalSpec::MeleeAttack { speed: 1.2, follow_unseen: false });
-    } else if !on && mob.target(&*host).is_some() {
-        mob.set_target(host, None);
+    if best.is_some() {
+        mob.set_target(host, best);
     }
+}
+
+#[test]
+fn pasture_defense_checks_target_block_and_enemy_class() {
+    let base = [-4, 10, -7];
+    assert!(can_roam(base, 2, [-6.0, 8.0, -5.01]));
+    assert!(!can_roam(base, 2, [-6.01, 10.0, -7.0]));
+    assert!(!can_roam(base, 2, [-4.0, 12.0, -7.0]));
+    assert!(!can_roam(base, 2, [-4.0, 10.0, -5.0]));
+    for id in ["slime", "magma_cube", "piglin", "piglin_brute", "creeper"] {
+        assert!(!eligible_hostile(&format!("minecraft:{id}"), true));
+    }
+    assert!(eligible_hostile("minecraft:zombified_piglin", true));
+    assert!(eligible_hostile("new:enemy", true));
+    assert!(!eligible_hostile("minecraft:cow", false));
 }
 
 fn spawn(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], t: &Tether, p: &Pokemon) -> Option<u32> {
-    let ideal = back(host, level, pos, [0.6, 0.85], &p.species);
+    let profile = crate::ai::pokemon_profile(p);
+    let ideal = back(host, level, pos, [0.6, 0.85], profile);
     let e = level.spawn_mob(host, &format!("cobblemon:{}", p.species), ideal, SpawnReason::MobSummoned)?;
     // The spot needs the entity's own size (entity.refreshDimensions before the search).
     let size = size_of(host, e);
-    let Some(at) = spot(host, level, pos, size, &p.species) else {
+    let Some(at) = spot(host, level, pos, size, profile) else {
         e.discard(host);
         return None;
     };
@@ -447,10 +570,22 @@ fn spawn(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], t: &Tether, 
 /// A pasture removed at `ev.pos` (any dimension) is checked at the next tick rather than at its ticker's turn.
 pub fn tick(host: &mut dyn ServerHost) {
     let broken = std::mem::take(&mut *BROKEN.lock().unwrap());
-    let (pastures, on_cycle) = with(host, |s| {
+    let (pastures, on_cycle, guards, tick) = with(host, |s| {
         s.ticks += 1;
-        if s.ticks % UPDATE_TICKS() == 0 { (s.pastures.clone(), true) } else { (s.pastures.iter().filter(|p| broken.contains(&p.pos)).cloned().collect(), false) }
+        let mut guards = vec![];
+        for p in &s.pastures {
+            for t in &p.tethers {
+                if let Some(id) = t.entity.filter(|_| t.conflict) {
+                    guards.push((id, p.pos, p.dim.clone(), t.id.clone()));
+                }
+            }
+        }
+        let (pastures, on_cycle) = if s.ticks % UPDATE_TICKS() == 0 { (s.pastures.clone(), true) } else { (s.pastures.iter().filter(|p| broken.contains(&p.pos)).cloned().collect(), false) };
+        (pastures, on_cycle, guards, s.ticks)
     });
+    for (id, pos, dim, tether) in guards {
+        guard(host, id, pos, &dim, &tether, tick);
+    }
     for p in pastures {
         let Some(level) = host.level(&p.dim) else { continue };
         if level.can_spawn_entities_in_chunk(&*host, [p.pos[0] >> 4, p.pos[2] >> 4]) != Some(true) {
@@ -467,7 +602,11 @@ pub fn tick(host: &mut dyn ServerHost) {
         }
         // checkPokemon: the Pokémon left the PC, was released, or its tethering changed.
         let dead: Vec<String> = p.tethers.iter()
-            .filter(|t| find(host, t.player, &t.pokemon).is_none_or(|m| m.tethering != t.id))
+            .filter(|t| pc::with(host, t.player, |pc| {
+                // On a PC read failure the callback is skipped. Keep the tether until a successful read.
+                let stored = pc.boxes.iter().flat_map(|b| b.slots.iter().flatten()).find(|m| m.uuid == t.pokemon);
+                (stored.is_none_or(|m| m.tethering != t.id), false)
+            }))
             .map(|t| t.id.clone()).collect();
         if !dead.is_empty() {
             release(host, &p.dim, p.pos, |t| dead.contains(&t.id));
@@ -492,6 +631,10 @@ pub fn tick(host: &mut dyn ServerHost) {
             }
             let id = tags.iter().find_map(|t| t.strip_prefix("cobblemon_tether_")).unwrap_or("").to_string();
             let wanted = tethers.iter().find(|t| t.id == id);
+            if wanted.is_none() && with(host, |s| s.pastures.iter().any(|q|
+                q.dim == p.dim && q.pos != p.pos && q.tethers.iter().any(|t| t.id == id))) {
+                continue;
+            }
             let keep = wanted.is_some_and(|t| t.entity.is_none_or(|x| x == e.id() || host.entity(x).is_none()))
                 && !found.iter().any(|f| f.0 == id);
             if keep {

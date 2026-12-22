@@ -2,10 +2,9 @@
 //! CobblemonBoatRenderer). 26.x gives each wood its own boat entity type, so each Cobblemon boat type is its own
 //! entity type here (data/cobblemon/horizon/entity_type/<type>_(chest_)boat.json, on the oak boat templates) rather
 //! than Kotlin's one type with a synced `boatType`; the template carries the boat's physics, riding and chest.
-//! shortcut: engine-blocked: the template's own drop, pick item and fall-break planks are oak; vehicle_destroy + entity_join_level
-//! rename the dropped oak items to this type's while the break's drops join. Upgrade when Horizon's entity type
-//! files take a drop item.
-//! shortcut: engine-blocked: Horizon 26.3 only takes snowball/cat/parrot/villager/wandering_trader/wolf/zombie entity templates, so the
+//! shortcut: engine-blocked: vehicle_destroy reports only 'boat', without type, dimension or item provenance.
+//! Keep the replacement path disabled for generic events. Pick item and falling drops need typed support.
+//! shortcut: engine-blocked: Horizon 26.3 does not accept boat templates, so the
 //! four boat entity type files wait in Cobblemon/docs/pending-entity-types and placing a boat fails; move them back
 //! when the oak boat templates are allowed.
 //! shortcut: engine-blocked: CobblemonBoatType.mountedOffset (the rider's x offset) is the template's; upgrade when an API sets it.
@@ -41,8 +40,6 @@ struct BoatItem {
     chest: bool,
 }
 
-/// Player.blockInteractionRange's default, getPlayerPOVHitResult's reach.
-const REACH: f64 = 4.5;
 /// The boat's box (EntityType.OAK_BOAT's sized(1.375, 0.5625)).
 const WIDTH: f64 = 1.375;
 const HEIGHT: f64 = 0.5625;
@@ -63,7 +60,13 @@ fn place(host: &mut dyn ServerHost, player: u128, hand: Hand, name: &str, _chest
     else {
         return InteractionResult::Pass;
     };
-    let Some(hit) = pov_hit(host, level, eye, dir) else { return InteractionResult::Pass };
+    // CobblemonBoatItem.use calls getPlayerPOVHitResult with Fluid.ANY.
+    let range = host.living(e).and_then(|l| l.attribute_value(host, "minecraft:block_interaction_range")).unwrap_or(4.5);
+    let end = std::array::from_fn(|i| eye[i] + dir[i] * range);
+    let Some(hit) = level.clip(host, eye, end, ClipBlock::Outline, ClipFluid::Any)
+        .filter(|h| !h.miss) else { return InteractionResult::Pass };
+    let event_pos = hit.block.map(|v| v as f64 + 0.5);
+    let hit = hit.location;
     // A rider (any pickable entity) whose grown box holds the eye: pass, as Kotlin does.
     let reach: [f64; 3] = std::array::from_fn(|i| eye[i] + dir[i] * 5.0);
     if let Some(hits) = level.ray_trace_entities(&*host, eye, reach, 1.0, Some(e)) {
@@ -77,19 +80,29 @@ fn place(host: &mut dyn ServerHost, player: u128, hand: Hand, name: &str, _chest
     }
     let half = WIDTH / 2.0;
     let aabb = [hit[0] - half, hit[1], hit[2] - half, hit[0] + half, hit[1] + HEIGHT, hit[2] + half];
-    // shortcut: engine-blocked: noCollision counts blocks only (entities aren't checked); upgrade with an entity-aware collision read.
     if level.has_collisions(&*host, aabb) != Some(false) {
         return InteractionResult::Fail;
+    }
+    // shortcut: engine-blocked: Horizon has no canBeCollidedWith/isPushable for special entities.
+    // Check ordinary living entities, boats and minecarts, excluding spectators and drops.
+    let [x, y, z, xx, yy, zz] = aabb;
+    let Some(near) = level.entities_in(&*host, [x, y, z], [xx, yy, zz]) else { return InteractionResult::Fail };
+    for other in near {
+        if other.spectator(&*host) == Some(true) || other.is_alive(&*host) == Some(false) { continue; }
+        let Some(kind) = other.kind(&*host).map(|k| k.id(&*host)) else { continue };
+        if obstructs(&kind, host.living(other).is_some()) {
+            return InteractionResult::Fail;
+        }
     }
     let mut nbt = Compound::new();
     nbt.insert("Rotation".into(), Tag::List(vec![Tag::Float(yaw.to_bits()), Tag::Float(0f32.to_bits())]));
     let Some(dim) = level.dimension().id(&*host) else { return InteractionResult::Pass };
-    // shortcut: engine-blocked: summoned through /summon's path, which may answer None outside a command; upgrade with a plain
-    // entity spawn when one exists.
-    if host.summon(&format!("cobblemon:{name}"), &dim, hit, nbt).is_none() {
+    let kind = format!("cobblemon:{name}");
+    if host.summon(&dim, &kind, hit, nbt).is_none() {
         return InteractionResult::Fail;
     }
-    let _ = e.game_event(host, "minecraft:entity_place");
+    let _ = level.game_event(host, "minecraft:entity_place", event_pos, mod_api::GameEventContext { source_entity: Some(e), affected_state: None });
+    let _ = p.award_stat(host, mod_api::StatType::Used, &kind, 1);
     if p.is_creative(&*host) != Some(true) {
         if let Some(l) = host.living(e) {
             let stack = l.hand_item(&*host, hand);
@@ -99,38 +112,20 @@ fn place(host: &mut dyn ServerHost, player: u128, hand: Hand, name: &str, _chest
     InteractionResult::SuccessServer
 }
 
-/// getPlayerPOVHitResult with ClipContext.Fluid.ANY: the block ray (fluids not counted by LevelRef::clip), then a
-/// walk along it for the first fluid in front of that block. The point where a block hit lands; None on a miss.
-fn pov_hit(host: &dyn ServerHost, level: mod_api::LevelRef, eye: [f64; 3], dir: [f64; 3]) -> Option<[f64; 3]> {
-    let end: [f64; 3] = std::array::from_fn(|i| eye[i] + dir[i] * REACH);
-    let block = level.clip(host, eye, end, ClipBlock::Outline, ClipFluid::None)?;
-    let limit = if block.miss { REACH } else { dist(eye, block.location) };
-    let in_fluid = |t: f64| {
-        let p: [f64; 3] = std::array::from_fn(|i| eye[i] + dir[i] * t);
-        let b = p.map(|v| v.floor() as i32);
-        level.fluid_state(host, b).is_some_and(|f| f.amount > 0 && p[1] - b[1] as f64 <= fluid_height(f.amount, f.source))
-    };
-    let step = 0.05;
-    let mut t = 0.0;
-    while t < limit {
-        let next = (t + step).min(limit);
-        if in_fluid(next) {
-            // Refine to the surface between the last dry point and this one.
-            let (mut lo, mut hi) = (t, next);
-            for _ in 0..12 {
-                let mid = (lo + hi) / 2.0;
-                if in_fluid(mid) { hi = mid } else { lo = mid }
-            }
-            return Some(std::array::from_fn(|i| eye[i] + dir[i] * hi));
-        }
-        t = next;
-    }
-    (!block.miss).then_some(block.location)
+fn obstructs(kind: &str, living: bool) -> bool {
+    let id = kind.split_once(':').map_or(kind, |(_, id)| id);
+    (living && kind != "minecraft:armor_stand") || id.ends_with("_boat") || id.ends_with("_raft")
+        || id == "minecart" || id.ends_with("_minecart")
 }
 
-/// FluidState.getOwnHeight: amount / 9 (a fluid under the same fluid is full height; not known here).
-fn fluid_height(amount: u8, _source: bool) -> f64 {
-    amount as f64 / 9.0
+#[test]
+fn placement_overlap() {
+    for id in ["minecraft:chest_minecart", "minecraft:bamboo_raft", "cobblemon:apricorn_boat"] {
+        assert!(obstructs(id, false));
+    }
+    assert!(obstructs("cobblemon:fuecoco", true));
+    assert!(!obstructs("minecraft:item", false));
+    assert!(!obstructs("minecraft:armor_stand", true));
 }
 
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -139,8 +134,8 @@ fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 // ---- the drops ------------------------------------------------------------------------------------------------
 
-/// Breaks being dropped: where, which boat, until when.
-static BREAKS: Mutex<Vec<([f64; 3], &'static str, Instant)>> = Mutex::new(Vec::new());
+/// Breaks being dropped: position, type, deadline, number of planks already claimed.
+static BREAKS: Mutex<Vec<([f64; 3], &'static str, Instant, u8)>> = Mutex::new(Vec::new());
 
 /// Hooks::vehicle_destroy: one of ours is about to drop its items.
 pub fn destroyed(kind: &str, pos: [f64; 3]) {
@@ -148,10 +143,10 @@ pub fn destroyed(kind: &str, pos: [f64; 3]) {
     let mut b = BREAKS.lock().unwrap_or_else(|e| e.into_inner());
     let now = Instant::now();
     b.retain(|x| x.2 > now);
-    b.push((pos, name, now + Duration::from_millis(250)));
+    b.push((pos, name, now + Duration::from_millis(250), 0));
 }
 
-/// The oak item the template drops → this boat type's (getDropItem; checkFallDamage's planks).
+/// The oak item the template drops â†’ this boat type's (getDropItem; checkFallDamage's planks).
 fn replacement(oak: &str, name: &str) -> Option<String> {
     let w = wood(name);
     match oak {
@@ -162,23 +157,43 @@ fn replacement(oak: &str, name: &str) -> Option<String> {
     }
 }
 
+// A break drops either one matching boat or up to three planks, never both.
+fn claim(id: &str, name: &str, count: i32, used: &mut u8) -> Option<String> {
+    let next = match id {
+        "minecraft:oak_planks" if (1..=3).contains(&count) && *used + count as u8 <= 3 => *used + count as u8,
+        "minecraft:oak_boat" if !name.ends_with("_chest_boat") && count == 1 && *used == 0 => 3,
+        "minecraft:oak_chest_boat" if name.ends_with("_chest_boat") && count == 1 && *used == 0 => 3,
+        _ => return None,
+    };
+    *used = next;
+    replacement(id, name)
+}
+
 /// Hooks::entity_join_level: a fresh item dropped where one of ours just broke gets its own item id.
 pub fn joined(host: &mut dyn ServerHost, kind: &str, entity: u32, pos: [f64; 3], from_disk: bool) {
     if from_disk || kind != "minecraft:item" {
         return;
     }
-    let name = {
-        let b = BREAKS.lock().unwrap_or_else(|e| e.into_inner());
-        let now = Instant::now();
-        match b.iter().find(|x| x.2 > now && dist(x.0, pos) < 2.0) {
-            Some(x) => x.1,
-            None => return,
-        }
-    };
+    if BREAKS.lock().unwrap().is_empty() { return; }
     let Some(e) = host.entity(entity) else { return };
     let Some(Tag::Compound(item)) = e.nbt(host).and_then(|c| c.get(&"Item".into()).cloned()) else { return };
     let Some(Tag::String(id)) = item.get(&"id".into()) else { return };
-    let Some(new) = replacement(&id.to_string_lossy(), name) else { return };
+    let id = id.to_string_lossy();
+    let count = match item.get(&"count".into()) {
+        Some(Tag::Int(n)) => *n,
+        Some(Tag::Byte(n)) => *n as i32,
+        None => 1,
+        _ => return,
+    };
+    let new = {
+        let mut b = BREAKS.lock().unwrap();
+        let now = Instant::now();
+        b.retain(|x| x.2 > now);
+        let Some(i) = b.iter().rposition(|x| dist(x.0, pos) < 2.0) else { return };
+        let Some(new) = claim(&id, b[i].1, count, &mut b[i].3) else { return };
+        if b[i].3 == 3 { b.swap_remove(i); }
+        new
+    };
     let mut item = item.clone();
     item.insert("id".into(), Tag::String(new.as_str().into()));
     let mut c = Compound::new();
@@ -266,14 +281,22 @@ impl EntityRenderer for Boat {
 #[cfg(test)]
 #[test]
 fn drops_and_names() {
+    let mut used = 0;
+    assert!(claim("minecraft:oak_chest_boat", "apricorn_boat", 1, &mut used).is_none());
+    assert!(claim("minecraft:oak_planks", "apricorn_boat", 64, &mut used).is_none());
+    assert!(claim("minecraft:oak_planks", "apricorn_boat", 1, &mut used).is_some());
+    assert!(claim("minecraft:oak_boat", "apricorn_boat", 1, &mut used).is_none());
+    assert!(claim("minecraft:oak_planks", "apricorn_boat", 2, &mut used).is_some());
+    assert!(claim("minecraft:oak_planks", "apricorn_boat", 1, &mut used).is_none());
     assert_eq!(wood("saccharine_chest_boat"), "saccharine");
     assert_eq!(replacement("minecraft:oak_chest_boat", "apricorn_chest_boat").as_deref(), Some("cobblemon:apricorn_chest_boat"));
     assert_eq!(replacement("minecraft:oak_planks", "saccharine_boat").as_deref(), Some("cobblemon:saccharine_planks"));
     assert_eq!(replacement("minecraft:chest", "apricorn_chest_boat"), None);
-    assert!((fluid_height(8, true) - 8.0 / 9.0).abs() < 1e-9);
 }
 
 /// Table lengths for stats.rs (local leak check).
 pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
     out.push(("boat::BREAKS", BREAKS.lock().map_or(0, |g| g.len())));
 }
+
+pub(crate) fn stop() { BREAKS.lock().unwrap().clear(); }

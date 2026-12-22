@@ -2,8 +2,8 @@
 use mod_api::ServerHost;
 
 /// LivingEntity.baseTick's breath for canBreatheUnderwater species: no air lost under water.
-pub fn breathes(kind: &str) -> bool {
-    crate::ai::breathes(kind)
+pub fn breathes(host: &mut dyn ServerHost, entity: u32, kind: &str) -> bool {
+    crate::ai::breathes(kind, || crate::render::published(host, entity).0)
 }
 
 pub fn left(entity: u32) {

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "cobblemon:max_potion"
+  },
+  "reagent": {
+    "item": "cobblemon:lum_berry"
+  },
+  "output": {
+    "id": "cobblemon:full_restore"
+  }
+}

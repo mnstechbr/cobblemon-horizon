@@ -13,10 +13,7 @@
   "parent": "cobblemon:geological/obtain_fossil",
   "criteria": {
     "resurrected_pokemon": {
-      "trigger": "cobblemon:resurrect_pokemon",
-      "conditions": {
-        "species": "any"
-      }
+      "trigger": "minecraft:impossible"
     }
   }
 }

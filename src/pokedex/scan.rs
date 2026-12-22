@@ -1,8 +1,8 @@
 //! Hold-to-scan: PokedexItem (used over time, TOOT_HORN), PokedexUsageContext (zoom, focus, scan progress, the
 //! short click that opens the GUI), PokemonScanner (the ray with inflated hitboxes), PokedexScannerRenderer (the
 //! scan overlay) and the Start/FinishScanning handlers with ServerConfirmedRegisterPacket.
-//! shortcut: engine-blocked: the client cannot list entities or read their Pokémon, so the server finds the one in focus
-//! (PokemonScanner.detectEntity) and sends what the overlay shows; Cobblemon does that on the client.
+//! The client chooses the tracked entity every tick. The server validates new targets and
+//! returns the Pokémon details, because the player's full discovery records are server-side.
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -52,7 +52,7 @@ impl ItemPart for PokedexItem {
     fn use_duration(&self, _: &dyn mod_api::Host, ev: &mut UseDurationEvent<'_>) {
         ev.duration = USE_DURATION;
     }
-    fn use_animation(&self, _: &dyn ClientHost, ev: &mut UseAnimationEvent<'_>) {
+    fn use_animation(&self, _: &dyn mod_api::Host, ev: &mut UseAnimationEvent<'_>) {
         *ev.animation = UseAnimation::TootHorn;
     }
 }
@@ -81,7 +81,22 @@ impl IPayloadHandler for ScanHandler {
 /// range + zoom, none when a block hides it.
 fn detect(host: &dyn ServerHost, player: u128, zoom: f64) -> Option<u32> {
     let me = host.player(player)?.entity();
-    let (eye, look, pos, level) = (me.eye_position(host)?, me.view_vector(host)?, me.position(host)?, me.level(host)?);
+    detect_ray(host, me, me.view_vector(host)?, zoom)
+}
+
+fn look_vector([yaw, pitch]: [f32; 2]) -> [f64; 3] {
+    let (sy, cy) = f64::from(yaw).to_radians().sin_cos();
+    let (sp, cp) = f64::from(pitch).to_radians().sin_cos();
+    [-sy * cp, -sp, cy * cp]
+}
+
+fn local_target(host: &dyn ClientHost, zoom: f32) -> Option<u32> {
+    let me = host.local_player()?.entity();
+    detect_ray(host, me, look_vector(me.rotation(host)?), f64::from(zoom) * BLOCK_LENGTH_PER_ZOOM_STAGE)
+}
+
+fn detect_ray(host: &dyn mod_api::Host, me: mod_api::EntityRef, look: [f64; 3], zoom: f64) -> Option<u32> {
+    let (eye, pos, level) = (me.eye_position(host)?, me.position(host)?, me.level(host)?);
     let max = RANGE + zoom;
     let half = 12.0 + zoom;
     let mut closest: Option<u32> = None;
@@ -96,20 +111,16 @@ fn detect(host: &dyn ServerHost, player: u128, zoom: f64) -> Option<u32> {
         let grow: [f64; 3] = std::array::from_fn(|i| (inflation - 1.0) * size[i] / 2.0);
         let (lo, hi): ([f64; 3], [f64; 3]) = (std::array::from_fn(|i| lo[i] - grow[i]), std::array::from_fn(|i| hi[i] + grow[i]));
         let Some(t) = ray_box(eye, look, max, lo, hi) else { continue };
-        let hit: [f64; 3] = std::array::from_fn(|i| eye[i] + look[i] * t);
-        let dist = t;
-        if dist < closest_d {
+        if t < closest_d {
             closest = Some(e.id());
-            closest_d = dist;
-        }
-        if closest.is_some() {
-            let blocked = level.clip(host, eye, hit, mod_api::ClipBlock::Collider, mod_api::ClipFluid::None).is_some_and(|c| !c.miss);
-            if blocked {
-                closest = None;
-            }
+            closest_d = t;
         }
     }
-    closest
+    // All intersections are on the same ray. Clipping the nearest one once also
+    // prevents a farther entity behind a wall from hiding a nearer visible one.
+    let id = closest?;
+    let hit = std::array::from_fn(|i| eye[i] + look[i] * closest_d);
+    level.clip(host, eye, hit, mod_api::ClipBlock::Collider, mod_api::ClipFluid::None)?.miss.then_some(id)
 }
 
 /// AABB.clip from `eye` along unit `dir` for `len`: the distance to the entry point (0 when inside).
@@ -156,6 +167,17 @@ pub fn tick(host: &mut dyn ServerHost) {
                 FOCUS.lock().unwrap().get_or_insert_default().remove(&player);
                 STARTS.lock().unwrap().get_or_insert_default().remove(&player);
             }
+            Some("target") => {
+                let Some(request) = v["request"].as_u64() else { continue };
+                let Some(e) = entity else { continue };
+                if detect(host, player, zoom * BLOCK_LENGTH_PER_ZOOM_STAGE) != Some(e) {
+                    // The client's movement packet may still be in flight. Retry on the client.
+                    continue;
+                }
+                let info = crate::party::entity_pokemon(host, e).map(|p| focus_info(host, player, e, &p));
+                reply(host, player, json!({"request":request,"focus":info}));
+            }
+            // Older clients ask for an untargeted server scan each tick.
             Some("focus") => {
                 let found = detect(host, player, zoom * BLOCK_LENGTH_PER_ZOOM_STAGE);
                 let pokemon = found.and_then(|e| crate::party::entity_pokemon(host, e).map(|p| (e, p)));
@@ -236,6 +258,10 @@ struct Ctx {
     register_completed: bool,
     scanned_species: Option<String>,
     focus: Option<Focus>,
+    target: Option<u32>,
+    request: u32,
+    retry_at: i32,
+    answered: bool,
     view_info_ticks: i32,
     scanning_progress: f32,
     display_register_info_intervals: f32,
@@ -290,9 +316,13 @@ pub fn receive(v: &Value) {
 fn handle_sync(host: &dyn ClientHost, v: &Value) {
     if let Some(f) = v.get("focus") {
         with(|c| {
-            if !c.scanning_gui_open {
+            if !c.scanning_gui_open || c.answered || v["request"].as_u64() != Some(u64::from(c.request)) || c.target.is_none() {
                 return;
             }
+            if !f.is_null() && f["entity"].as_u64() != c.target.map(u64::from) {
+                return;
+            }
+            c.answered = true;
             let Some(entity) = f["entity"].as_u64() else { return reset_focused(c) };
             reset_focused(c);
             c.focus = Some(Focus {
@@ -353,6 +383,8 @@ fn reset_focused(c: &mut Ctx) {
 
 fn reset_state(c: &mut Ctx, animations: bool) {
     c.scanning_gui_open = false;
+    c.target = None;
+    c.answered = false;
     c.zoom_level = 0.0;
     c.zoom_modifier = 1.0;
     c.focus_intervals = 0.0;
@@ -361,6 +393,26 @@ fn reset_state(c: &mut Ctx, animations: bool) {
         c.inner_ring_rotation = 0.0;
         c.transition_intervals = 0.0;
         c.usage_intervals = 0.0;
+    }
+}
+
+fn track_target(c: &mut Ctx, next: Option<u32>) {
+    if next != c.target {
+        reset_focused(c);
+        let had_target = c.target.is_some();
+        c.target = next;
+        c.request = c.request.wrapping_add(1);
+        c.answered = false;
+        c.retry_at = 0;
+        if had_target {
+            c.outbox.push(json!({"op":"reset"}));
+        }
+    }
+    if let Some(entity) = next {
+        if !c.answered && c.used_ticks >= c.retry_at {
+            c.outbox.push(json!({"op":"target","entity":entity,"zoom":c.zoom_level,"request":c.request}));
+            c.retry_at = c.used_ticks.saturating_add(10);
+        }
     }
 }
 
@@ -382,7 +434,8 @@ pub fn client_tick(host: &mut dyn ClientHost) {
                     sound(&*host, "scan_open");
                 }
                 if c.scanning_gui_open {
-                    c.outbox.push(json!({ "op": "focus", "zoom": c.zoom_level }));
+                    let next = local_target(host, c.zoom_level);
+                    track_target(c, next);
                 }
                 if c.scanned_species.is_some() && c.focus.is_some() {
                     sound(&*host, "scan_loop");
@@ -727,6 +780,33 @@ fn info_frames(host: &dyn ClientHost, d: &mut dyn DrawContext, c: &Ctx, cx: f32,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tracked_focus_invalidates_old_replies_and_does_not_poll_when_answered() {
+        let mut c = Ctx { used_ticks: 6, ..Default::default() };
+        track_target(&mut c, Some(42));
+        let first = c.request;
+        assert_eq!(c.outbox.len(), 1);
+        c.used_ticks += 9;
+        track_target(&mut c, Some(42));
+        assert_eq!(c.outbox.len(), 1);
+        c.used_ticks += 1;
+        track_target(&mut c, Some(42));
+        assert_eq!(c.outbox.len(), 2);
+        c.answered = true;
+        c.used_ticks += 20;
+        track_target(&mut c, Some(42));
+        assert_eq!(c.outbox.len(), 2);
+        c.scanning_progress = 35.0;
+        track_target(&mut c, None);
+        assert_eq!(c.scanning_progress, 0.0);
+        track_target(&mut c, Some(42));
+        assert_ne!(c.request, first);
+        assert_eq!(c.outbox.len(), 4);
+        assert_eq!(look_vector([0.0, 0.0]), [0.0, 0.0, 1.0]);
+        assert!((look_vector([90.0, 0.0])[0] + 1.0).abs() < 1e-9);
+        assert!((look_vector([0.0, -90.0])[1] - 1.0).abs() < 1e-9);
+    }
 
     #[test]
     fn ray_and_zoom() {

@@ -168,7 +168,7 @@ pub(crate) fn load_model(geo: &Value) -> Result<(ModelPart, Paths), String> {
     Ok((ModelPart::new(Vec::new(), tops, pose([0.0, 24.0, 0.0], [0.0; 3])), paths))
 }
 
-fn part<'a>(root: &'a mut ModelPart, path: &[String]) -> Option<&'a mut ModelPart> {
+pub(crate) fn part<'a>(root: &'a mut ModelPart, path: &[String]) -> Option<&'a mut ModelPart> {
     path.iter().try_fold(root, |p, n| p.get_child_mut(n))
 }
 
@@ -237,6 +237,16 @@ fn ev(e: &Vec3e, t: f64) -> [f64; 3] {
 
 impl Channel {
     fn at(&self, t: f64) -> [f64; 3] {
+        self.sample(t, ev)
+    }
+
+    fn at_size(&self, t: f64, size: f64) -> [f64; 3] {
+        self.sample(t, |values, clock| {
+            std::array::from_fn(|i| values[i].eval_with(clock, &|name| if name == "q.entity_size" { size } else { 0.0 }))
+        })
+    }
+
+    fn sample(&self, t: f64, ev: impl Fn(&Vec3e, f64) -> [f64; 3]) -> [f64; 3] {
         let keys = match self {
             Channel::Const(e) => return ev(e, t),
             Channel::Keys(k) => k,
@@ -357,7 +367,11 @@ impl Animation {
         self.effects_in(p, n)
     }
 
-    pub(crate) fn apply(&self, root: &mut ModelPart, paths: &Paths, mut t: f64, w: f32) {
+    pub(crate) fn apply(&self, root: &mut ModelPart, paths: &Paths, t: f64, w: f32) {
+        self.apply_sized(root, paths, t, w, None);
+    }
+
+    fn apply_sized(&self, root: &mut ModelPart, paths: &Paths, mut t: f64, w: f32, size: Option<f64>) {
         if w <= 0.0 {
             return;
         }
@@ -367,7 +381,7 @@ impl Animation {
         for b in &self.bones {
             let Some(p) = paths.get(&b.name).and_then(|path| part(root, path)) else { continue };
             if let Some(c) = &b.position {
-                let v = c.at(t);
+                let v = match size { Some(d) => c.at_size(t, d), None => c.at(t) };
                 p.x += v[0] as f32 * w;
                 p.y -= v[1] as f32 * w; // Bedrock's y is up, a model's is down
                 p.z += v[2] as f32 * w;
@@ -392,7 +406,7 @@ impl Animation {
 
 /// A poser string's argument: a quoted or bare word, a number, or a nested call (`q.array(...)`, `q.curve(...)`).
 #[derive(Debug, Clone, PartialEq)]
-enum Arg {
+pub(crate) enum Arg {
     S(String),
     N(f64),
     F(String, Vec<Arg>),
@@ -430,7 +444,7 @@ fn arg(s: &mut &str) -> Option<Arg> {
 
 /// `q.bedrock('group', 'anim')` -> ("bedrock", [group, anim]); also the old `bedrock(group, anim)`. Text after
 /// the call is ignored (one poser has a stray parenthesis).
-fn call(s: &str) -> Option<(String, Vec<Arg>)> {
+pub(crate) fn call(s: &str) -> Option<(String, Vec<Arg>)> {
     let mut s = s;
     match arg(&mut s)? {
         Arg::F(n, a) => Some((n, a)),
@@ -475,15 +489,69 @@ enum Motion {
     /// q.pitch_tilt (PitchTiltAnimation): the bone pitches with the direction of motion, at most `max_change`
     /// degrees a frame.
     PitchTilt { bone: String, max_change: f32, min: f32, max: f32 },
-    /// q.sine_wing_flap (WingFlapIdleAnimation over sineFunction): both wings turn by a sine of the animation
-    /// seconds about one axis (0 x, 1 y, 2 z), the right one mirrored.
-    WingFlap { amplitude: f32, period: f32, shift: f32, axis: u8, left: String, right: String },
+    /// WingFlapIdleAnimation mirrors the right wing. Kotlin triangle waves also offset the second pair's clock.
+    WingFlap { amplitude: f32, period: f32, shift: f32, axis: u8, left: String, right: String, triangle_offset: Option<f32> },
+    LimbWave { amplitude: f32, period: f32, scalar: f32, head: f32, segments: Vec<(String, f32)> },
+    SineY { bone: String, amplitude: f32, period: f32 },
 }
 
-/// Poser animations not drawn in the current reload (unknown procedural ones, random picks).
+/// Poser animations not drawn in the current reload.
 static SKIPPED: AtomicUsize = AtomicUsize::new(0);
 
+/// JsonPose.idleAnimations resolves the animation name once when constructing the pose.
+/// Golem chains two independent choices. Only roll the second when the first fails.
+fn idle_choice(mut s: &str, mut roll: impl FnMut() -> f64) -> Option<String> {
+    loop {
+        s = s.trim_start();
+        if let Some(inner) = s.strip_prefix('(') {
+            s = inner;
+        }
+        match arg(&mut s)? {
+            Arg::S(name) => return Some(name),
+            Arg::F(f, args) if f == "math.random" && (args.is_empty() || args == [Arg::N(0.0), Arg::N(1.0)]) => {
+                let (threshold, choices) = s.trim_start().strip_prefix('<')?.split_once('?')?;
+                let (yes, no) = choices.split_once(':')?;
+                s = if roll() < threshold.trim().parse::<f64>().ok()? { yes } else { no };
+            }
+            _ => return None,
+        }
+    }
+}
+
+// WaveAnimation.kt with a fixed head. Child bones inherit their parent's angle,
+// so apply only the change in slope between consecutive segment midpoints.
+fn limb_wave_y(swing: f32, amplitude: f32, period: f32, scalar: f32, head: f32,
+               segments: &[(String, f32)], mut rotate: impl FnMut(&str, f32)) {
+    let wave = |t: f32| (2.0 * PI / period * t).sin() * amplitude;
+    let mut offset = (head + segments.iter().map(|s| s.1).sum::<f32>()) / scalar - head / scalar;
+    let mut previous_length = head;
+    let mut previous_angle = 0.0;
+    for (bone, length) in segments {
+        let before = offset + previous_length / 2.0 / scalar;
+        let after = offset - length / 2.0 / scalar;
+        let angle = ((wave(swing + after) - wave(swing + before)) / (before - after)).atan();
+        rotate(bone, angle - previous_angle);
+        previous_angle = angle;
+        previous_length = *length;
+        offset = (offset - length / scalar).max(0.0);
+    }
+}
+
+fn wing_angle(time: f32, amplitude: f32, period: f32, shift: f32, triangle_offset: Option<f32>) -> f32 {
+    if let Some(offset) = triangle_offset {
+        let phase = (time + offset + 3.0 * period / 4.0).rem_euclid(period) - period / 2.0;
+        4.0 * amplitude / period * phase.abs() - amplitude + shift
+    } else {
+        (2.0 * PI / period * time).sin() * amplitude + shift
+    }
+}
+
 fn motion(s: &str, anim: &mut AnimFn) -> Option<Motion> {
+    if let Some(mut args) = s.strip_prefix("q.bedrock(").filter(|args| args.contains("math.random(")) {
+        let Arg::S(group) = arg(&mut args)? else { return None };
+        let name = idle_choice(args.trim_start().strip_prefix(',')?, molang::random)?;
+        return anim(&group, &name).map(Motion::Bedrock);
+    }
     let (name, a) = call(s)?;
     let bone = |i: usize, d: &str| sarg(&a, i).unwrap_or(d).to_string();
     Some(match name.as_str() {
@@ -515,7 +583,24 @@ fn motion(s: &str, anim: &mut AnimFn) -> Option<Motion> {
         "bimanual_swing" => Motion::Swing { p: narg(&a, 0, 0.6662), a: narg(&a, 1, 1.0), left: bone(2, "arm_left"), right: bone(3, "arm_right") },
         "pitch_tilt" => Motion::PitchTilt { bone: bone(0, "root"), max_change: narg(&a, 1, 1.5), min: narg(&a, 2, -45.0), max: narg(&a, 3, 45.0) },
         // the verticalShift is used as given (radians), as ClientMoLangFunctions passes it; an axis other than x/y/z is y
-        "sine_wing_flap" => Motion::WingFlap {
+        "limb_wave_y" if a.len() >= 6 && a.len() % 2 == 0 => {
+            let period = narg(&a, 1, 0.0);
+            let scalar = narg(&a, 2, 0.0);
+            let head = narg(&a, 3, 0.0);
+            let mut segments = Vec::new();
+            for pair in a[4..].chunks_exact(2) {
+                let length = narg(pair, 1, 0.0);
+                if length <= 0.0 { return None; }
+                segments.push((sarg(pair, 0)?.to_string(), length));
+            }
+            if period <= 0.0 || scalar <= 0.0 || head < 0.0 { return None; }
+            Motion::LimbWave { amplitude: narg(&a, 0, 0.0), period, scalar, head, segments }
+        }
+        "sine_translation_y" if a.len() == 3 && narg(&a, 2, 0.0) > 0.0 => Motion::SineY {
+            bone: sarg(&a, 0)?.to_string(), amplitude: narg(&a, 1, 0.0), period: narg(&a, 2, 0.0),
+        },
+        "sine_wing_flap" | "triangle_wing_flap" if narg(&a, 1, 0.9) > 0.0 => Motion::WingFlap {
+            triangle_offset: (name == "triangle_wing_flap").then(|| narg(&a, 6, 0.0)),
             amplitude: narg(&a, 0, 0.9),
             period: narg(&a, 1, 0.9),
             shift: narg(&a, 2, 0.0),
@@ -538,7 +623,7 @@ struct Quirk {
 }
 
 /// PrimaryAnimation's curve at `t` (0..1 of the animation): its default, `symmetrical`, `symmetrical_wide` or `one`.
-fn wave(curve: u8, t: f64) -> f32 {
+pub(crate) fn wave(curve: u8, t: f64) -> f32 {
     let t = t as f32;
     let sine = |x: f32| 0.5 * (PI * (x - 0.5)).sin() + 0.5;
     match curve {
@@ -566,7 +651,7 @@ fn quirk(s: &str, anim: &mut AnimFn) -> Option<Quirk> {
 }
 
 /// The `q.curve(...)` among a call's arguments, as `wave` numbers it.
-fn curve_of(a: &[Arg]) -> u8 {
+pub(crate) fn curve_of(a: &[Arg]) -> u8 {
     let named = |n: &str| a.iter().any(|x| *x == Arg::F("curve".into(), vec![Arg::S(n.into())]));
     if named("symmetrical") { 1 } else if named("symmetrical_wide") { 2 } else if named("one") { 3 } else { 0 }
 }
@@ -575,6 +660,13 @@ fn curve_of(a: &[Arg]) -> u8 {
 fn named_anim(s: &str, anim: &mut AnimFn) -> Option<(Arc<Animation>, Option<u8>)> {
     let (name, a) = call(s)?;
     Some((anim(sarg(&a, 0)?, sarg(&a, 1)?)?, (name == "bedrock_primary").then(|| curve_of(&a))))
+}
+
+type NamedAnimations = HashMap<String, (Arc<Animation>, Option<u8>)>;
+
+fn named_animations(v: &Value, anim: &mut AnimFn) -> NamedAnimations {
+    v.as_object().into_iter().flatten()
+        .filter_map(|(k, v)| Some((k.clone(), named_anim(v.as_str()?, anim)?))).collect()
 }
 
 /// A primary animation (faint): `one` when its curve is q.curve('one'), so the pose stops moving under it.
@@ -593,7 +685,7 @@ struct PartChange {
     bone: String,
     pos: [f32; 3],
     rot: [f32; 3],
-    visible: Option<bool>,
+    visible: Option<Expr>,
 }
 
 struct Pose {
@@ -615,7 +707,7 @@ struct Pose {
     motions: Vec<(Option<Expr>, Motion)>,
     quirks: Vec<Quirk>,
     parts: Vec<PartChange>,
-    cry: Option<Arc<Animation>>,
+    named: NamedAnimations,
 }
 
 /// What a pose's conditions read (PosableState's entity and its MoLang queries).
@@ -624,6 +716,7 @@ struct Ctx<'a> {
     battle: bool,
     /// Entity.isInWater.
     touching: bool,
+    raining: bool,
     /// Entity.isUnderWater: its eyes in water.
     under: bool,
     /// Entity.isDusk: the day time 12000..13000.
@@ -670,6 +763,7 @@ impl molang::Query for Ctx<'_> {
             "q.has_entity" | "q.is_pokemon" => b(true),
             "q.in_battle" | "q.is_in_battle" => b(self.battle),
             "q.is_touching_water" => b(self.touching),
+            "q.is_in_water_or_rain" => b(self.touching || self.raining),
             "q.is_in_water" | "q.is_underwater" => b(self.under),
             "q.is_flying" => b(self.flying),
             "q.is_dusk" => b(self.dusk),
@@ -712,8 +806,7 @@ impl Pose {
         self.standing.iter().all(|(b, want)| c.standing_on(b, 2) == *want)
             && self.battle.is_none_or(|b| b == c.battle)
             && self.touching.is_none_or(|w| w == c.touching)
-            // shortcut: engine-blocked: rain isn't known to the client; isInWaterOrRain reads as in water
-            && self.rain.is_none_or(|w| w == c.touching)
+            && self.rain.is_none_or(|w| w == (c.touching || c.raining))
             && self.under.is_none_or(|w| w == c.under)
             && self.dusk.is_none_or(|d| d == c.dusk)
             && self.ride_styles.as_ref().is_none_or(|s| crate::riding::client::ride_style(c.entity).is_some_and(|r| s.contains(&r)))
@@ -726,21 +819,34 @@ impl Pose {
         let mut conds: Vec<Expr> = v["conditions"].as_array().into_iter().flatten().filter_map(Value::as_str).map(cond).collect();
         conds.extend(v["condition"].as_str().map(cond));
         let mut motions = vec![];
+        let mut quirks: Vec<_> = v["quirks"].as_array().into_iter().flatten()
+            .filter_map(Value::as_str).filter_map(|q| quirk(q, anim)).collect();
         for a in v["animations"].as_array().into_iter().flatten() {
             let (s, c) = match a {
                 Value::String(s) => (s.as_str(), None),
+                // JsonPose skips metadata-only objects (Scovillain's sleep has a nested namedAnimations).
+                Value::Object(_) if a.get("animation").is_none() => continue,
                 _ => (a["animation"].as_str().unwrap_or(""), a["condition"].as_str().map(cond)),
             };
+            // Beldum lists its spin quirk alongside normal animations.
+            if c.is_none() && s.starts_with("q.bedrock_quirk(") && let Some(q) = quirk(s, anim) {
+                quirks.push(q);
+                continue;
+            }
             match motion(s, anim) {
                 Some(m) => motions.push((c, m)),
                 None => { SKIPPED.fetch_add(1, Ordering::Relaxed); }
             }
         }
         let parts = v["transformedParts"].as_array().into_iter().flatten().filter_map(|p| {
-            Some(PartChange { bone: p["part"].as_str()?.to_string(), pos: v3(&p["position"]), rot: v3(&p["rotation"]), visible: p["isVisible"].as_bool() })
+            Some(PartChange { bone: p["part"].as_str()?.to_string(), pos: v3(&p["position"]), rot: v3(&p["rotation"]), visible: match &p["isVisible"] {
+                Value::Bool(v) => Some(Expr::Num(if *v { 1.0 } else { 0.0 })),
+                Value::String(s) => Some(cond(s)),
+                _ => None,
+            } })
         }).collect();
         Pose {
-            types: v["poseTypes"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect(),
+            types: v["poseTypes"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(),
             battle: b("isBattle"),
             touching: b("isTouchingWater"),
             rain: b("isInWaterOrRain"),
@@ -753,9 +859,9 @@ impl Pose {
             ticks: f("transformTicks").unwrap_or(10.0),
             to_ticks: f("transformToTicks"),
             motions,
-            quirks: v["quirks"].as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(|q| quirk(q, anim)).collect(),
+            quirks,
             parts,
-            cry: v["namedAnimations"]["cry"].as_str().and_then(|s| prim(s, anim)).map(|p| p.anim),
+            named: named_animations(&v["namedAnimations"], anim),
         }
     }
 }
@@ -770,7 +876,7 @@ struct Poser {
     faint: Option<Prim>,
     cry: Option<Arc<Animation>>,
     /// Every entry of "animations" by name, for play_animation (PosableState.addFirstAnimation).
-    named: HashMap<String, (Arc<Animation>, Option<u8>)>,
+    named: NamedAnimations,
     /// Bones some pose hides or shows: visible again before each frame's pose.
     toggled: Vec<String>,
     frames: Frames,
@@ -824,13 +930,21 @@ impl Frames {
 }
 
 impl Poser {
+    /// PosableModel.getAnimation checks the current pose before the model for each candidate name.
+    fn action(&self, pose: &Pose, name: &str) -> Option<(Arc<Animation>, Option<u8>)> {
+        pose.named.get(name).or_else(|| self.named.get(name)).cloned()
+            .or_else(|| move_animation(name).map(|a| (a, None)))
+    }
+
     fn read(p: &Value, raw: &str, anim: &mut AnimFn) -> Poser {
         let empty = serde_json::Map::new();
         let poses = p["poses"].as_object().unwrap_or(&empty);
-        // shortcut: serde_json sorts object keys; file order is found again by each key's place in the text.
-        let base = raw.find("\"poses\"").unwrap_or(0);
+        // Sort by the actual borrowed value slices, never a similarly named string in another pose.
+        type Object<'a> = std::collections::BTreeMap<String, &'a serde_json::value::RawValue>;
+        let fields = serde_json::from_str::<Object<'_>>(raw).unwrap_or_default();
+        let entries = fields.get("poses").and_then(|v| serde_json::from_str::<Object<'_>>(v.get()).ok()).unwrap_or_default();
         let mut keys: Vec<&String> = poses.keys().collect();
-        keys.sort_by_key(|k| raw[base..].find(&format!("\"{k}\"")).unwrap_or(usize::MAX));
+        keys.sort_by_key(|k| entries.get(*k).map_or(usize::MAX, |v| v.get().as_ptr() as usize));
         let poses: Vec<Pose> = keys.iter().map(|k| Pose::read(&poses[*k], anim)).collect();
         let mut toggled: Vec<String> = poses.iter().flat_map(|p| &p.parts).filter(|c| c.visible.is_some()).map(|c| c.bone.clone()).collect();
         toggled.sort();
@@ -840,8 +954,7 @@ impl Poser {
             poses,
             faint: named("faint").and_then(|s| prim(s, anim)),
             cry: named("cry").and_then(|s| prim(s, anim)).map(|p| p.anim),
-            named: p["animations"].as_object().into_iter().flatten()
-                .filter_map(|(k, v)| Some((k.clone(), named_anim(v.as_str()?, anim)?))).collect(),
+            named: named_animations(&p["animations"], anim),
             toggled,
             frames: Frames::read(p),
             cams: (cam_offsets(&p["firstPersonCameraOffset"]), cam_offsets(&p["thirdPersonCameraOffset"])),
@@ -865,7 +978,7 @@ impl Poser {
             motions: [motion("q.look('head')", anim), anim(group, idle).map(Motion::Bedrock)].into_iter().flatten().map(|m| (None, m)).collect(),
             quirks: anim(group, "blink").map(|b| Quirk { anims: vec![b], min: 8.0, max: 30.0, loops: 1, curve: None }).into_iter().collect(),
             parts: vec![],
-            cry: None,
+            named: HashMap::new(),
         };
         let poses = vec![pose(&["STAND", "NONE", "PORTRAIT", "PROFILE"], "ground_idle"), pose(&["WALK"], "ground_walk")];
         Poser {
@@ -1084,23 +1197,92 @@ fn base_name(id: &str) -> &str {
 impl ClientReloadListener for Listener {
     fn prepare(&self, cx: &ClientReloadContext) -> Result<Box<dyn ReloadApply>, ReloadResourceError> {
         let out = load_assets(cx, "resolvers", "Pokémon");
-        Ok(<dyn ReloadApply>::new(move || *LOADED.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(out))))
+        Ok(<dyn ReloadApply>::new(move || {
+            crate::items::display::reset_models();
+            *LOADED.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(out));
+        }))
     }
 }
 
 /// The models, animations and posers the resolvers (or the fossils' variations, `resolver_kind`) name, read from
 /// the listener's folder; `label` names the set in the summary.
+// Resolvers are enumerated, unlike models and posers which are looked up by name.
+// Only a loose file at the same path should override a bundled resolver.
+fn asset_key<'a>(path: &'a str, kind: &str, resolver_kind: &str) -> &'a str {
+    if kind == resolver_kind { path } else { base_name(path) }
+}
+
+#[test]
+fn all_species_keep_their_resolvers() {
+    use std::collections::HashSet;
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("assets/cobblemon/bedrock/pokemon/bundle/resolvers_0.json");
+    let data: HashMap<String, Value> = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let indexed: HashMap<_, _> = data.iter().map(|(k, v)| (asset_key(k, "resolvers", "resolvers"), v)).collect();
+    let species: HashSet<_> = indexed.values().map(|v| base_name(v["species"].as_str().unwrap())).collect();
+    assert_eq!(species, crate::species::SPECIES.iter().map(|s| s.0).collect());
+}
+
+/// The parsed bone/keyframe tree can dwarf the source bundle. Once an animation has
+/// been compiled, only its Arc is needed, even if other posers use the same group.
+#[derive(Default)]
+struct AnimationGroup {
+    pending: serde_json::Map<String, Value>,
+    compiled: HashMap<String, Arc<Animation>>,
+}
+
+impl AnimationGroup {
+    fn read(file: Option<Value>) -> Self {
+        let mut out = Self::default();
+        if let Some(Value::Object(mut root)) = file {
+            if let Some(Value::Object(values)) = root.remove("animations") {
+                out.pending = values;
+            }
+        }
+        out
+    }
+
+    fn resolve(&mut self, group: &str, name: &str) -> Option<Arc<Animation>> {
+        if let Some(a) = self.compiled.get(name) {
+            return Some(a.clone());
+        }
+        let raw = self.pending.remove(&format!("animation.{group}.{name}"))?;
+        let a = Arc::new(load_animation(&raw));
+        self.compiled.insert(name.to_owned(), a.clone());
+        Some(a)
+    }
+}
+
+#[test]
+fn animation_groups_release_keyframes_and_share_compiled_clips() {
+    let mut group = AnimationGroup::read(Some(serde_json::json!({"animations": {
+        "animation.test.walk": {"bones":{"head":{"rotation":[1,2,3]}}, "animation_length": 2.5},
+        "animation.test.other": {"loop": true}
+    }})));
+    assert!(group.resolve("test", "missing").is_none());
+    assert_eq!(group.pending.len(), 2);
+    let walk = group.resolve("test", "walk").unwrap();
+    assert_eq!(walk.length, 2.5);
+    assert_eq!(walk.bones.len(), 1);
+    assert_eq!(group.pending.len(), 1);
+    assert!(Arc::ptr_eq(&walk, &group.resolve("test", "walk").unwrap()));
+    assert!(group.resolve("test", "other").unwrap().looping);
+    assert!(group.pending.is_empty());
+    assert!(AnimationGroup::read(None).resolve("test", "walk").is_none());
+}
+
 fn load_assets(cx: &ClientReloadContext, resolver_kind: &str, label: &str) -> Loaded {
     {
+        let started = Instant::now();
         BAD_MOLANG.store(0, Ordering::Relaxed);
         SKIPPED.store(0, Ordering::Relaxed);
         let json = |b: &[u8]| serde_json::from_slice::<Value>(b).ok();
         // paths look like models/0001_bulbasaur/bulbasaur_male.geo, keyed here by the last part
         let files = listed_files(cx);
-        let mut by_kind: HashMap<&str, HashMap<String, &[u8]>> = HashMap::new();
+        let mut by_kind: HashMap<&str, HashMap<&str, &[u8]>> = HashMap::new();
         for (path, bytes) in &files {
             let kind = path.split('/').next().unwrap_or("");
-            by_kind.entry(kind).or_default().insert(base_name(path).to_string(), *bytes);
+            by_kind.entry(kind).or_default().insert(asset_key(path, kind, resolver_kind), *bytes);
         }
         let get = |kind: &str, name: &str| by_kind.get(kind).and_then(|m| m.get(name)).copied();
 
@@ -1118,13 +1300,16 @@ fn load_assets(cx: &ClientReloadContext, resolver_kind: &str, label: &str) -> Lo
             variations.insert(sp, rs.iter().flat_map(|r| r.1["variations"].as_array().into_iter().flatten().map(Variation::read)).collect::<Vec<_>>());
         }
 
-        let mut groups: HashMap<String, Option<Value>> = HashMap::new();
-        let mut anims: HashMap<(String, String), Option<Arc<Animation>>> = HashMap::new();
+        let indexed = started.elapsed();
+        let mut groups: HashMap<String, AnimationGroup> = HashMap::new();
         let mut anim = |group: &str, name: &str| -> Option<Arc<Animation>> {
-            anims.entry((group.into(), name.into())).or_insert_with(|| {
-                let g = groups.entry(group.to_string()).or_insert_with(|| get("animations", &format!("{group}.animation")).and_then(&json));
-                g.as_ref()?["animations"].get(format!("animation.{group}.{name}")).map(|a| Arc::new(load_animation(a)))
-            }).clone()
+            if let Some(g) = groups.get_mut(group) {
+                return g.resolve(group, name);
+            }
+            let mut g = AnimationGroup::read(get("animations", &format!("{group}.animation")).and_then(&json));
+            let result = g.resolve(group, name);
+            groups.insert(group.to_owned(), g);
+            result
         };
         let (mut models, mut posers, mut failed, mut json_posers) = (HashMap::new(), HashMap::new(), Vec::new(), 0);
         let mut fossil_dims = HashMap::new();
@@ -1138,7 +1323,7 @@ fn load_assets(cx: &ClientReloadContext, resolver_kind: &str, label: &str) -> Lo
                 }
             }
             if let Some(p) = v.poser.as_ref().filter(|p| !posers.contains_key(*p)) {
-                let raw = get("posers", p).map(|b| String::from_utf8_lossy(b).into_owned());
+                let raw = get("posers", p).map(String::from_utf8_lossy);
                 let poser = match raw.as_ref().and_then(|r| serde_json::from_str::<Value>(r).ok().map(|v| (r, v))) {
                     Some((r, v)) => {
                         json_posers += 1;
@@ -1154,15 +1339,21 @@ fn load_assets(cx: &ClientReloadContext, resolver_kind: &str, label: &str) -> Lo
             }
         }
         failed.sort();
+        let clips: usize = groups.values().map(|g| g.compiled.len()).sum();
+        drop(groups);
+        let elapsed = started.elapsed();
         let summary = format!(
-            "[cobblemon] {label} assets: {} species, {} models ({} failed {failed:?}), {} posers ({json_posers} JSON); {} Molang strings unparsed, {} poser animations skipped",
+            "[cobblemon] {label} assets: {} species, {} models ({} failed {failed:?}), {} posers ({json_posers} JSON); {} Molang strings unparsed, {} poser animations skipped; {clips} animation trees released, {} ms indexing and resolving, {} ms total",
             variations.len(), models.len(), failed.len(), posers.len(), BAD_MOLANG.load(Ordering::Relaxed), SKIPPED.load(Ordering::Relaxed),
+            indexed.as_millis(), elapsed.as_millis(),
         );
         eprintln!("{summary}");
         // shortcut: engine-blocked: no mod logging API and stderr is dropped when an agent launches the game, so the
         // summary also goes next to latest.log (the game runs in its own folder); use a log API once one exists.
         let file = format!("logs/cobblemon-{}models.txt", if resolver_kind == "variations" { "fossil-" } else { "" });
-        let _ = std::fs::write(file, summary + "\n");
+        if let Err(err) = std::fs::create_dir_all("logs").and_then(|_| std::fs::write(&file, summary + "\n")) {
+            eprintln!("[cobblemon] cannot save {file}: {err}");
+        }
         Loaded { variations, models, posers, looks: Mutex::new(HashMap::new()), fossil_dims }
     }
 }
@@ -1192,7 +1383,9 @@ pub fn publish(host: &mut dyn ServerHost, entity: u32, p: &crate::party::Pokemon
     let size = p.effective_scale();
     c.insert("z".into(), Tag::Float(size.to_bits()));
     let old = RENDER.get_existing(host, Holder::Entity(entity)).ok().flatten();
-    for k in ["f", "s", "b"] {
+    c.insert("h".into(), Tag::Byte((p.hp > 0) as i8));
+    let status = old.as_ref().map_or(0, display_status);
+    for k in ["f", "s", "b", "v"] {
         if let Some(v) = old.as_ref().and_then(|old| old.get(&k.into()).cloned()) {
             c.insert(k.into(), v);
         }
@@ -1200,37 +1393,83 @@ pub fn publish(host: &mut dyn ServerHost, entity: u32, p: &crate::party::Pokemon
     if let Err(e) = RENDER.set(host, Holder::Entity(entity), c) {
         eprintln!("[cobblemon] entity look not saved: {e:?}");
     }
-    if let Some(d) = dimensions(&p.species, &aspects, size) {
-        SIZES.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(entity, d);
+    if let Some(form) = crate::aspects::form(&p.species, &aspects) {
+        let state = match old.as_ref().and_then(|c| c.get(&"s".into())) { Some(Tag::Byte(b)) => *b as u8, _ => 0 };
+        let mut sizes = SIZES.lock().unwrap_or_else(|e| e.into_inner());
+        let entries = sizes.get_or_insert_with(HashMap::new);
+        let ride = entries.get(&entity).and_then(|d| d.ride);
+        entries.insert(entity, SizeInfo { form, scale: size, state, ride, status });
     }
 }
 
-/// Each published Pokémon entity's size (width, height, eye height), for `entity_size`.
-static SIZES: Mutex<Option<HashMap<u32, [f32; 3]>>> = Mutex::new(None);
+#[derive(Clone, Copy)]
+struct SizeInfo {
+    form: &'static crate::aspects::Form,
+    scale: f32,
+    state: u8,
+    ride: Option<usize>,
+    status: u8,
+}
 
-/// PokemonEntity.getDimensions: the form's hitbox times baseScale and effectiveScale (/behaviouredit's size
-/// and /changeeyeheight override them), the eyes at the form's standing eye height times the height.
+static SIZES: Mutex<Option<HashMap<u32, SizeInfo>>> = Mutex::new(None);
+
+fn eye_index(ride: Option<usize>, state: u8, submerged: bool) -> usize {
+    ride.unwrap_or(if state & 1 != 0 { 0 } else if submerged { 2 } else { (state >> 1 & 1) as usize })
+}
+
+pub(crate) fn riding_eye_pose(entity: u32, pose: Option<&str>) {
+    if let Some(d) = SIZES.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|m| m.get_mut(&entity)) {
+        d.ride = pose.map(ride_eye_index);
+    }
+}
+
+fn ride_eye_index(pose: &str) -> usize {
+    match pose { "FLY" | "HOVER" => 1, "SWIM" | "FLOAT" => 2, _ => 0 }
+}
+
 fn dimensions(species: &str, aspects: &[String], effective_scale: f32) -> Option<[f32; 3]> {
-    let f = crate::aspects::form(species, aspects)?;
+    Some(form_dimensions(species, crate::aspects::form(species, aspects)?, effective_scale, 0))
+}
+
+fn form_dimensions(species: &str, f: &crate::aspects::Form, effective_scale: f32, which: usize) -> [f32; 3] {
     let (w, h, scale) = crate::commands::dev::size(species).map_or((f.hitbox[0], f.hitbox[1], f.base_scale), |d| (d.width, d.height, d.scale));
     let s = scale * effective_scale;
-    let eye = crate::commands::dev::eye_height(species, 0).unwrap_or(f.eye);
-    Some([w * s, h * s, eye * h * s])
+    // All explicit flying/swimming ratios in 1.8.4 equal the standing ratio.
+    let eye = crate::commands::dev::eye_height(species, which)
+        .or_else(|| if which == 0 { None } else { crate::commands::dev::eye_height(species, 0) }).unwrap_or(f.eye);
+    [w * s, h * s, eye * h * s]
 }
 
-/// Hooks::entity_size: a Pokémon entity takes its form's size, not the wolf template's 0.6 x 0.85.
-/// shortcut: standing eye height only; upstream takes swimmingEyeHeight/flyingEyeHeight when the size happens to be
-/// refreshed in a swimming or flying pose, and the server does not know the client-side pose; add it if a species needs it.
+/// Horizon caches the result until the next vanilla refreshDimensions.
 pub fn entity_size(host: &dyn mod_api::Host, ev: &mut mod_api::EntitySizeEvent<'_>) {
     let id = ev.entity.id();
+    let Some(kind) = ev.entity.kind(host) else { return };
+    let key = kind.id(host);
+    let Some(species) = key.strip_prefix("cobblemon:") else { return };
     let known = SIZES.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&id).copied());
     let d = known.or_else(|| {
-        let kind = ev.entity.kind(host)?.id(host);
-        dimensions(kind.strip_prefix("cobblemon:")?, &[], 1.0)
+        let guard = ENTS.try_lock().ok()?;
+        let info = guard.as_ref()?.get(&id)?.info.as_ref()?;
+        Some(SizeInfo { form: crate::aspects::form(species, &info.aspects)?, scale: info.size, state: info.state, ride: None, status: 0 })
     });
-    if let Some(d) = d {
-        *ev.size = d;
-    }
+    let (form, scale, state, ride) = match d {
+        Some(d) => (d.form, d.scale, d.state, d.ride),
+        None => {
+            let Some(form) = crate::aspects::form(species, &[]) else { return };
+            (form, 1.0, 0, None)
+        }
+    };
+    let wet = matches!(ev.entity.eye_fluid(host).flatten().as_deref(), Some("minecraft:water" | "minecraft:lava"));
+    *ev.size = form_dimensions(species, form, scale, eye_index(ride, state, wet));
+}
+
+#[test]
+fn eye_pose_priority() {
+    assert_eq!(eye_index(None, 2, false), 1);
+    assert_eq!(eye_index(None, 2, true), 2);
+    assert_eq!(eye_index(None, 3, true), 0);
+    assert_eq!(eye_index(Some(ride_eye_index("HOVER")), 1, true), 1);
+    assert_eq!(eye_index(Some(ride_eye_index("FLOAT")), 0, false), 2);
 }
 
 /// Forgets an entity's size once it leaves the level.
@@ -1249,8 +1488,13 @@ pub fn set_freeze(host: &mut dyn ServerHost, entity: u32, seconds: f32) {
     }
 }
 
-/// The brain's state for the poses (ai/mod.rs): bit 1 asleep (SLEEP), bit 2 flying (FLY, HOVER).
+pub(crate) const IN_RAIN: u8 = 4;
+
+/// The brain's state for the poses (ai/mod.rs): 1 asleep, 2 flying, 4 exposed to rain.
 pub fn set_state(host: &mut dyn ServerHost, entity: u32, bits: u8) {
+    if let Some(d) = SIZES.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|m| m.get_mut(&entity)) {
+        d.state = bits;
+    }
     let mut c = RENDER.get_existing(host, Holder::Entity(entity)).ok().flatten().unwrap_or_default();
     c.insert("s".into(), Tag::Byte(bits as i8));
     if let Err(e) = RENDER.set(host, Holder::Entity(entity), c) {
@@ -1258,12 +1502,52 @@ pub fn set_state(host: &mut dyn ServerHost, entity: u32, bits: u8) {
     }
 }
 
+const HIDDEN: u8 = 1;
+const CAPTURING: u8 = 2;
+
+fn display_status(c: &Compound) -> u8 {
+    match c.get(&"v".into()) { Some(Tag::Byte(b)) => *b as u8, _ => 0 }
+}
+
+fn challenge_allowed(c: &Compound) -> bool {
+    matches!(c.get(&"h".into()), Some(Tag::Byte(1)))
+        && !matches!(c.get(&"o".into()), Some(Tag::Byte(1)))
+        && !matches!(c.get(&"b".into()), Some(Tag::Byte(1)))
+        && display_status(c) & (HIDDEN | CAPTURING) == 0
+}
+
+/// EntityRef::is_invisible and captures are server-only. Spread the checks
+/// across five ticks. No attachment read, write or packet for unchanged flags.
+fn sync_status(host: &mut dyn ServerHost, bucket: u32) {
+    let ids: Vec<_> = SIZES.lock().unwrap_or_else(|e| e.into_inner()).as_ref().into_iter()
+        .flat_map(|m| m.iter()).filter(|(id, _)| **id % 5 == bucket).map(|(&id, d)| (id, d.status)).collect();
+    for (id, previous) in ids {
+        let Some(hidden) = host.entity(id).and_then(|e| e.is_invisible(&*host)) else { continue };
+        let status = (hidden as u8) * HIDDEN | (crate::capture::busy(id) as u8) * CAPTURING;
+        if status == previous { continue; }
+        let Some(mut c) = RENDER.get_existing(host, Holder::Entity(id)).ok().flatten() else { continue };
+        c.insert("v".into(), Tag::Byte(status as i8));
+        if RENDER.set(host, Holder::Entity(id), c).is_ok() {
+            if let Some(d) = SIZES.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|m| m.get_mut(&id)) {
+                d.status = status;
+            }
+        }
+    }
+}
+
+pub(crate) fn source_hidden(host: &mut dyn ClientHost, id: u32) -> bool {
+    RENDER.get_existing(host.attachments(), Holder::Entity(id)).ok().flatten()
+        .is_some_and(|c| display_status(&c) & HIDDEN != 0)
+}
+
 /// PokemonEntity.isBattling (synced entity data) for every Pokémon in a battle (wild, sent out by a player or an
 /// NPC): "b" in the look, set and cleared as battles start and end, checked every 5 ticks.
 pub fn server_tick(host: &mut dyn ServerHost) {
     static TICK: AtomicU32 = AtomicU32::new(0);
     static PREV: Mutex<Vec<u32>> = Mutex::new(Vec::new());
-    if TICK.fetch_add(1, Ordering::Relaxed) % 5 != 0 {
+    let bucket = TICK.fetch_add(1, Ordering::Relaxed) % 5;
+    sync_status(host, bucket);
+    if bucket != 0 {
         return;
     }
     let mut now = crate::battle::wild::battle_entities();
@@ -1429,18 +1713,33 @@ pub fn visuals(host: &dyn ClientHost, lights: &mut Vec<mod_api::ColoredLight>) {
     })
     .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (_, at, glow, rgb, _) in found.into_iter().take(8) {
+    lights.extend(visible_lights(found.into_iter().map(|(_, at, glow, rgb, _)| {
         // LambDynamicLights raises the block light to `glow`, so it only shows where the world is darker: under the
         // daytime sky (sky light less the sky darkening) it adds nothing. Horizon's lights add on top of the world's,
         // so the strength is the part of `glow` above that ambient light (radius = glow, as a held torch).
         let pos = [at[0].floor() as i32, at[1].floor() as i32, at[2].floor() as i32];
         let read = |layer| level.and_then(|l| l.brightness(host, layer, pos)).unwrap_or(0);
         let ambient = (read(mod_api::LightLayer::Sky) - darken).max(read(mod_api::LightLayer::Block)).clamp(0, 15);
+        (at, glow, rgb, ambient)
+    })));
+}
+
+// Budget only the lights we actually submit. Keep the brightness reads lazy.
+fn visible_lights(candidates: impl Iterator<Item = ([f64; 3], u8, u32, i32)>) -> impl Iterator<Item = mod_api::ColoredLight> {
+    candidates.filter_map(|(at, glow, rgb, ambient)| {
+        if i32::from(glow) <= ambient || glow == 0 { return None; }
         let strength = (i32::from(glow) - ambient) as f32 / f32::from(glow);
-        if strength > 0.0 {
-            lights.push(mod_api::ColoredLight::new(at, rgb, f32::from(glow).clamp(1.0, 16.0), strength));
-        }
-    }
+        Some(mod_api::ColoredLight::new(at, rgb, f32::from(glow).clamp(1.0, 16.0), strength))
+    }).take(8)
+}
+
+#[test]
+fn daylight_does_not_consume_a_light_slot() {
+    let candidates = (0..20).map(|i| {
+        assert!(i < 16, "stop looking after eight active lights");
+        ([0.0; 3], 11, 0xFF8309, if i < 8 { 11 } else { 0 })
+    });
+    assert_eq!(visible_lights(candidates).count(), 8);
 }
 
 static ENTS: Mutex<Option<HashMap<u32, Ent>>> = Mutex::new(None);
@@ -1450,23 +1749,49 @@ fn ents<R>(f: impl FnOnce(&mut HashMap<u32, Ent>) -> R) -> R {
 }
 
 /// The camera and the Pokémon under the crosshair, with its squared distance.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct View {
     yaw: f32,
     pitch: f32,
+    challenge: Option<Text>,
+    backdrop: Option<mod_api::RenderTypeRef>,
     target: Option<(u32, f64)>,
 }
 
 static VIEW: Mutex<Option<View>> = Mutex::new(None);
 
-/// A Pokémon drawn on a screen with aspects and a colour of its own (drawProfilePokemon's RenderablePokemon and r, g, b),
-/// placed as Cobblemon's GUI places it when `place` is set.
-struct GuiRequest {
-    species: String,
-    aspects: Vec<String>,
-    tint: u32,
-    place: Option<GuiPlace>,
-    at: Instant,
+/// A single black pixel at the user's background opacity. Dynamic textures
+/// and their render types survive reloads. A refused upload leaves plain text.
+fn label_background(host: &mut dyn ClientHost) -> Option<mod_api::RenderTypeRef> {
+    static CACHE: Mutex<Option<(u8, mod_api::RenderTypeRef)>> = Mutex::new(None);
+    let alpha = (host.gui_options().background_color(0.25) >> 24) as u8;
+    if alpha == 0 { return None; }
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((a, ty)) = *cache {
+        if a == alpha { return Some(ty); }
+    }
+    let id = mod_api::Identifier::parse("cobblemon:nametag_background").ok()?;
+    let pixel = [0, 0, 0, alpha];
+    if cache.is_some() {
+        host.update_dynamic_texture(&id, 1, 1, &pixel).ok()?;
+    } else {
+        host.create_dynamic_texture(&id, 1, 1, &pixel).ok()?;
+    }
+    let ty = host.render_assets().entity_translucent(&id);
+    *cache = Some((alpha, ty));
+    Some(ty)
+}
+
+fn label_corners(width: f32, y: f32) -> [[f32; 3]; 4] {
+    let x = width * 0.5 + 1.0;
+    let (top, bottom) = (y - 1.0, y + 9.0);
+    [[-x, top, -0.01], [-x, bottom, -0.01], [x, bottom, -0.01], [x, top, -0.01]]
+}
+
+/// Parameters belonging to exactly one DrawContext::entity call.
+pub(crate) enum GuiRequest {
+    Pokemon { species: String, aspects: Vec<String>, tint: u32, place: Option<GuiPlace> },
+    Npc { resource: String, aspects: Vec<String>, place: GuiPlace },
 }
 
 /// How Cobblemon's GUI code puts a Pokémon on a screen.
@@ -1507,23 +1832,39 @@ impl GuiPlace {
     }
 }
 
-/// GUI draws waiting for their entity's frame. A screen entity is never ticked (its age stays at one tick at most) and has no
-/// published info, and the game draws picture-in-picture entities in the order they were asked for, so the oldest request
-/// for the species is its own.
-/// shortcut: engine-blocked: matched by order and species, not by entity; upgrade when GuiEntity can carry mod data to its renderer.
-static GUI: Mutex<Vec<GuiRequest>> = Mutex::new(Vec::new());
+// Native Horizon c666da0 calls EntityRenderer::submit synchronously inside
+// native_draw_entity. All temporary GuiEntity::Kind mobs share u32::MAX, so
+// the invocation, not the mob ID or its age, identifies this preview.
+thread_local! {
+    static GUI: std::cell::RefCell<Option<GuiRequest>> = const { std::cell::RefCell::new(None) };
+}
+
+fn in_gui<R>(request: GuiRequest, draw: impl FnOnce() -> R) -> R {
+    struct Restore(Option<GuiRequest>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            GUI.set(self.0.take());
+        }
+    }
+
+    // Release the borrow before calling into the engine. A failed, clipped
+    // or nested draw always restores its caller's scope, even during unwind.
+    let _restore = Restore(GUI.replace(Some(request)));
+    draw()
+}
+
+pub(crate) fn draw_gui(d: &mut dyn mod_api::DrawContext, request: GuiRequest, view: mod_api::GuiEntityView) {
+    let kind = match &request {
+        GuiRequest::Pokemon { species, .. } => format!("cobblemon:{species}"),
+        GuiRequest::Npc { .. } => crate::npc::KIND.to_owned(),
+    };
+    let entity = mod_api::GuiEntity::Kind { kind, data: Compound::new() };
+    let _ = in_gui(request, || d.entity(&entity, view));
+}
 
 /// Draws `species` with `aspects`, every texture multiplied by `tint` (0x000000 is SizeWidget's black silhouette).
 pub(crate) fn gui_model(d: &mut dyn mod_api::DrawContext, species: &str, aspects: &[String], tint: u32, view: mod_api::GuiEntityView) {
-    let mut q = GUI.lock().unwrap_or_else(|e| e.into_inner());
-    q.retain(|r| r.at.elapsed().as_millis() < 250);
-    q.push(GuiRequest { species: species.to_string(), aspects: aspects.to_vec(), tint, place: None, at: Instant::now() });
-    drop(q);
-    let kind = mod_api::GuiEntity::Kind { kind: format!("cobblemon:{species}"), data: mod_api::Compound::new() };
-    if d.entity(&kind, view).is_err() {
-        let mut q = GUI.lock().unwrap_or_else(|e| e.into_inner());
-        q.pop();
-    }
+    draw_gui(d, GuiRequest::Pokemon { species: species.into(), aspects: aspects.to_vec(), tint, place: None }, view);
 }
 
 /// Draws `species` with `aspects` as Cobblemon's GUI code does (drawPosablePortrait / drawProfilePokemon), cut off
@@ -1533,18 +1874,10 @@ pub(crate) fn gui_pokemon(d: &mut dyn mod_api::DrawContext, species: &str, aspec
     if c[2] <= c[0] || c[3] <= c[1] {
         return;
     }
-    let mut q = GUI.lock().unwrap_or_else(|e| e.into_inner());
-    q.retain(|r| r.at.elapsed().as_millis() < 250);
-    q.push(GuiRequest { species: species.to_string(), aspects: aspects.to_vec(), tint, place: Some(place), at: Instant::now() });
-    drop(q);
     // One GUI pixel to a block with the feet at the box's centre (a wolf-sized box: GuiEntity::Kind's template is
     // 0.85 high), so submit can redo Cobblemon's GUI matrices in GUI pixels from there.
     let view = mod_api::GuiEntityView::new(c, 1.0, -0.425, mod_api::GuiEntityLook::Turned { yaw: 0.0, pitch: 0.0 });
-    let kind = mod_api::GuiEntity::Kind { kind: format!("cobblemon:{species}"), data: mod_api::Compound::new() };
-    if d.entity(&kind, view).is_err() {
-        let mut q = GUI.lock().unwrap_or_else(|e| e.into_inner());
-        q.pop();
-    }
+    draw_gui(d, GuiRequest::Pokemon { species: species.into(), aspects: aspects.to_vec(), tint, place: Some(place) }, view);
 }
 
 /// PoseType, in its order.
@@ -1582,10 +1915,23 @@ pub(crate) fn gui_animates(style: &str, selected: bool) -> bool {
 }
 
 fn take_gui(species: &str) -> Option<(Vec<String>, u32, Option<GuiPlace>)> {
-    let mut q = GUI.lock().unwrap_or_else(|e| e.into_inner());
-    let i = q.iter().position(|r| r.species == species)?;
-    let r = q.remove(i);
-    Some((r.aspects, r.tint, r.place))
+    GUI.with_borrow_mut(|slot| {
+        if !matches!(slot.as_ref(), Some(GuiRequest::Pokemon { species: s, .. }) if s == species) {
+            return None;
+        }
+        let GuiRequest::Pokemon { aspects, tint, place, .. } = slot.take()? else { return None };
+        Some((aspects, tint, place))
+    })
+}
+
+pub(crate) fn take_gui_npc() -> Option<(String, Vec<String>, GuiPlace)> {
+    GUI.with_borrow_mut(|slot| {
+        if !matches!(slot.as_ref(), Some(GuiRequest::Npc { .. })) {
+            return None;
+        }
+        let GuiRequest::Npc { resource, aspects, place } = slot.take()? else { return None };
+        Some((resource, aspects, place))
+    })
 }
 
 /// The clock GUI animations run on (a screen entity is never ticked).
@@ -1630,7 +1976,7 @@ pub(crate) fn gui_place(draw: &mut dyn BlockEntityDrawContext, place: &GuiPlace,
             draw.rotate_about([0.0, 1.0, 0.0], -32.0 * r, [0.0; 3]);
             draw.rotate_about([1.0, 0.0, 0.0], 5.0, [0.0; 3]);
         }
-        GuiFrame::Profile { scale, rot, kind, .. } => {
+        GuiFrame::Profile { scale, rot, kind, pose } => {
             draw.scale([scale, scale, -scale]);
             let placing = match kind {
                 ProfileKind::Profile => Some(frames.profile),
@@ -1648,9 +1994,14 @@ pub(crate) fn gui_place(draw: &mut dyn BlockEntityDrawContext, place: &GuiPlace,
                 draw.translate([t[0], t[1] + 1.5 * ps, t[2] - 4.0]);
                 draw.scale([ps, ps, 1.0 / ps]);
             }
-            // fromEulerXYZ: x, then y, then z
-            draw.rotate_about([1.0, 0.0, 0.0], rot[0], [0.0; 3]);
-            draw.rotate_about([0.0, 1.0, 0.0], rot[1], [0.0; 3]);
+            // NPC drawProfile uses portrait rotation order. Pokémon drawProfilePokemon uses Euler XYZ.
+            if pose == "PORTRAIT" {
+                draw.rotate_about([0.0, 1.0, 0.0], rot[1], [0.0; 3]);
+                draw.rotate_about([1.0, 0.0, 0.0], rot[0], [0.0; 3]);
+            } else {
+                draw.rotate_about([1.0, 0.0, 0.0], rot[0], [0.0; 3]);
+                draw.rotate_about([0.0, 1.0, 0.0], rot[1], [0.0; 3]);
+            }
             draw.rotate_about([0.0, 0.0, 1.0], rot[2], [0.0; 3]);
         }
     }
@@ -1664,7 +2015,7 @@ static DUSK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
 /// crosshair (for the shiny sparkles, particles::shiny_tick).
 pub fn shinies() -> (Vec<(u32, bool)>, Option<u32>) {
     let list = ents(|m| m.iter().filter_map(|(id, e)| e.info.as_ref().filter(|i| i.aspects.iter().any(|a| a == "shiny")).map(|i| (*id, i.owned))).collect());
-    (list, VIEW.lock().unwrap_or_else(|e| e.into_inner()).and_then(|v| v.target).map(|t| t.0))
+    (list, VIEW.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|v| v.target).map(|t| t.0))
 }
 
 /// The Pokémon entities drawn lately with their aspects (for the aspect particles, particles::honey).
@@ -1683,6 +2034,7 @@ pub fn battling(id: u32) -> bool {
 }
 
 pub fn client_tick(host: &mut dyn ClientHost) {
+    crate::ball::client_tick(host);
     // BedrockSoundKeyframe: entity.level().playLocalSound(entity, sound, NEUTRAL, 1, 1)
     for (id, sound) in std::mem::take(&mut *FX_SOUNDS.lock().unwrap_or_else(|e| e.into_inner())) {
         if let Some(at) = host.entity(id).and_then(|e| e.position(&*host)) {
@@ -1742,7 +2094,12 @@ pub fn client_tick(host: &mut dyn ClientHost) {
             }),
             _ => None,
         };
-        View { yaw: cam.yaw, pitch: cam.pitch, target }
+        let status = target.and_then(|(id, _)| RENDER.get_existing(host.attachments(), Holder::Entity(id)).ok().flatten());
+        let target = target.filter(|_| !status.as_ref().is_some_and(|c| display_status(c) & HIDDEN != 0));
+        let challenge = (status.as_ref().is_some_and(challenge_allowed) && !crate::battle::ui::battle_active())
+            .then(|| Text::translate("cobblemon.challenge_label", vec![crate::battle::ui::key_name(&*host)]));
+        let backdrop = status.as_ref().and(target).and_then(|_| label_background(host));
+        View { yaw: cam.yaw, pitch: cam.pitch, target, challenge, backdrop }
     });
     *VIEW.lock().unwrap_or_else(|e| e.into_inner()) = view;
 }
@@ -1794,8 +2151,7 @@ pub fn play_animation(host: &mut dyn ServerHost, entity: u32, names: &[&str]) {
 
 /// bedrock/generic/animations/evolution.animation.json (animation.evolution.evolution, 12 s): spins, lifts and
 /// shrinks root_part.
-// shortcut: its q.entity_size reads 0 here (the lift is 20 texels, the hop none) and its timeline's
-// q.evo_glow_time is a no-op in Cobblemon too.
+/// Its timeline's q.evo_glow_time is a no-op in Cobblemon too.
 fn evolution_animation() -> &'static Animation {
     static A: std::sync::OnceLock<Animation> = std::sync::OnceLock::new();
     A.get_or_init(|| {
@@ -1804,12 +2160,13 @@ fn evolution_animation() -> &'static Animation {
     })
 }
 
-/// bedrock/generic/animations/moves: the action effects' `q.bedrock_stateful('<group>', '<name>')` animations, by
+/// bedrock/generic/animations/moves and Body Slam's squish in the parent folder: action effects' animations, by
 /// `animation.<group>.<name>`, played as stateful ones.
 fn move_animation(name: &str) -> Option<Arc<Animation>> {
     static A: std::sync::OnceLock<HashMap<String, Arc<Animation>>> = std::sync::OnceLock::new();
     A.get_or_init(|| {
         [
+            include_str!("../assets/cobblemon/bedrock/generic/animations/squish.animation.json"),
             include_str!("../assets/cobblemon/bedrock/generic/animations/moves/aerialace.animation.json"),
             include_str!("../assets/cobblemon/bedrock/generic/animations/moves/amnesia.animation.json"),
             include_str!("../assets/cobblemon/bedrock/generic/animations/moves/bodyslam.animation.json"),
@@ -1998,10 +2355,20 @@ fn apply_pose(pose: &Pose, m: &mut ModelPart, paths: &Paths, l: Option<&LivingRe
                     p.x_rot += add;
                 }
             }
-            Motion::WingFlap { amplitude, period, shift, axis, left, right } => {
-                // sineFunction(amplitude, period, verticalShift) of state.animationSeconds; WingFlapIdleAnimation
-                // adds it unweighted, as Bone.addRotation does
-                let angle = (2.0 * PI / period * now as f32).sin() * amplitude + shift;
+            Motion::LimbWave { amplitude, period, scalar, head, segments } => {
+                limb_wave_y(ls, *amplitude, *period, *scalar, *head, segments, |bone, angle| {
+                    if let Some(p) = paths.get(bone).and_then(|path| part(m, path)) {
+                        p.y_rot += angle * w;
+                    }
+                });
+            }
+            Motion::SineY { bone, amplitude, period } => {
+                if let Some(p) = paths.get(bone).and_then(|path| part(m, path)) {
+                    p.y += (2.0 * PI / period * now as f32).sin() * amplitude * w;
+                }
+            }
+            Motion::WingFlap { amplitude, period, shift, axis, left, right, triangle_offset } => {
+                let angle = wing_angle(now as f32, *amplitude, *period, *shift, *triangle_offset);
                 for (bone, sign) in [(left, 1.0), (right, -1.0)] {
                     if let Some(p) = paths.get(bone).and_then(|path| part(m, path)) {
                         match axis {
@@ -2030,7 +2397,7 @@ impl EntityRenderer for Pokemon {
     fn submit(&self, e: &EntityRenderState, draw: &mut dyn BlockEntityDrawContext) -> Result<(), String> {
         let Some(all) = LOADED.read().map_err(|_| "pokemon models lock poisoned")?.clone() else { return Ok(()) };
         let l = e.living.as_ref();
-        let gui = if e.age <= 1.0 { take_gui(&self.species) } else { None };
+        let gui = take_gui(&self.species);
         let (look, level, freeze, state) = ents(|m| {
             let st = m.entry(e.id).or_insert_with(|| Ent {
                 species: self.species.clone(), info: None, seen: Instant::now(), cry_pending: false, cry_at: None, poser: 0, pose: None, prev: None, quirks: vec![], primary: None, active: vec![], fx_t: None, pfx: vec![], tilt: 0.0, last_pos: None,
@@ -2090,6 +2457,7 @@ impl EntityRenderer for Pokemon {
             let c = Ctx {
                 battle: flag(|i| i.battling),
                 touching: in_water,
+                raining: world && state & IN_RAIN != 0,
                 under: flag(|i| i.under),
                 dusk: DUSK.load(Ordering::Relaxed),
                 flying,
@@ -2149,8 +2517,8 @@ impl EntityRenderer for Pokemon {
             }
             st.tilt = tilt.prev;
             for t in &pose.parts {
-                if let (Some(v), Some(p)) = (t.visible, paths.get(&t.bone).and_then(|path| part(&mut m, path))) {
-                    p.visible = v;
+                if let (Some(v), Some(p)) = (t.visible.as_ref(), paths.get(&t.bone).and_then(|path| part(&mut m, path))) {
+                    p.visible = c.test(v);
                 }
             }
             for (bone, t) in crate::commands::dev::part_transforms(&self.species) {
@@ -2164,7 +2532,7 @@ impl EntityRenderer for Pokemon {
             // no quirks while a primary animation plays; one that starts clears the others (addPrimaryAnimation)
             // play_animation: the first of the names this poser has, a primary one as a primary animation
             let mut fired = None;
-            if let Some((a, curve)) = world.then(|| take_playing(e.id)).flatten().iter().flatten().find_map(|n| poser.named.get(n).cloned().or_else(|| move_animation(n).map(|a| (a, None)))) {
+            if let Some((a, curve)) = world.then(|| take_playing(e.id)).flatten().iter().flatten().find_map(|n| poser.action(pose, n)) {
                 match curve {
                     Some(c) => fired = Some((a.clone(), now, c)),
                     None => st.active.push((a.clone(), now)),
@@ -2208,7 +2576,10 @@ impl EntityRenderer for Pokemon {
             if let Some(start) = evolving(e.id, now) {
                 let a = evolution_animation();
                 if now - start < a.length {
-                    a.apply(&mut m, paths, now - start, 1.0);
+                    // ParticleStorm.spawn adds entity_size to the shared query when evo_particles starts.
+                    let size = dimensions(&self.species, &aspects, st.info.as_ref().map_or(1.0, |i| i.size))
+                        .map(|[w, h, _]| w.max(h) as f64);
+                    a.apply_sized(&mut m, paths, now - start, 1.0, size);
                 }
             }
             // the cry when sent out (PokemonEntity's cry on spawn): the pose's own, else the poser's
@@ -2221,7 +2592,8 @@ impl EntityRenderer for Pokemon {
                     st.cry_at = Some(*at);
                 }
             }
-            if let (Some(at), Some(cry)) = (st.cry_at, pose.cry.as_ref().or(poser.cry.as_ref())) {
+            let cry_animation = pose.named.get("cry").map(|(a, _)| a).or(poser.cry.as_ref());
+            if let (Some(at), Some(cry)) = (st.cry_at, cry_animation) {
                 if now - at < cry.length {
                     cry.apply(&mut m, paths, now - at, 1.0);
                 } else {
@@ -2241,7 +2613,7 @@ impl EntityRenderer for Pokemon {
                 for (a, start) in &st.active {
                     from(a, *start);
                 }
-                if let (Some(at), Some(cry)) = (st.cry_at, pose.cry.as_ref().or(poser.cry.as_ref())) {
+                if let (Some(at), Some(cry)) = (st.cry_at, cry_animation) {
                     from(cry, at);
                 }
                 if let Some((l, f)) = dying {
@@ -2329,9 +2701,11 @@ impl EntityRenderer for Pokemon {
         }
         drop(m);
 
-        let view = *VIEW.lock().unwrap_or_else(|e| e.into_inner());
+        let view = VIEW.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+            .filter(|v| v.target.is_some_and(|t| t.0 == e.id) && gui.is_none()).cloned();
         if let (Some(v), Some(level)) = (view, level) {
             if let Some((_, d2)) = v.target.filter(|t| t.0 == e.id && t.1 <= 4096.0) {
+                if l.is_some_and(|l| l.death_time > 0.0) { return Ok(()); }
                 let height = l.map_or(0.85, |l| l.scale * 0.85);
                 let mark = ents(|map| map.get(&e.id).and_then(|s| s.info.as_ref()).map(|i| i.mark.clone())).unwrap_or_default();
                 self.name_tag(draw, v, d2, height, level, &mark)?;
@@ -2343,7 +2717,8 @@ impl EntityRenderer for Pokemon {
 
 impl Pokemon {
     /// PokemonRenderer.renderNameTag: the name and level over the head, facing the camera, larger further away.
-    /// shortcut: engine-blocked: no see-through backdrop or battle-challenge label.
+    /// shortcut: engine-blocked: BlockEntityDrawContext::text has no see-through pass.
+    /// The battle hint uses the upstream default showChallengeLabel=true.
     fn name_tag(&self, draw: &mut dyn BlockEntityDrawContext, v: View, d2: f64, height: f32, level: i32, mark: &str) -> Result<(), String> {
         let remap = |x: f32, a: f32, b: f32| (x - a) / (b - a);
         let scale = remap(d2.sqrt() as f32, -16.0, 96.0).clamp(0.65, 1.5);
@@ -2368,11 +2743,21 @@ impl Pokemon {
         draw.scale([0.025 * size, -0.025 * size, size]);
         let light = draw.light();
         draw.set_light(crate::FULL_BRIGHT);
-        let w = draw.text_width(&label).map_err(|e| format!("{e:?}"))?;
-        let r = draw.text(&label, [-w / 2.0, 0.0], 0xFFFFFF, false, None);
+        let mut line = |text: &Text, y| -> Result<(), String> {
+            let w = draw.text_width(text).map_err(|e| format!("{e:?}"))?;
+            if w > 0.0 && let Some(ty) = v.backdrop {
+                let uv = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];
+                draw.textured_quad(ty, label_corners(w, y), uv, 0xFFFFFF);
+            }
+            draw.text(text, [-w / 2.0, y], 0xFFFFFF, false, None).map(|_| ()).map_err(|e| format!("{e:?}"))
+        };
+        let result = line(&label, 0.0).and_then(|_| match &v.challenge {
+            Some(prompt) => line(prompt, 10.0),
+            None => Ok(()),
+        });
         draw.set_light(light);
         draw.pop();
-        r.map(|_| ()).map_err(|e| format!("{e:?}"))
+        result
     }
 }
 
@@ -2419,8 +2804,8 @@ fn draw_look(draw: &mut dyn BlockEntityDrawContext, look: &Look, aspects: &[Stri
         let mut tilt = Tilt { velocity: [0.0, 1.0, 0.0], prev: 0.0, pitched: false };
         apply_pose(pose, &mut m, paths, None, age, &c, 1.0, &mut tilt);
         for t in &pose.parts {
-            if let (Some(v), Some(p)) = (t.visible, paths.get(&t.bone).and_then(|path| part(&mut m, path))) {
-                p.visible = v;
+            if let (Some(v), Some(p)) = (t.visible.as_ref(), paths.get(&t.bone).and_then(|path| part(&mut m, path))) {
+                p.visible = c.test(v);
             }
         }
     }
@@ -2492,6 +2877,104 @@ mod tests {
     }
 
     #[test]
+    fn challenge_and_name_backdrops_touch_without_overlapping() {
+        let name = label_corners(42.0, 0.0);
+        let hint = label_corners(81.0, 10.0);
+        assert_eq!(name[0], [-22.0, -1.0, -0.01]);
+        assert_eq!(hint[2], [41.5, 19.0, -0.01]);
+        assert_eq!(name[1][1], hint[0][1]);
+    }
+
+    #[test]
+    fn only_available_wild_pokemon_offer_a_battle() {
+        let mut c = Compound::new();
+        assert!(!challenge_allowed(&c));
+        c.insert("h".into(), Tag::Byte(1));
+        assert!(challenge_allowed(&c));
+        for (key, flag) in [("o", 1), ("b", 1), ("v", HIDDEN), ("v", CAPTURING), ("v", HIDDEN | CAPTURING)] {
+            let mut blocked = c.clone();
+            blocked.insert(key.into(), Tag::Byte(flag as i8));
+            assert!(!challenge_allowed(&blocked));
+        }
+    }
+
+    #[test]
+    fn same_species_portraits_are_scoped_to_each_draw() {
+        let portrait = |aspect: &str, tint| GuiRequest::Pokemon {
+            species: "fuecoco".into(), aspects: vec![aspect.into()], tint, place: None,
+        };
+        assert!(take_gui("fuecoco").is_none());
+        in_gui(portrait("shiny", 0xFFFFFF), || {
+            let failed: Result<(), ()> = in_gui(portrait("clipped", 1), || Err(()));
+            assert!(failed.is_err());
+            in_gui(portrait("normal", 0), || {
+                assert!(take_gui("sprigatito").is_none());
+                assert!(take_gui_npc().is_none());
+                let (aspects, tint, _) = take_gui("fuecoco").unwrap();
+                assert_eq!(aspects, ["normal"]);
+                assert_eq!(tint, 0);
+                assert!(take_gui("fuecoco").is_none());
+            });
+            let (aspects, tint, _) = take_gui("fuecoco").unwrap();
+            assert_eq!(aspects, ["shiny"]);
+            assert_eq!(tint, 0xFFFFFF);
+        });
+        in_gui(portrait("skipped", 1), || ());
+        assert!(take_gui("fuecoco").is_none());
+    }
+
+    #[test]
+    fn npc_portrait_cannot_be_taken_by_pokemon() {
+        let place = GuiPlace {
+            clip: [0.0, 0.0, 16.0, 16.0], at: [8.0, 8.0],
+            frame: GuiFrame::Portrait { scale: 1.0, reversed: false }, animate: false,
+        };
+        let request = GuiRequest::Npc { resource: "trainer".into(), aspects: vec!["test".into()], place };
+        in_gui(request, || {
+            assert!(take_gui("trainer").is_none());
+            let (resource, aspects, view) = take_gui_npc().unwrap();
+            assert_eq!(resource, "trainer");
+            assert_eq!(aspects, ["test"]);
+            assert_eq!(view.clip, place.clip);
+        });
+        assert!(take_gui_npc().is_none());
+    }
+
+    #[test]
+    fn starter_ui_uses_the_registered_kotlin_frames() {
+        let bundle = include_str!("../assets/cobblemon/bedrock/pokemon/bundle/posers_0.json");
+        let mut none = |_: &str, _: &str| -> Option<Arc<Animation>> { None };
+        for name in ["fuecoco", "crocalor", "skeledirge", "chimchar", "turtwig"] {
+            let raw = bundled(bundle, &format!("posers/kotlin/{name}"));
+            let p = Poser::read(&serde_json::from_str(&raw).unwrap(), &raw, &mut none);
+            let frames = Frames::kotlin(name);
+            assert_eq!(p.frames.portrait, frames.portrait, "{name}");
+            assert_eq!(p.frames.profile, frames.profile, "{name}");
+            for pose in ["PORTRAIT", "PROFILE"] {
+                let i = p.pick(&[pose], &Ctx::default()).unwrap();
+                assert!(p.poses[i].types.iter().any(|t| t == pose), "{name} {pose}");
+            }
+        }
+        assert_eq!(Frames::kotlin("fuecoco").portrait, (1.6, [-0.2, -0.2, 0.0]));
+    }
+
+    #[test]
+    fn turtle_portraits_use_standing_instead_of_sleep() {
+        let bundle = include_str!("../assets/cobblemon/bedrock/pokemon/bundle/posers_0.json");
+        let mut none = |_: &str, _: &str| -> Option<Arc<Animation>> { None };
+        for name in ["squirtle", "wartortle"] {
+            let raw = bundled(bundle, &format!("posers/kotlin/{name}"));
+            let p = Poser::read(&serde_json::from_str(&raw).unwrap(), &raw, &mut none);
+            let land = Ctx::default();
+            for pose in ["STAND", "PORTRAIT", "PROFILE"] {
+                assert_eq!(p.pick(&[pose], &land), Some(1), "{name} {pose}");
+            }
+            assert_eq!(p.pick(&["SLEEP"], &land), Some(0));
+            assert_eq!(p.pick(&["STAND"], &Ctx { battle: true, ..Ctx::default() }), Some(2));
+        }
+    }
+
+    #[test]
     fn form_light_levels() {
         assert_eq!(light_level("charmander", &[], false).0, 11);
         assert_eq!(light_level("charmander", &[], true).0, 0);
@@ -2499,6 +2982,150 @@ mod tests {
         assert_eq!(light_level("bulbasaur", &[], false).0, 0);
         assert_ne!(light_level("ponyta", &["galarian".into()], false).1, light_level("ponyta", &[], false).1);
         assert!(lighting::LIGHTING.iter().any(|l| matches!(l.1, Some((_, 1 | 2)))));
+    }
+
+    #[test]
+    fn battle_pose_overrides_and_body_slam() {
+        let raw = bundled(include_str!("../assets/cobblemon/bedrock/pokemon/bundle/posers_0.json"), "posers/0006_charizard/charizard");
+        let json: Value = serde_json::from_str(&raw).unwrap();
+        let mut load = |_: &str, name: &str| Some(Arc::new(Animation {
+            length: if name.starts_with("air_") { 2.0 } else { 1.0 },
+            looping: false, bones: vec![], stated: None, effects: vec![],
+        }));
+        let poser = Poser::read(&json, &raw, &mut load);
+        let flying = Pose::read(&json["poses"]["battle-flying"], &mut load);
+        let grounded = Pose::read(&Value::Null, &mut load);
+        assert_eq!(poser.action(&flying, "recoil").unwrap().0.length, 2.0);
+        assert_eq!(poser.action(&flying, "physical").unwrap().1, Some(1));
+        assert_eq!(poser.action(&grounded, "physical").unwrap().1, Some(2));
+        let (squish, curve) = poser.action(&grounded, "animation.squish.actor").unwrap();
+        assert_eq!((squish.length, curve), (2.0, None));
+        let scale = squish.bones.iter().find(|b| b.name == "root_part").unwrap().scale.as_ref().unwrap();
+        assert!((scale.at(0.2083)[1] - 0.13).abs() < 1e-6);
+        assert_eq!(scale.at(1.9583), [1.0; 3]);
+    }
+
+    #[test]
+    fn random_idle_poses() {
+        let poses: Value = serde_json::from_str(include_str!("../assets/cobblemon/bedrock/pokemon/bundle/posers_0.json")).unwrap();
+        let mut one = |_: &str, _: &str| Some(Arc::new(Animation { length: 1.0, looping: false, bones: vec![], stated: None, effects: vec![] }));
+        for (path, pose, first, last) in [
+            ("posers/0076_golem/golem", "wild_sleep", "wild_sleep3", "wild_sleep1"),
+            ("posers/0076_golem/golem_alolan", "wild_sleep", "wild_sleep3", "wild_sleep1"),
+            ("posers/0658_greninja/greninja", "standing", "ground_idle_alt", "ground_idle"),
+            ("posers/0906_sprigatito/sprigatito", "battle-standing", "battle_idle2", "battle_idle"),
+            ("posers/0906_sprigatito/sprigatito", "standing", "ground_idle2", "ground_idle"),
+            ("posers/0906_sprigatito/sprigatito", "sleep", "sleep2", "sleep"),
+        ] {
+            let animations = poses[path]["poses"][pose]["animations"].as_array().unwrap();
+            let s = animations.iter().filter_map(Value::as_str).find(|a| a.contains("math.random(")).unwrap();
+            let choice = s.split_once(',').unwrap().1;
+            let pick = |rolls: &[f64]| {
+                let mut rolls = rolls.iter();
+                idle_choice(choice, || *rolls.next().unwrap()).unwrap()
+            };
+            assert_eq!(pick(&[0.39]), first);
+            assert_eq!(pick(&[0.4, 0.5]), last);
+            if pose == "wild_sleep" { assert_eq!(pick(&[0.4, 0.49]), "wild_sleep2") }
+            assert!(matches!(motion(s, &mut one), Some(Motion::Bedrock(_))));
+        }
+        let sleep = Pose::read(&poses["posers/0952_scovillain/scovillain"]["poses"]["sleep"], &mut one);
+        assert_eq!(sleep.motions.len(), 1);
+    }
+
+    #[test]
+    fn nested_pose_references_do_not_change_pose_order() {
+        let raw = r#"{"poses":{"first":{"poseTypes":["WALK"],"nested":"last"},"second":{"poseTypes":["STAND"]},"last":{"poseTypes":["SLEEP"]}}}"#;
+        let mut none = |_: &str, _: &str| -> Option<Arc<Animation>> { None };
+        let p = Poser::read(&serde_json::from_str(raw).unwrap(), raw, &mut none);
+        assert_eq!(p.pick(&["STAND"], &Ctx::default()), Some(1));
+        assert_eq!(p.pick(&["SLEEP"], &Ctx::default()), Some(2));
+    }
+
+    #[test]
+    fn rain_changes_standing_poses_without_simulating_swimming() {
+        let bundle = include_str!("../assets/cobblemon/bedrock/pokemon/bundle/posers_0.json");
+        let mut none = |_: &str, _: &str| -> Option<Arc<Animation>> { None };
+        for name in ["krabby", "quaquaval"] {
+            let raw = bundled(bundle, &format!("posers/kotlin/{name}"));
+            let p = Poser::read(&serde_json::from_str(&raw).unwrap(), &raw, &mut none);
+            let dry = Ctx { dusk: true, ..Ctx::default() };
+            let rain = Ctx { dusk: true, raining: true, ..Ctx::default() };
+            let water = Ctx { dusk: true, touching: true, ..Ctx::default() };
+            assert_eq!(p.pick(&["STAND"], &dry), Some(1), "{name}");
+            assert_eq!(p.pick(&["STAND"], &rain), Some(2), "{name}");
+            assert_eq!(p.pick(&["STAND"], &water), Some(2), "{name}");
+        }
+        let raw = bundled(bundle, "posers/0099_kingler/kingler");
+        let kingler: Value = serde_json::from_str(&raw).unwrap();
+        let bubbles = Pose::read(&kingler["poses"]["standing_bubbles"], &mut none);
+        assert!(bubbles.suitable(&Ctx { dusk: true, ..Ctx::default() }));
+        assert!(!bubbles.suitable(&Ctx { dusk: true, raining: true, ..Ctx::default() }));
+    }
+
+    #[test]
+    fn evolution_height_tracks_scaled_hitbox() {
+        let root = evolution_animation().bones.iter().find(|b| b.name == "root_part").unwrap();
+        let position = root.position.as_ref().unwrap();
+        for (size, lift) in [(0.5, 20.0), (1.1, 22.0), (3.0, 24.0)] {
+            assert!((position.at_size(7.125, size)[1] - lift).abs() < 1e-5);
+            assert!((position.at_size(10.7083, size)[1] - size / 2.0).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn triangle_wing_pairs_use_their_own_clocks() {
+        let mut none = |_: &str, _: &str| -> Option<Arc<Animation>> { None };
+        let s = "q.triangle_wing_flap(0.4, 0.1, 0, 'z', 'wing_left2', 'wing_right2', 0.01)";
+        let Some(Motion::WingFlap { triangle_offset, axis: 2, .. }) = motion(s, &mut none) else { panic!() };
+        assert!((wing_angle(0.0, 0.4, 0.1, 0.0, triangle_offset) - 0.16).abs() < 1e-5);
+        for (t, expected) in [(0.0, 0.0), (0.125, 0.5), (0.25, 1.0), (0.75, -1.0), (1.125, 0.5)] {
+            assert!((wing_angle(t, 1.0, 1.0, 0.0, Some(0.0)) - expected).abs() < 1e-5);
+        }
+        assert!((wing_angle(0.125, 1.0, 1.0, 0.0, None) - 0.5_f32.sqrt()).abs() < 1e-5);
+    }
+
+    #[test]
+    fn wool_returns_after_grazing_in_every_kotlin_pose() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/cobblemon/bedrock/pokemon/bundle/posers_0.json");
+        let posers: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let aspects = ["sheared".to_string()];
+        let sheared = Ctx { aspects: &aspects, ..Default::default() };
+        let mut checked = 0;
+        for species in ["wooloo", "dubwool", "mareep"] {
+            let poses = posers[format!("posers/kotlin/{species}")]["poses"].as_object().unwrap();
+            let mut found = false;
+            for pose in poses.values() {
+                let visibility = serde_json::json!({"transformedParts": pose["transformedParts"]});
+                let pose = Pose::read(&visibility, &mut |_, _| None);
+                for part in pose.parts.iter().filter(|t| matches!(t.bone.as_str(), "wool" | "wool_shearable" | "neck_wool_shearable")) {
+                    let expression = part.visible.as_ref().unwrap();
+                    assert!(!sheared.test(expression), "{species}");
+                    assert!(Ctx::default().test(expression), "{species}");
+                    checked += 1;
+                    found = true;
+                }
+            }
+            assert!(found, "{species}");
+        }
+        assert_eq!(checked, 12);
+    }
+
+    #[test]
+    fn kotlin_wave_and_translation() {
+        let mut none = |_: &str, _: &str| -> Option<Arc<Animation>> { None };
+        let wave = "q.limb_wave_y(0.8, 8.0, 5.0, 5.0, 'tail', 5.0, 'tail2', 5.0)";
+        let Some(Motion::LimbWave { amplitude, period, scalar, head, segments }) = motion(wave, &mut none) else { panic!() };
+        let mut angles = Vec::new();
+        limb_wave_y(1.0, amplitude, period, scalar, head, &segments, |bone, angle| angles.push((bone.to_owned(), angle)));
+        assert_eq!(angles.len(), 2);
+        assert_eq!(angles[0].0, "tail");
+        let first = (0.8 * ((5.0 * PI / 8.0).sin() - (7.0 * PI / 8.0).sin())).atan();
+        assert!((angles[0].1 - first).abs() < 1e-6);
+        assert!((angles[1].1 + first).abs() < 1e-6);
+        assert!(motion("q.limb_wave_y(0.8, 8, 0, 5, 'tail', 5)", &mut none).is_none());
+        assert!(matches!(motion("q.sine_translation_y('naganadel', -3, 0.9)", &mut none),
+            Some(Motion::SineY { bone, amplitude, period }) if bone == "naganadel" && amplitude == -3.0 && period == 0.9));
     }
 
     #[test]
@@ -2519,6 +3146,8 @@ mod tests {
         let q = quirk("q.bedrock_primary_quirk('vileplume', 'quirk', 20, 40, 1, q.curve('symmetrical_wide'))", &mut one).unwrap();
         assert_eq!((q.curve, q.min, q.loops), (Some(2), 20.0, 1));
         assert_eq!(quirk("q.bedrock_quirk('p', 'blink')", &mut one).unwrap().curve, None);
+        let pose = Pose::read(&serde_json::json!({"animations":["q.bedrock_quirk('beldum', 'quirk_spin')"]}), &mut one);
+        assert_eq!(pose.quirks.len(), 1);
         let aspects = ["regrown-tail-1".to_string()];
         let c = Ctx { battle: true, aspects: &aspects, ..Ctx::default() };
         assert!(c.test(&cond("q.has_aspect('regrown-tail-1') && q.is_in_battle")) && !c.test(&cond("q.has_aspect('x')")));
@@ -2589,7 +3218,7 @@ pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
     out.push(("render::SIZES", SIZES.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
     out.push(("render::FX_SOUNDS", FX_SOUNDS.lock().map_or(0, |g| g.len())));
     out.push(("render::ENTS", ENTS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
-    out.push(("render::GUI", GUI.lock().map_or(0, |g| g.len())));
+    out.push(("render::GUI", GUI.with_borrow(|g| g.is_some() as usize)));
     out.push(("render::PORTRAIT_EDITS", PORTRAIT_EDITS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
     out.push(("render::EVOLVING", EVOLVING.lock().map_or(0, |g| g.len())));
     out.push(("render::PLAYING", PLAYING.lock().map_or(0, |g| g.len())));

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:sequence",
+  "features": [
+    {
+      "feature": {
+        "type": "cobblemon:type_gem"
+      },
+      "placement": [
+        {
+          "type": "minecraft:block_predicate_filter",
+          "predicate": {
+            "type": "minecraft:matching_block_tag",
+            "tag": "minecraft:deepslate_ore_replaceables"
+          }
+        }
+      ]
+    }
+  ]
+}

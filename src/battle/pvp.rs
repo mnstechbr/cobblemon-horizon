@@ -170,10 +170,9 @@ fn sid_of(ident: &str) -> &str {
     ident.get(..2).unwrap_or("")
 }
 
-/// `p1a: <uuid>` → slot 0.
+/// `p1a: <uuid>` â†’ slot 0.
 fn slot_of(ident: &str) -> Option<usize> {
-    let c = ident.as_bytes().get(2).copied()?;
-    c.is_ascii_lowercase().then(|| (c - b'a') as usize)
+    super::protocol::actor_slot(ident)
 }
 
 fn uuid_of(ident: &str) -> &str {
@@ -530,7 +529,10 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if !b.cloned { if let Some(m) = b.mon(&user) { crate::evolution::on_use_move(m, &id); } }
             let sp = b.mon(&user).map(|m| m.species.clone()).unwrap_or_default();
-            super::effects::on_move(host, b.id, &id, &sp, (entity_at(b, &user), &user), (entity_at(b, &target), &target));
+            let spread = super::protocol::spread_idents(from.as_deref(), |sid, slot| {
+                b.actors.iter().find(|a| a.sid == sid)?.active.get(slot).map(String::as_str)
+            });
+            super::effects::on_move(host, b.id, &id, &sp, &user, &target, spread, |ident| entity_at(b, ident));
             let alive = b.mon(&target).is_some_and(|m| m.hp > 0);
             let lines = move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| b.name_of(i));
             for v in lines {
@@ -862,7 +864,7 @@ fn send_to(host: &mut dyn ServerHost, b: &Battle, viewer: u128) {
     }
 }
 
-/// A side line's key seen from the other side (`battle.sidestart.ally.x` ↔ `battle.sidestart.opponent.x`).
+/// A side line's key seen from the other side (`battle.sidestart.ally.x` â†” `battle.sidestart.opponent.x`).
 fn flipped_side(v: &Value) -> Option<Value> {
     let mut v = v.clone();
     let k = v.pointer_mut("/k")?;
@@ -891,7 +893,8 @@ mod tests {
         assert!(f.to_json().contains(r#""gameType":"doubles""#));
         assert!(Format { rules: Some("Obtainable, ,Sleep Clause"), ..f }.to_json().contains(r#""ruleset":["Obtainable","Sleep Clause"]"#));
         assert!(Format { rules: Some(""), ..f }.to_json().contains(r#""ruleset":[]"#));
-        assert_eq!(slot_of("p3b: abc"), Some(1));
+        assert_eq!(slot_of("p2b: abc"), Some(1));
+        assert_eq!(slot_of("p3b: abc"), Some(0));
         assert_eq!((sid_of("p3b: abc"), uuid_of("p3b: abc")), ("p3", "abc"));
     }
 

@@ -218,7 +218,7 @@ struct Machine;
 impl BlockPart for Machine {
     /// getStateForPlacement: facing the way the placer looks.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        let facing = ["south", "west", "north", "east"][(((ev.context.yaw / 90.0 + 0.5).floor() as i32) & 3) as usize];
+        let facing = ["south", "west", "north", "east"][(((crate::blocks::placement_yaw(ev.context.source) / 90.0 + 0.5).floor() as i32) & 3) as usize];
         Some(level.block_state_id(&format!("{ID}[charge=0,facing={facing},natural=false]")))
     }
 

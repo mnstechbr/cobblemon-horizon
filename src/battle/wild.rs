@@ -563,7 +563,12 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if user.starts_with("p1") { if let Some(m) = mon(b, &user) { crate::evolution::on_use_move(m, &id); } }
             let sp = mon(b, &user).map(|m| m.species.clone()).unwrap_or_default();
-            super::effects::on_move(host, b.id, &id, &sp, (entity_at(b, &user), &user), (entity_at(b, &target), &target));
+            let spread = super::protocol::spread_idents(from.as_deref(), |sid, slot| match (sid, slot) {
+                ("p1", 0) => Some(b.active.as_str()),
+                ("p2", 0) => Some(b.wild.uuid.as_str()),
+                _ => None,
+            });
+            super::effects::on_move(host, b.id, &id, &sp, &user, &target, spread, |ident| entity_at(b, ident));
             let alive = mon(b, &target).is_some_and(|m| m.hp > 0);
             let lines = move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| name_of(b, i));
             for v in lines {
@@ -744,7 +749,7 @@ pub(crate) fn line_effects(host: &mut dyn ServerHost, f: &[&str], entity: Option
     };
 }
 
-/// A Showdown effect's id: `item: Life Orb` → lifeorb, `move: Protect` → protect, `psn` → psn.
+/// A Showdown effect's id: `item: Life Orb` â†’ lifeorb, `move: Protect` â†’ protect, `psn` â†’ psn.
 fn effect_id(s: &str) -> String {
     let s = s.split_once(": ").map_or(s, |(_, n)| n);
     s.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase()
@@ -768,7 +773,7 @@ pub(crate) fn eat_sound(host: &mut dyn ServerHost, f: &[&str], entity: Option<u3
     }
 }
 
-/// `p1a: <uuid>` → `<uuid>`.
+/// `p1a: <uuid>` â†’ `<uuid>`.
 pub(crate) fn uuid_part(ident: &str) -> &str {
     ident.split_once(": ").map_or("", |(_, u)| u.trim())
 }

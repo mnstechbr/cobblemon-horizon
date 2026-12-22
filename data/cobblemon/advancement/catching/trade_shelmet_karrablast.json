@@ -13,18 +13,10 @@
   "parent": "cobblemon:catching/trade_pokemon",
   "criteria": {
     "trade_sk": {
-      "trigger": "cobblemon:trade_pokemon",
-      "conditions": {
-        "traded": "cobblemon:shelmet",
-        "received": "cobblemon:karrablast"
-      }
+      "trigger": "minecraft:impossible"
     },
     "trade_ks": {
-      "trigger": "cobblemon:trade_pokemon",
-      "conditions": {
-        "received": "cobblemon:shelmet",
-        "traded": "cobblemon:karrablast"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

@@ -312,6 +312,77 @@ fn parse(text: &[u8]) -> Config {
     }
 }
 
+/// Registration precedes ConfigFiles. Only inspect our local flag on native clients.
+/// Never create or rewrite the config here. The first client tick loads it normally.
+pub fn register_debug_keys(cx: &mod_api::RegistrationContext) -> bool {
+    if cx.dist() != mod_api::Dist::Client {
+        return false;
+    }
+    let root = match cx.instance_dir() {
+        #[cfg(all(unix, not(target_family = "wasm")))]
+        Ok(mod_api::InstanceDirectory::Unix(bytes)) => {
+            use std::os::unix::ffi::OsStringExt;
+            std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.clone()))
+        }
+        #[cfg(windows)]
+        Ok(mod_api::InstanceDirectory::Windows(wide)) => {
+            use std::os::windows::ffi::OsStringExt;
+            std::path::PathBuf::from(std::ffi::OsString::from_wide(wide))
+        }
+        _ => return false,
+    };
+    debug_keys_at(&root).unwrap_or(false)
+}
+
+fn debug_keys_at(root: &std::path::Path) -> Option<bool> {
+    fn ordinary(path: &std::path::Path) -> Option<std::fs::Metadata> {
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if meta.file_attributes() & 0x400 != 0 { // FILE_ATTRIBUTE_REPARSE_POINT
+                return None;
+            }
+        }
+        (!meta.is_symlink()).then_some(meta)
+    }
+
+    if !root.is_absolute() || !ordinary(root)?.is_dir() {
+        return None;
+    }
+    let config = root.join("config");
+    let file = config.join(FILE);
+    if !ordinary(&config)?.is_dir() || !ordinary(file.parent()?)?.is_dir() {
+        return None;
+    }
+    let meta = ordinary(&file)?;
+    if !meta.is_file() || meta.len() > mod_api::CONFIG_FILE_MAX {
+        return None;
+    }
+    debug_key_flag(std::fs::File::open(file).ok()?)
+}
+
+fn debug_key_flag(reader: impl std::io::Read) -> Option<bool> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    reader.take(mod_api::CONFIG_FILE_MAX + 1).read_to_end(&mut bytes).ok()?;
+    if bytes.len() as u64 > mod_api::CONFIG_FILE_MAX {
+        return None;
+    }
+    serde_json::from_slice::<Value>(&bytes).ok()?.get("enableDebugKeys")?.as_bool()
+}
+
+#[test]
+fn only_an_explicit_local_boolean_enables_debug_keys() {
+    assert_eq!(debug_key_flag(&br#"{"enableDebugKeys":true}"#[..]), Some(true));
+    assert_eq!(debug_key_flag(&br#"{"enableDebugKeys":false}"#[..]), Some(false));
+    assert_eq!(debug_key_flag(&br#"{"enableDebugKeys":"true"}"#[..]), None);
+    assert_eq!(debug_key_flag(&b"{}"[..]), None);
+    assert_eq!(debug_key_flag(&b"{"[..]), None);
+    assert_eq!(debug_keys_at(std::path::Path::new(".")), None);
+    assert_eq!(debug_key_flag(std::io::repeat(b' ')), None);
+}
+
 /// Cobblemon.initializeConfig: read main.json (defaults when missing), then save it with lastSavedVersion set.
 pub fn load_files(files: &dyn ConfigFiles) {
     let Ok(path) = ConfigPath::new(FILE) else { return };

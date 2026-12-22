@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "cobblemon:pp_up"
+  },
+  "reagent": {
+    "item": "cobblemon:qualot_berry"
+  },
+  "output": {
+    "id": "cobblemon:iron"
+  }
+}

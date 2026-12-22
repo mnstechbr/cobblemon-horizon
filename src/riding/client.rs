@@ -60,6 +60,7 @@ struct Client {
     feet: Option<[f64; 3]>,
     dist: f32,
     roll: f32,
+    smooth_rotation: Option<(Q, Instant)>,
     /// MountedCameraRenderer's transition back from a rolled camera: returnTimer, rollAngleStart, and whether the
     /// orientation is still set.
     ret: f32,
@@ -68,6 +69,7 @@ struct Client {
     /// Per ridden entity: its riding style and the MoLang riding state (RidingBehaviour.asMoLangValue).
     states: HashMap<u32, (String, HashMap<String, f64>)>,
     overlay: Overlay,
+    cameras: Perspectives,
 }
 
 pub type Offsets = (Vec<(String, [f64; 3])>, Vec<(String, [f64; 3])>);
@@ -78,6 +80,7 @@ pub type Offsets = (Vec<(String, [f64; 3])>, Vec<(String, [f64; 3])>);
 #[derive(Default)]
 struct View {
     h: f64,
+    key: Option<String>,
     o: Option<[Q; 2]>,
     r: Option<[Q; 2]>,
     fresh: bool,
@@ -96,6 +99,16 @@ impl IPayloadHandler for StateHandler {
         let v: Value = serde_json::from_slice(&payload.0).unwrap_or_default();
         with(|c| match v["vehicle"].as_u64() {
             Some(id) => {
+                if c.vehicle != Some(id as u32) {
+                    c.smooth_rotation = None;
+                    c.offsets = None;
+                    c.seats.clear();
+                    c.yaw = None;
+                    c.prev_look = None;
+                    c.was_jumping = false;
+                    c.jump_timer = 0;
+                    c.rolled = false;
+                }
                 c.vehicle = Some(id as u32);
                 c.passenger = v["passenger"].as_bool().unwrap_or(false);
                 c.key = v["key"].as_str().map(String::from);
@@ -136,6 +149,7 @@ impl IPayloadHandler for PoseHandler {
                 c.states.insert(id, (v["style"].as_str().unwrap_or_default().to_string(), q.unwrap_or_default()));
                 let quat = |k: &str| v[k].as_array().filter(|a| a.len() == 4).map(|a| [0, 1, 2, 3].map(|i| a[i].as_f64().unwrap_or(0.0) as f32));
                 let w = c.views.entry(id).or_default();
+                w.key = v["key"].as_str().map(String::from);
                 w.h = v["h"].as_f64().unwrap_or(0.0);
                 w.o = quat("o").map(|q| [w.o.map_or(q, |o| o[1]), q]);
                 w.r = quat("r").map(|q| [w.r.map_or(q, |o| o[1]), q]);
@@ -206,13 +220,12 @@ pub fn camera_distance(ev: &mod_api::CameraDistanceEvent<'_>) {
 
 /// Camera.getMaxZoom as MountedCameraRenderer does it: how far along `dir` from `pos`, up to `max`, the camera
 /// fits, ray casting from the 8 corners of a 0.2 box.
-/// shortcut: engine-blocked: ClipBlock has no VISUAL shape, the outline stands in for it; switch when the SDK adds it.
 fn max_zoom(host: &dyn ClientHost, level: Option<mod_api::LevelRef>, pos: math::V3, dir: math::V3, mut max: f64) -> f64 {
     let Some(level) = level else { return max };
     for i in 0..8 {
         let s = |b: u32| (((i >> b) & 1) * 2 - 1) as f64 * 0.1;
         let a = [pos[0] + s(0), pos[1] + s(1), pos[2] + s(2)];
-        let hit = level.clip(host, a, math::add(a, math::scale(dir, max)), mod_api::ClipBlock::Outline, mod_api::ClipFluid::None);
+        let hit = level.clip(host, a, math::add(a, math::scale(dir, max)), mod_api::ClipBlock::Visual, mod_api::ClipFluid::None);
         if let Some(h) = hit.filter(|h| !h.miss) {
             let k = math::sub(h.location, pos);
             max = max.min(math::dot(k, k).sqrt());
@@ -229,6 +242,17 @@ fn along(host: &dyn ClientHost, level: Option<mod_api::LevelRef>, pos: math::V3,
     }
     let dir = math::scale(off, 1.0 / d);
     math::add(pos, math::scale(dir, max_zoom(host, level, pos, dir, d)))
+}
+
+/// MountedCameraRenderer.setRotation with disableRoll. Stop chasing yaw near vertical
+/// flight, where the Euler yaw jumps by half a turn. Cap the step after a frame stall.
+fn level_camera(previous: Q, target: Q, seconds: f32) -> Q {
+    let [pitch, yaw, roll] = math::euler_yxz(previous);
+    let [x, y, _] = math::euler_yxz(target);
+    let step = (seconds * 10.0).clamp(0.0, 1.0);
+    let cutoff = (x.to_degrees().abs() / 75.0).min(1.0) * std::f32::consts::FRAC_PI_2;
+    let turn = math::wrap((y - yaw).to_degrees()).to_radians();
+    math::qyxz(yaw + turn * step * cutoff.cos().max(0.0), pitch + (x - pitch) * step, roll * (1.0 - step * 0.5))
 }
 
 /// MountedCameraRenderer for the local rider (CameraMixin.positionCamera, setRotation): the camera sits at the seat's
@@ -280,6 +304,17 @@ pub fn camera_pose(host: &dyn ClientHost, ev: &mut mod_api::CameraPoseEvent<'_>)
             (false, Some(o)) => math::slerp(o[0], o[1], t),
             _ => r,
         };
+        if crate::config::get().disableRoll {
+            let now = Instant::now();
+            let (prev, elapsed) = c.smooth_rotation.map_or_else(
+                || (math::qyxz((180.0 - pyaw).to_radians(), -ppitch.to_radians(), 0.0), 0.0),
+                |(p, last)| (p, now.duration_since(last).as_secs_f32()),
+            );
+            q = level_camera(prev, q, if host.is_paused() { 0.0 } else { elapsed });
+            c.smooth_rotation = Some((q, now));
+        } else {
+            c.smooth_rotation = None;
+        }
         let [rx, ry, _] = math::euler_yxz(q);
         let look = if !c.passenger && !freelook { c.off } else { [math::wrap(pyaw - (180.0 - ry.to_degrees())), ppitch + rx.to_degrees()] };
         if mirrored {
@@ -290,6 +325,7 @@ pub fn camera_pose(host: &dyn ClientHost, ev: &mut mod_api::CameraPoseEvent<'_>)
         (yaw, pitch, c.roll) = (180.0 - y.to_degrees(), -x.to_degrees(), -z.to_degrees());
         (c.ret, c.roll_start, c.rolled) = (0.0, z, true);
     } else if c.rolled {
+        c.smooth_rotation = None;
         if c.ret < 1.0 && c.roll_start != 0.0 {
             c.roll = -math::lerp(c.roll_start as f64, 0.0, c.ret as f64).to_degrees() as f32;
             c.ret += t / 20.0;
@@ -391,6 +427,80 @@ pub fn parse_input(s: &str) -> Option<Input> {
     })
 }
 
+fn pending_look(queued: &mut Option<[f32; 2]>, freelook: bool) -> Option<[f32; 2]> {
+    queued.take().filter(|_| !freelook)
+}
+
+/// MountedCameraTypeHandler: keep the pre-mount camera and the last F5 choice per behaviour.
+#[derive(Default)]
+struct Perspectives {
+    active: Option<String>,
+    before: mod_api::CameraType,
+    saved: HashMap<String, u8>,
+    loaded: bool,
+    writable: bool,
+}
+
+impl Perspectives {
+    fn transition(&mut self, next: Option<&str>, current: mod_api::CameraType, remember: bool) -> Option<mod_api::CameraType> {
+        use mod_api::CameraType::*;
+        if self.active.as_deref() == next {
+            return None;
+        }
+        if let Some(key) = self.active.take() {
+            self.saved.insert(key, match current { FirstPerson => 0, ThirdPersonBack => 1, ThirdPersonFront => 2 });
+        } else {
+            self.before = current;
+        }
+        self.active = next.map(String::from);
+        if !remember {
+            return None;
+        }
+        let target = match next {
+            None => self.before,
+            Some(key) => match self.saved.get(key)? {
+                0 => FirstPerson,
+                1 => ThirdPersonBack,
+                2 => ThirdPersonFront,
+                _ => return None,
+            },
+        };
+        (target != current).then_some(target)
+    }
+
+    fn update(&mut self, host: &dyn ClientHost, key: Option<&str>) {
+        let next = key.and_then(super::props::Key::parse).map(|k| k.name());
+        if self.active.as_deref() == next {
+            return;
+        }
+        let Ok(path) = mod_api::ConfigPath::new("cobblemon/riding_perspectives.json") else { return };
+        let files = host.config_files();
+        if !self.loaded {
+            self.loaded = true;
+            match files.read(&path) {
+                Ok(bytes) => if let Ok(saved) = serde_json::from_slice(&bytes) {
+                    self.saved = saved;
+                    self.writable = true;
+                },
+                Err(mod_api::ConfigFileError::NotFound) => self.writable = true,
+                Err(_) => {}
+            }
+        }
+        let changed = self.active.is_some();
+        if let Some(camera) = self.transition(next, host.camera_type(), crate::config::get().rememberRidingCamera) {
+            host.set_camera_type(camera);
+        }
+        if changed && self.writable {
+            if let Ok(bytes) = serde_json::to_vec(&self.saved) {
+                if let Err(e) = files.write(&path, &bytes) {
+                    eprintln!("[cobblemon] Failed to save riding perspectives: {e}");
+                    self.writable = false;
+                }
+            }
+        }
+    }
+}
+
 /// Every client tick while riding: the input goes up, then the view the ride last asked for is applied.
 pub fn client_tick(host: &mut dyn ClientHost) {
     let Some(player) = host.local_player() else { return };
@@ -404,6 +514,12 @@ pub fn client_tick(host: &mut dyn ClientHost) {
             w.r = w.r.map(|o| [o[1]; 2]);
         }
     }
+    let key = if c.passenger {
+        c.vehicle.and_then(|id| c.views.get(&id)).and_then(|view| view.key.as_deref())
+    } else {
+        c.key.as_deref()
+    };
+    c.cameras.update(host, key);
     if c.vehicle.is_none() || c.passenger || !host.playing() {
         c.prev_look = None;
         return;
@@ -441,15 +557,24 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         b(freelook),
         if c.seats.is_empty() { "-".into() } else { c.seats.iter().map(|l| l.map_or("-".into(), |[x, y, z]| format!("{x},{y},{z}"))).collect::<Vec<_>>().join(";") }
     );
-    let look = c.look.take();
-    c.prev_look = Some(look.unwrap_or([yaw, pitch]));
+    // The previous server state may still carry a forced look when the
+    // driver starts freelooking. Consume it without recentering their view.
+    let look = pending_look(&mut c.look, freelook);
+    c.prev_look = Some([yaw, pitch]);
     drop(g);
     let _ = host.send_payload_to_server(&PayloadId(super::INPUT.into()), PayloadBytes(msg.into_bytes()));
     // shortcut: engine-blocked: the view the ride sets arrives a round trip late, so orientation rides' camera trails the mouse by
     // that much; Cobblemon turns it on the client the same frame.
     if let Some([y, p]) = look {
-        if let Err(e) = host.set_local_rotation(y, p) {
-            eprintln!("[cobblemon] riding: view not set: {e:?}");
+        match host.set_local_rotation(y, p) {
+            Ok(()) => with(|c| {
+                // Match native_client_session::set_local_rotation. Do not feed
+                // the server's correction back as a mouse turn or HUD arrow.
+                let applied = [y, (p % 360.0).clamp(-90.0, 90.0)];
+                c.prev_look = Some(applied);
+                c.overlay.rebase([yaw, pitch], applied);
+            }),
+            Err(e) => eprintln!("[cobblemon] riding: view not set: {e:?}"),
         }
     }
 }
@@ -470,12 +595,54 @@ pub fn input_key(host: &mut dyn ClientHost, ev: &mut InputKeyEvent<'_>) -> bool 
     true
 }
 
+fn driver_stamina(c: &Client) -> Option<f32> {
+    c.vehicle.filter(|_| !c.passenger).map(|_| c.stamina)
+}
+
+// The contextual bar and its numeric level are independent in Horizon.
+// Suppress only the bar, and only when this client draws the ride meter.
+fn reserve_meter(c: &Client, layout: &mut mod_api::HudStatusLayout) {
+    if driver_stamina(c).is_some() {
+        layout.contextual_bar = mod_api::ContextualBar::Empty;
+    }
+}
+
+pub fn hud_layout(host: &dyn ClientHost, layout: &mut mod_api::HudStatusLayout) {
+    if host.playing() {
+        with(|c| reserve_meter(c, layout));
+    }
+}
+
+#[test]
+fn only_the_driver_replaces_the_contextual_bar_and_keeps_the_level() {
+    use mod_api::ContextualBar;
+    let mut layout = mod_api::HudStatusLayout {
+        vehicle_health_offset: -5,
+        show_food_while_riding: true,
+        air_vehicle_health_hearts: 4,
+        contextual_bar: ContextualBar::Experience,
+        show_experience_level: true,
+    };
+    let mut c = Client::default();
+    reserve_meter(&c, &mut layout);
+    assert_eq!(layout.contextual_bar, ContextualBar::Experience);
+    c.vehicle = Some(123);
+    c.passenger = true;
+    layout.contextual_bar = ContextualBar::Locator;
+    reserve_meter(&c, &mut layout);
+    assert_eq!(layout.contextual_bar, ContextualBar::Locator);
+    c.passenger = false;
+    reserve_meter(&c, &mut layout);
+    assert_eq!(layout.contextual_bar, ContextualBar::Empty);
+    assert!(layout.show_experience_level && layout.show_food_while_riding);
+    assert_eq!(layout.vehicle_health_offset, -5);
+    assert_eq!(layout.air_vehicle_health_hearts, 4);
+}
+
 /// Gui.renderJumpMeter with the ride's stamina as the scale.
-/// shortcut: engine-blocked: the experience bar is still drawn under it (vanilla swaps the contextual bar only for its own jumpable
-/// vehicles); the jump bar covers it exactly.
 pub fn draw_overlay(host: &dyn ClientHost, d: &mut dyn DrawContext) {
     draw_controls(host, d);
-    let Some(stamina) = with(|c| c.vehicle.filter(|_| !c.passenger).map(|_| c.stamina)) else { return };
+    let Some(stamina) = with(|c| driver_stamina(c)) else { return };
     if !host.playing() {
         return;
     }
@@ -541,6 +708,13 @@ impl Overlay {
         self.moved_right = None;
         self.mouse_offset = [0.0; 2];
         self.last_look = None;
+    }
+
+    // Leave motion since the last frame intact across a server camera correction.
+    fn rebase(&mut self, before: [f32; 2], after: [f32; 2]) {
+        if let Some(last) = self.last_look.as_mut() {
+            *last = [after[0] - math::wrap(before[0] - last[0]), after[1] - (before[1] - last[1])];
+        }
     }
 
     /// calculateMousePosition: this frame's mouse movement against the last frame's.
@@ -706,6 +880,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn riding_perspectives_restore_by_behaviour_and_dismount() {
+        use mod_api::CameraType::*;
+        let mut p = Perspectives::default();
+        assert_eq!(p.transition(Some("horse"), FirstPerson, true), None);
+        assert_eq!(p.transition(Some("bird"), ThirdPersonBack, true), None);
+        assert_eq!(p.transition(Some("horse"), ThirdPersonFront, true), Some(ThirdPersonBack));
+        assert_eq!(p.transition(None, ThirdPersonBack, true), Some(FirstPerson));
+        assert_eq!(p.transition(Some("bird"), FirstPerson, true), Some(ThirdPersonFront));
+        assert_eq!(p.transition(None, ThirdPersonFront, false), None);
+        assert_eq!(p.transition(Some("horse"), FirstPerson, false), None);
+    }
+
+    #[test]
+    fn level_camera_wraps_yaw_and_damps_bank() {
+        let a = math::qyxz(179f32.to_radians(), 0.0, 0.4);
+        let b = math::qyxz(-179f32.to_radians(), 0.0, -1.0);
+        let [_, yaw, roll] = math::euler_yxz(level_camera(a, b, 0.05));
+        assert!((yaw.to_degrees().abs() - 180.0).abs() < 0.01);
+        assert!((roll - 0.3).abs() < 0.001);
+        let vertical = math::qyxz(0.5, 80f32.to_radians(), 0.7);
+        let [pitch, yaw, _] = math::euler_yxz(level_camera(a, vertical, 1.0));
+        assert!((yaw.to_degrees() - 179.0).abs() < 0.01);
+        assert!((pitch.to_degrees() - 80.0).abs() < 0.01);
+        let [pitch, _, roll] = math::euler_yxz(level_camera(a, vertical, 0.0));
+        assert!(pitch.abs() < 0.001 && (roll - 0.4).abs() < 0.001);
+    }
+
+    #[test]
     fn input_payload_and_controls() {
         let i = parse_input("0.98 0 1 0 1 0 90 -10 3 -2 0 1 1 0,1.5,-0.25;-").unwrap();
         assert!(i.jumping && i.forward_key && i.eye_in_water && i.freelook && !i.double_jump);
@@ -722,6 +924,30 @@ mod tests {
         o.mouse([-165.0, -10.0]);
         o.mouse([-165.0, -10.0]);
         assert_eq!(o.mouse_offset, [0.0, 0.0]);
+    }
+
+    #[test]
+    fn freelook_discards_stale_camera_updates() {
+        let mut look = Some([30.0, 45.0]);
+        assert_eq!(pending_look(&mut look, true), None);
+        assert_eq!(pending_look(&mut look, false), None);
+        look = Some([35.0, 15.0]);
+        assert_eq!(pending_look(&mut look, false), Some([35.0, 15.0]));
+    }
+
+    #[test]
+    fn camera_corrections_do_not_move_mouse_arrows() {
+        let mut o = Overlay::default();
+        o.rebase([0.0; 2], [120.0, 80.0]);
+        assert_eq!(o.last_look, None);
+        o.mouse([179.0, 5.0]);
+        o.rebase([179.0, 5.0], [-145.0, 25.0]);
+        o.mouse([-145.0, 25.0]);
+        assert_eq!((o.moved_right, o.moved_up), (None, None));
+        o.mouse([179.0, 5.0]);
+        o.rebase([-179.0, 4.0], [60.0, 14.0]);
+        o.mouse([60.0, 14.0]);
+        assert_eq!((o.moved_right, o.moved_up), (Some(true), Some(true)));
     }
 
     #[test]

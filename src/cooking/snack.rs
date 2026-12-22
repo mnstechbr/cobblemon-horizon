@@ -6,6 +6,7 @@ use mod_api::{
     OnBlockPlacedByEvent, Registrar, ServerHost, SoundSource, Tag, UseWithoutItemEvent,
 };
 use serde_json::Value;
+use std::{collections::BTreeMap, sync::Mutex};
 
 use super::{bait_effects_of, BaitEffect, Cooked};
 use crate::party::{rand, Pokemon};
@@ -83,41 +84,75 @@ impl BlockEntityPart for SnackEntity {
     }
 
     /// randomTick: every few random ticks a spawn near the snack, for a player within range.
-    /// shortcut: engine-blocked: a random tick is a 3/4096 chance each tick (randomTickSpeed 3); upgrade to the block's own random
-    /// tick once it can reach a server host.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, ev: &mut BlockEntityTickEvent<'_>) {
-        if rand(4096) >= 3 {
+        let pos = ev.pos;
+        let nbt = &mut ev.entity.nbt;
+        let Some(dim) = str_of(nbt, "dim") else { return };
+        let hits = DRAWS.lock().unwrap().remove(&(dim.clone(), pos)).unwrap_or_default();
+        if hits == 0 {
             *ev.reply = BlockEntityTickReply::Unchanged;
             return;
         }
-        let pos = ev.pos;
-        let nbt = &mut ev.entity.nbt;
-        let Some(level) = str_of(nbt, "dim").and_then(|d| host.level(&d)) else { return };
-        let effects = snack_effects(nbt);
-        let left = int_of(nbt, "ticks_left").map_or_else(|| ticks_between(&effects), |v| v as f32 / 1000.0) - 1.0;
-        if left > 0.0 {
-            nbt.insert("ticks_left".into(), Tag::Int((left * 1000.0) as i32));
-            return;
+        let Some(level) = host.level(&dim) else { return };
+        for _ in 0..hits {
+            tick_lure(host, level, pos, nbt);
+            if int_of(nbt, "spawned").unwrap_or(0) / SPAWNS_PER_BITE > MAX_BITES {
+                break;
+            }
         }
-        nbt.insert("ticks_left".into(), Tag::Int((ticks_between(&effects) * 1000.0) as i32));
-        let at = [pos[0] as f64 + 0.5, pos[1] as f64 + 0.5, pos[2] as f64 + 0.5];
-        let near = level.online_players(&*host).unwrap_or_default().into_iter().filter_map(|p| {
-            let q = p.entity().position(&*host)?;
-            let d = ((q[0] - at[0]).powi(2) + (q[1] - at[1]).powi(2) + (q[2] - at[2]).powi(2)).sqrt();
-            (d <= PLAYER_RANGE).then_some((d, p))
-        });
-        let Some((_, player)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else { return };
-        // PokeSnackSpawnerFactory: BucketNormalizingInfluence(tier, 0.2, 1.2) and SpawnBaitInfluence.
-        let buckets = bait::normalize(&crate::spawn::best_config::get().snack, bait::tier(&effects), 1.2);
-        let spawned = crate::spawn::spawn_in_area(host, level, pos, Some(player.uuid()), &buckets, PER_CHUNK, &|s: &str| bait::weight(&effects, s), &mut |mon: &mut Pokemon| {
-            bait::apply(mon, &effects, &mut rand_f);
-            mon.aspects.push(CRUMBED.into());
-        });
-        if spawned.is_some() {
-            let amount = int_of(nbt, "spawned").unwrap_or(0) + 1;
-            nbt.insert("spawned".into(), Tag::Int(amount));
-            eat(host, level, pos, amount / SPAWNS_PER_BITE, None);
-        }
+    }
+}
+
+// random_tick only has LevelWriteHost. Consume all actual draws at the next
+// block entity tick, where ServerHost supplies player and spawning services.
+type Draws = BTreeMap<(String, [i32; 3]), usize>;
+static DRAWS: Mutex<Draws> = Mutex::new(BTreeMap::new());
+
+pub(crate) fn stop() {
+    DRAWS.lock().unwrap().clear();
+}
+
+fn queue_draw(draws: &mut Draws, dim: String, pos: [i32; 3]) {
+    *draws.entry((dim, pos)).or_default() += 1;
+}
+
+#[test]
+fn lure_draws_keep_repeated_hits_and_separate_dimensions() {
+    let mut draws = Draws::new();
+    let pos = [2, 3, -5];
+    for dim in ["a", "b", "a"] {
+        queue_draw(&mut draws, dim.into(), pos);
+    }
+    assert_eq!(draws.remove(&("a".into(), pos)), Some(2));
+    assert_eq!(draws.remove(&("a".into(), pos)), None);
+    assert_eq!(draws.remove(&("b".into(), pos)), Some(1));
+}
+
+fn tick_lure(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], nbt: &mut Compound) {
+    let effects = snack_effects(nbt);
+    let left = int_of(nbt, "ticks_left").map_or_else(|| ticks_between(&effects), |v| v as f32 / 1000.0) - 1.0;
+    if left > 0.0 {
+        nbt.insert("ticks_left".into(), Tag::Int((left * 1000.0) as i32));
+        return;
+    }
+    nbt.insert("ticks_left".into(), Tag::Int((ticks_between(&effects) * 1000.0) as i32));
+    let at = [pos[0] as f64 + 0.5, pos[1] as f64 + 0.5, pos[2] as f64 + 0.5];
+    let near = level.online_players(&*host).unwrap_or_default().into_iter().filter_map(|p| {
+        let q = p.entity().position(&*host)?;
+        let d = ((q[0] - at[0]).powi(2) + (q[1] - at[1]).powi(2) + (q[2] - at[2]).powi(2)).sqrt();
+        (d <= PLAYER_RANGE).then_some((d, p))
+    });
+    let Some((_, player)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else { return };
+    // PokeSnackSpawnerFactory: BucketNormalizingInfluence(tier, 0.2, 1.2) and SpawnBaitInfluence.
+    let buckets = bait::normalize(&crate::spawn::best_config::get().snack, bait::tier(&effects), 1.2);
+    let spawned = crate::spawn::spawn_in_area(host, level, pos, Some(player.uuid()), &buckets, PER_CHUNK, &|s: &str| bait::weight(&effects, s), &mut |mon: &mut Pokemon| {
+        bait::apply(mon, &effects, &mut rand_f);
+        mon.aspects.push(CRUMBED.into());
+    });
+    if spawned.is_some() {
+        let amount = int_of(nbt, "spawned").unwrap_or(0) + 1;
+        nbt.insert("spawned".into(), Tag::Int(amount));
+        eat(host, level, pos, amount / SPAWNS_PER_BITE, None);
     }
 }
 
@@ -146,6 +181,21 @@ struct SnackBlock;
 
 #[mod_api::horizon_part]
 impl BlockPart for SnackBlock {
+    fn random_tick(&self, level: &mut dyn mod_api::LevelWriteHost, ev: &mut mod_api::RandomTickEvent) -> mod_api::Flow {
+        if level.state_block(ev.state) != Some(SNACK) { return mod_api::Flow::Continue; }
+        let p = ev.pos;
+        queue_draw(&mut DRAWS.lock().unwrap(), ev.dimension.key().id().to_string(), [p.x, p.y, p.z]);
+        mod_api::Flow::Cancel
+    }
+
+    fn on_block_state_change(&self, side: mod_api::LevelSide, ev: &mut mod_api::OnBlockStateChangeEvent) {
+        let mod_api::LevelSide::Server(_) = side else { return };
+        if !ev.predicted && ev.old.block() != ev.new.block() {
+            let p = ev.pos;
+            DRAWS.lock().unwrap().remove(&(ev.dimension.key().id().to_string(), [p.x, p.y, p.z]));
+        }
+    }
+
     /// useWithoutItem: a Poké Cake is eaten a slice at a time (playerEat: food 2, saturation modifier 0.1).
     /// A click on the cake's candle is crate::blocks::candle's.
     fn use_without_item(&self, host: &mut dyn ServerHost, ev: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {

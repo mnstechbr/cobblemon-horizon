@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "cobblemon:medicinal_brew"
+  },
+  "reagent": {
+    "item": "cobblemon:sitrus_berry"
+  },
+  "output": {
+    "id": "cobblemon:hyper_potion"
+  }
+}

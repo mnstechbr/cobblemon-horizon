@@ -19,9 +19,9 @@ use crate::party::{self, Pokemon};
 /// Cobblemon config defaultBoxCount and PCBox.POKEMON_PER_BOX.
 pub const BOXES: usize = 30;
 pub const PER_BOX: usize = 30;
-/// S→C: the PC's boxes, and whether to open the screen (`open`, `box`, `silent`) or close it (`close`).
+/// Sâ†’C: the PC's boxes, and whether to open the screen (`open`, `box`, `silent`) or close it (`close`).
 pub const SYNC: &str = "cobblemon:pc";
-/// C→S: `move <from> <to>`, `release <pos>`, `wallpaper <box> <name> <alt>`, `wallpapers_seen <name>...`, `close`; a position is `p<slot>` or `b<box>.<slot>`.
+/// Câ†’S: `move <from> <to>`, `release <pos>`, `wallpaper <box> <name> <alt>`, `wallpapers_seen <name>...`, `close`; a position is `p<slot>` or `b<box>.<slot>`.
 pub const ACTION: &str = "cobblemon:pc_action";
 pub const COMMAND: &str = "pc";
 pub const CLEAR: &str = "clearpc";
@@ -160,21 +160,35 @@ impl Pc {
         Value::Object(o)
     }
 
-    fn from_json(v: &Value) -> Pc {
-        let count = v["BoxCount"].as_u64().unwrap_or(BOXES as u64) as usize;
+    fn from_json(v: &Value) -> Option<Pc> {
+        let count = usize::try_from(v["BoxCount"].as_u64()?).ok()?;
+        let root = v.as_object()?;
+        if count == 0 || count > root.len() || root.keys().any(|k| {
+            k.strip_prefix("Box").and_then(|n| n.parse::<usize>().ok()).is_some_and(|i| i >= count)
+        }) {
+            return None;
+        }
         let mut pc = Pc { boxes: (0..count).map(|_| PcBox::new()).collect(), ..Pc::default() };
         for (i, b) in pc.boxes.iter_mut().enumerate() {
             let bv = &v[format!("Box{i}")];
             b.name = bv["BoxName"].as_str().map(Into::into);
             b.wallpaper = bv["BoxWallpaper"].as_str().unwrap_or(WALLPAPER).into();
-            for (j, s) in b.slots.iter_mut().enumerate() {
-                *s = Pokemon::from_json(&bv[format!("Slot{j}")]);
+            for (key, value) in bv.as_object()? {
+                if let Some(index) = key.strip_prefix("Slot") {
+                    let j = index.parse::<usize>().ok()?;
+                    if index != j.to_string() { return None }
+                    *b.slots.get_mut(j)? = Some(Pokemon::from_json(value)?);
+                }
             }
         }
         let strings = |k: &str| v[k].as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(Into::into)).collect()).unwrap_or_default();
         pc.unlocked_wallpapers = strings("UnlockedWallpapers");
         pc.unseen_wallpapers = strings("UnseenWallpapers");
-        pc.backup = (0..).map_while(|i| v["BackupStore"].get(format!("Slot{i}"))).filter_map(Pokemon::from_json).collect();
+        if let Some(backup) = v.get("BackupStore") {
+            for i in 0..backup.as_object()?.len() {
+                pc.backup.push(Pokemon::from_json(&backup[format!("Slot{i}")])?);
+            }
+        }
         pc.locked = v["BoxCountLocked"].as_bool().unwrap_or(false);
         // PCStore.loadFromJSON: an unlocked PC follows defaultBoxCount.
         if !pc.locked && pc.boxes.len() != BOXES {
@@ -182,7 +196,7 @@ impl Pc {
         } else {
             pc.restore_backup();
         }
-        pc
+        Some(pc)
     }
 
     /// PCStore.resize: fewer boxes evict the last ones' Pokémon (relocateEvictedBoxPokemon), more boxes take back
@@ -304,15 +318,36 @@ impl Pc {
     }
 
     fn client_view(&self) -> Value {
-        Value::Array(self.boxes.iter().map(|b| {
-            let mut slots = Map::new();
-            for (j, p) in b.slots.iter().enumerate() {
-                if let Some(p) = p {
-                    slots.insert(j.to_string(), p.client_view());
-                }
+        Value::Array(self.boxes.iter().map(PcBox::client_view).collect())
+    }
+
+    // A successful edit between PC slots only changes these boxes. A full
+    // snapshot still initializes the screen and reconciles rejected edits.
+    fn box_updates(&self, first: usize, second: usize) -> Option<Vec<Value>> {
+        let packet = |i: usize| {
+            let mut v = json!({"set": i});
+            v["box"] = self.boxes.get(i)?.client_view();
+            Some(v)
+        };
+        let mut packets = vec![packet(first)?];
+        if second != first {
+            packets.push(packet(second)?);
+        }
+        Some(packets)
+    }
+}
+
+impl PcBox {
+    fn client_view(&self) -> Value {
+        let mut slots = Map::new();
+        for (j, p) in self.slots.iter().enumerate() {
+            if let Some(p) = p {
+                slots.insert(j.to_string(), p.client_view());
             }
-            json!({"name": b.name, "wallpaper": b.wallpaper, "slots": slots})
-        }).collect())
+        }
+        let mut v = json!({"name": self.name, "wallpaper": self.wallpaper});
+        v["slots"] = Value::Object(slots);
+        v
     }
 }
 
@@ -357,7 +392,7 @@ fn set(pc: &mut Pc, team: &mut [Option<Pokemon>], at: Pos, p: Option<Pokemon>) {
 /// `from`. Refused when nothing is at `from`, or when it would leave the party empty.
 pub fn apply_move(pc: &mut Pc, team: &mut [Option<Pokemon>], from: Pos, to: Pos) -> bool {
     let Some(a) = get(pc, team, from) else { return false };
-    if matches!(to, Pos::Box(b, _) if b >= pc.boxes.len()) || matches!(to, Pos::Party(j) if j >= team.len()) {
+    if matches!(to, Pos::Box(b, s) if pc.boxes.get(b).is_none_or(|bx| s >= bx.slots.len())) || matches!(to, Pos::Party(j) if j >= team.len()) {
         return false;
     }
     let b = get(pc, team, to);
@@ -385,21 +420,40 @@ fn path(player: u128) -> Option<ConfigPath> {
 
 use crate::party::uuid_string;
 
-/// Runs `f` on the player's PC, reading it from disk the first time; `f` returning true marks it changed.
-pub fn with<R>(host: &dyn ServerHost, player: u128, f: impl FnOnce(&mut Pc) -> (R, bool)) -> R {
+// Only a confirmed missing file permits creating an empty PC. Errors are never cached.
+fn load_pc<E: std::fmt::Display>(exists: Result<bool, E>, read: impl FnOnce() -> Result<Vec<u8>, E>) -> Result<Pc, String> {
+    if !exists.map_err(|err| err.to_string())? { return Ok(Pc::default()) }
+    let bytes = read().map_err(|err| err.to_string())?;
+    let v = serde_json::from_slice(&bytes).map_err(|err| err.to_string())?;
+    Pc::from_json(&v).ok_or_else(|| "invalid PC contents".into())
+}
+
+pub(crate) fn unavailable() -> Text {
+    red(Text::literal("PC unavailable. Check the server log before trying again."))
+}
+
+/// Runs `f` only on a successfully loaded PC. A failed read cannot create a dirty entry.
+pub(crate) fn try_with<R>(host: &dyn ServerHost, player: u128, f: impl FnOnce(&mut Pc) -> (R, bool)) -> Option<R> {
     let mut g = STORE.lock().unwrap();
     let map = g.get_or_insert_default();
-    let e = map.entry(player).or_insert_with(|| {
-        let pc = path(player)
-            .and_then(|p| host.world_data_files().read(&p).ok())
-            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-            .map(|v| Pc::from_json(&v))
-            .unwrap_or_default();
-        Entry { pc, dirty: false }
-    });
+    let e = match map.entry(player) {
+        std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+        std::collections::hash_map::Entry::Vacant(entry) => {
+            let p = path(player)?;
+            let files = host.world_data_files();
+            let pc = load_pc(files.stat(&p).map(|s| s.is_some()), || files.read(&p))
+                .inspect_err(|err| eprintln!("[cobblemon] PC of {} not loaded: {err}", uuid_string(player))).ok()?;
+            entry.insert(Entry { pc, dirty: false })
+        }
+    };
     let (r, changed) = f(&mut e.pc);
     e.dirty |= changed;
-    r
+    Some(r)
+}
+
+/// For callers where false, None, zero or an empty collection means no operation.
+pub fn with<R: Default>(host: &dyn ServerHost, player: u128, f: impl FnOnce(&mut Pc) -> (R, bool)) -> R {
+    try_with(host, player, f).unwrap_or_default()
 }
 
 /// Writes changed PCs (one player's, or all) to the world's data folder.
@@ -452,7 +506,11 @@ pub fn give(host: &mut dyn ServerHost, player: u128, mut p: Pokemon) -> bool {
     }
     let pc_name = Text::translate("cobblemon.your_pc", vec![]);
     let name = p.name();
-    if with(host, player, |pc| { let ok = pc.add(p); (ok, ok) }) {
+    let Some(added) = try_with(host, player, |pc| { let ok = pc.add(p); (ok, ok) }) else {
+        tell(host, player, unavailable());
+        return false;
+    };
+    if added {
         tell(host, player, Text::translate("cobblemon.overflow_to_pc", vec![name, pc_name]));
         sync(host, player, None);
         true
@@ -472,11 +530,12 @@ static LIT: Mutex<Vec<(LevelRef, [i32; 3])>> = Mutex::new(vec![]);
 
 /// Sends the PC; `open` is Some((box, silent)) to open PCGUI (OpenPCPacket).
 pub(crate) fn sync(host: &mut dyn ServerHost, player: u128, open: Option<(Option<usize>, bool)>) {
-    let (boxes, wallpapers, unseen) = with(host, player, |pc| {
+    let Some((boxes, wallpapers, unseen)) = try_with(host, player, |pc| {
         let unseen: Vec<String> = pc.unseen_wallpapers.iter().filter_map(|t| wallpaper_name(t).map(Into::into)).collect();
         ((pc.client_view(), pc.available_wallpapers(), unseen), false)
-    });
-    let mut v = json!({"boxes": boxes, "pasture": crate::pasture::view(host, player), "wallpapers": wallpapers, "unseen": unseen});
+    }) else { return tell(host, player, unavailable()) };
+    let mut v = json!({"pasture": crate::pasture::view(host, player), "wallpapers": wallpapers, "unseen": unseen});
+    v["boxes"] = boxes;
     if let Some((b, silent)) = open {
         v["open"] = json!(true);
         v["box"] = json!(b);
@@ -490,13 +549,14 @@ pub(crate) fn sync(host: &mut dyn ServerHost, player: u128, open: Option<(Option
 pub(crate) fn send(host: &mut dyn ServerHost, player: u128, mut v: Value) {
     let Some(p) = host.player(player) else { return };
     let mut out = |v: &Value| { let _ = p.send_payload(host, &PayloadId(SYNC.into()), PayloadBytes(v.to_string().into_bytes())); };
-    if let Some(boxes) = v.as_object_mut().and_then(|o| o.remove("boxes")) {
-        let boxes = boxes.as_array().cloned().unwrap_or_default();
+    if let Some(Value::Array(boxes)) = v.as_object_mut().and_then(|o| o.remove("boxes")) {
         let open = v.as_object_mut().map(|o| (o.remove("open"), o.remove("box"), o.remove("silent")));
         v["init"] = json!(boxes.len());
         out(&v);
         for (i, b) in boxes.into_iter().enumerate() {
-            out(&json!({"set": i, "box": b}));
+            let mut packet = json!({"set": i});
+            packet["box"] = b;
+            out(&packet);
         }
         if let Some((Some(o), b, s)) = open {
             out(&json!({"open": o, "box": b, "silent": s}));
@@ -537,6 +597,10 @@ pub fn link(player: u128) -> Option<(LevelRef, [i32; 3])> {
 pub fn open(host: &mut dyn ServerHost, player: u128, at: Option<(LevelRef, [i32; 3])>, b: Option<usize>, silent: bool) -> bool {
     if crate::battle::wild::in_battle(player) {
         tell(host, player, red(Text::translate("cobblemon.pc.inbattle", vec![])));
+        return false;
+    }
+    if try_with(host, player, |_| ((), false)).is_none() {
+        tell(host, player, unavailable());
         return false;
     }
     LINKS.lock().unwrap().insert(player, at);
@@ -684,9 +748,21 @@ fn action(host: &mut dyn ServerHost, player: u128, msg: &str) {
     }
     let mut team = party::load_slots(host, player);
     let before = team.clone();
+    let mut undo_box = None;
+    let mut edited = None;
     let changed = match words.as_slice() {
         ["move", a, b] => match (Pos::parse(a), Pos::parse(b)) {
-            (Some(from), Some(to)) => with(host, player, |pc| { let ok = apply_move(pc, &mut team, from, to); (ok, ok) }),
+            (Some(from), Some(to)) => with(host, player, |pc| {
+                // A party transfer touches at most one PC slot. Keep its original tether too.
+                if let (Pos::Party(_), slot @ Pos::Box(..)) | (slot @ Pos::Box(..), Pos::Party(_)) = (from, to) {
+                    undo_box = Some((slot, get(pc, &team, slot)));
+                }
+                if let (Pos::Box(a, _), Pos::Box(b, _)) = (from, to) {
+                    edited = Some((a, b));
+                }
+                let ok = apply_move(pc, &mut team, from, to);
+                (ok, ok)
+            }),
             _ => false,
         },
         // ReleasePCPokemonHandler / ReleasePartyPokemonHandler: the last party member only without ServerSettings.preventCompletePartyDeposit.
@@ -702,12 +778,13 @@ fn action(host: &mut dyn ServerHost, player: u128, msg: &str) {
         },
         // RequestChangePCBoxWallpaperPacket: `wallpaper <box> <name> <alt 0|1>`.
         ["wallpaper", b, name, alt] => match b.parse::<usize>() {
-            Ok(b) => with(host, player, |pc| { let ok = pc.set_wallpaper(b, name, *alt == "1"); (ok, ok) }),
+            Ok(b) => with(host, player, |pc| { edited = Some((b, b)); let ok = pc.set_wallpaper(b, name, *alt == "1"); (ok, ok) }),
             Err(_) => false,
         },
         // SortPCBoxPacket: `sort <box> <mode> <descending 0|1>`.
         ["sort", b, mode, desc] => match (b.parse::<usize>(), SortMode::parse(mode)) {
             (Ok(b), Some(mode)) => with(host, player, |pc| {
+                edited = Some((b, b));
                 let ok = pc.boxes.get_mut(b).is_some_and(|bx| { sort_box(&mut bx.slots, mode, *desc == "1"); true });
                 (ok, ok)
             }),
@@ -718,6 +795,7 @@ fn action(host: &mut dyn ServerHost, player: u128, msg: &str) {
             Ok(b) => {
                 let name = msg.splitn(3, ' ').nth(2).unwrap_or("").to_string();
                 name.chars().count() <= 19 && with(host, player, |pc| {
+                    edited = Some((b, b));
                     let ok = pc.boxes.get_mut(b).is_some_and(|bx| { bx.name = Some(name.clone()).filter(|n| !n.trim().is_empty()); true });
                     (ok, ok)
                 })
@@ -731,12 +809,32 @@ fn action(host: &mut dyn ServerHost, player: u128, msg: &str) {
     if !changed {
         return sync(host, player, None);
     }
+    if let Some((a, b)) = edited {
+        if crate::pasture::linked(host, player).is_none() {
+            if let Some(packets) = with(host, player, |pc| (pc.box_updates(a, b), false)) {
+                for packet in packets {
+                    send(host, player, packet);
+                }
+                return;
+            }
+        }
+    }
     if team != before {
-        // A Pokémon leaving the party comes back from the field first.
+        if !party::try_store_slots(host, player, &team) {
+            if let Some((slot, original)) = undo_box {
+                with(host, player, |pc| {
+                    set(pc, &mut team, slot, original);
+                    ((), true)
+                });
+            }
+            party::sync(host, player, &before.into_iter().flatten().collect::<Vec<_>>());
+            return sync(host, player, None);
+        }
+        // Only recall after the party attachment has accepted the change.
         for gone in before.iter().flatten().filter(|p| !team.iter().flatten().any(|t| t.uuid == p.uuid)) {
             party::sendout::recall(host, player, &gone.uuid);
         }
-        party::save_slots(host, player, &team);
+        party::notify_slots_saved(host, player, &team);
     }
     sync(host, player, None);
 }
@@ -796,7 +894,7 @@ pub fn run_pc(host: &mut dyn ServerHost, source: &CommandSource, b: Option<i32>)
     if crate::battle::wild::in_battle(uuid) {
         return Some(red(Text::translate("cobblemon.pc.inbattle", vec![])));
     }
-    let count = with(host, uuid, |pc| (pc.boxes.len(), false));
+    let Some(count) = try_with(host, uuid, |pc| (pc.boxes.len(), false)) else { return Some(unavailable()) };
     if let Some(n) = b {
         if n < 1 || n as usize > count {
             return Some(red(Text::translate("cobblemon.command.pc.invalid-box", vec![Text::literal(n.to_string()), Text::literal(count.to_string())])));
@@ -810,10 +908,10 @@ pub fn run_pc(host: &mut dyn ServerHost, source: &CommandSource, b: Option<i32>)
 pub fn run_clear(host: &mut dyn ServerHost, target: PlayerRef) -> Text {
     let uuid = target.uuid();
     // pc.toList().forEach(pc::remove): the Pokémon go, boxes, names and wallpapers stay.
-    with(host, uuid, |pc| {
+    let Some(()) = try_with(host, uuid, |pc| {
         pc.boxes.iter_mut().flat_map(|b| b.slots.iter_mut()).for_each(|s| *s = None);
         ((), true)
-    });
+    }) else { return unavailable() };
     if LINKS.lock().unwrap().contains_key(&uuid) {
         sync(host, uuid, None);
     }
@@ -826,6 +924,41 @@ mod tests {
 
     fn mon(s: &str) -> Pokemon {
         party::parse_properties(s).unwrap()
+    }
+
+    #[test]
+    fn pc_patches_match_the_full_screen_after_moves_and_renames() {
+        let mut pc = Pc::default();
+        pc.boxes[0].slots[0] = Some(mon("pikachu"));
+        let mut view = pc.client_view();
+        let before = pc.clone();
+        assert!(!apply_move(&mut pc, &mut [], Pos::Box(0, 0), Pos::Box(1, PER_BOX)));
+        assert_eq!(pc, before);
+        assert!(apply_move(&mut pc, &mut [], Pos::Box(0, 0), Pos::Box(1, 2)));
+        for (a, b, n) in [(0, 1, 2), (1, 1, 1)] {
+            if a == b { pc.boxes[1].name = Some("Test".into()); }
+            let packets = pc.box_updates(a, b).unwrap();
+            assert_eq!(packets.len(), n);
+            for packet in packets {
+                view[packet["set"].as_u64().unwrap() as usize] = packet["box"].clone();
+            }
+            assert_eq!(view, pc.client_view());
+        }
+        assert!(pc.box_updates(0, pc.boxes.len()).is_none());
+    }
+
+    #[test]
+    fn only_missing_files_create_empty_pcs() {
+        assert_eq!(load_pc::<&str>(Ok(false), || panic!()).unwrap(), Pc::default());
+        assert!(load_pc(Err("stat failed"), || panic!()).is_err());
+        assert!(load_pc(Ok(true), || Err("read failed")).is_err());
+        for data in ["", "{", "null", "{}", r#"{"BoxCount":1}"#, r#"{"BoxCount":1,"Box0":{"Slot0":{}}}"#,
+                     r#"{"BoxCount":1,"Box0":{},"BackupStore":{"Slot1":{}}}"#] {
+            assert!(load_pc::<&str>(Ok(true), || Ok(data.as_bytes().to_vec())).is_err());
+        }
+        let mut pc = Pc::default();
+        pc.boxes[0].slots[0] = Some(mon("pikachu"));
+        assert_eq!(load_pc::<&str>(Ok(true), || Ok(pc.to_json().to_string().into_bytes())).unwrap(), pc);
     }
 
     #[test]
@@ -870,7 +1003,7 @@ mod tests {
         let mut pc = Pc::default();
         assert!(pc.unlock_wallpaper("cobblemon:biome_cave") && !pc.unlock_wallpaper("biome_cave") && !pc.unlock_wallpaper("nope"));
         assert_eq!(pc.unseen_wallpapers, ["cobblemon:textures/gui/pc/wallpaper/biome/wallpaper_biome_cave.png"]);
-        assert_eq!(Pc::from_json(&pc.to_json()).unlocked_wallpapers, ["cobblemon:biome_cave"]);
+        assert_eq!(Pc::from_json(&pc.to_json()).unwrap().unlocked_wallpapers, ["cobblemon:biome_cave"]);
         // The shipped wallpapers, sorted, each with alt and glow textures.
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/cobblemon/textures/gui/pc/wallpaper");
         let mut found = vec![];
@@ -915,7 +1048,7 @@ mod tests {
         full.boxes[1].slots[0] = Some(mon("squirtle"));
         full.remove_boxes(&[1], true);
         assert_eq!((full.boxes.len(), full.backup.len()), (1, 1));
-        let round = Pc::from_json(&full.to_json());
+        let round = Pc::from_json(&full.to_json()).unwrap();
         assert_eq!((round.boxes.len(), round.locked, round.backup.len()), (1, true, 1));
         full.resize(2, true);
         assert_eq!((full.backup.len(), full.boxes[1].slots[0].as_ref().unwrap().species.as_str()), (0, "squirtle"));
@@ -923,7 +1056,7 @@ mod tests {
         // An unlocked PC goes back to the default count.
         let mut small = Pc::default();
         small.resize(3, false);
-        assert_eq!(Pc::from_json(&small.to_json()).boxes.len(), BOXES);
+        assert_eq!(Pc::from_json(&small.to_json()).unwrap().boxes.len(), BOXES);
     }
 
     #[test]
@@ -954,7 +1087,7 @@ mod tests {
         assert!(apply_move(&mut pc, &mut one, Pos::Party(0), Pos::Box(0, 0)));
         assert!(!apply_move(&mut pc, &mut one, Pos::Box(5, 5), Pos::Party(1)));
         pc.boxes[3].name = Some("Fav".into());
-        assert_eq!(Pc::from_json(&pc.to_json()), pc);
+        assert_eq!(Pc::from_json(&pc.to_json()).unwrap(), pc);
         assert_eq!(Pos::parse("b29.29"), Some(Pos::Box(29, 29)));
         assert_eq!(Pos::parse("b30.0"), Some(Pos::Box(30, 0)));
         assert_eq!(Pos::parse("b0.30"), None);

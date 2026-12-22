@@ -8,7 +8,7 @@ use mod_api::{
     HostSide, Identifier, InteractionResult, IsBonemealSuccessEvent, IsValidBonemealTargetEvent, ItemPart, ItemStack,
     LevelHost, LevelRef, LevelSide, LevelTicksHost, LevelWriteHost, NeighborChangedEvent, PerformBonemealEvent,
     PlayerRef, RandomSource, RandomTickEvent, Registrar, ServerHost, SoundSource, StateForPlacementEvent,
-    TickBlockEvent, ToolAbility, ToolModifiedStateEvent, UpdateShapeEvent, UseItemOnEvent, UseOnEvent,
+    ToolAbility, ToolModifiedStateEvent, UpdateShapeEvent, UseItemOnEvent, UseOnEvent,
     UseWithoutItemEvent,
 };
 
@@ -387,17 +387,29 @@ impl BlockPart for Grains {
 
 struct Root;
 
-/// canGoOn's ceiling.
-/// shortcut: engine-blocked: isFaceSturdy(DOWN) is read as "a block that isn't air or replaceable"; the spread ceiling must also
-/// be in #cobblemon:roots_spreadable (dirt-like full blocks), as upstream. Upgrade when LevelHost reads face support.
-fn ceiling_ok(level: &dyn LevelHost, pos: [i32; 3]) -> bool {
-    let up = add(pos, [0, 1, 0]);
-    id_at(level, up).is_some_and(|id| !is_air(&id)) && !in_tag(level, up, "minecraft:replaceable")
+/// Wistensu and gem clusters test the support behind the block, on the face pointing toward it.
+pub(super) fn backing_face(level: &dyn LevelHost, state: BlockState, pos: [i32; 3]) -> Option<bool> {
+    use mod_api::BlockFace;
+    let (offset, face) = match prop(level, state, "facing")?.as_str() {
+        "down" => ([0, 1, 0], BlockFace::Down),
+        "up" => ([0, -1, 0], BlockFace::Up),
+        "north" => ([0, 0, 1], BlockFace::North),
+        "south" => ([0, 0, -1], BlockFace::South),
+        "west" => ([1, 0, 0], BlockFace::West),
+        "east" => ([-1, 0, 0], BlockFace::East),
+        _ => return None,
+    };
+    level.face_sturdy(add(pos, offset), face, mod_api::SupportType::Full)
+}
+
+/// RootBlock.canGoOn checks the lower face. Only spreading also requires roots_spreadable.
+fn ceiling_ok(level: &dyn LevelHost, pos: [i32; 3]) -> Option<bool> {
+    level.face_sturdy(add(pos, [0, 1, 0]), mod_api::BlockFace::Down, mod_api::SupportType::Full)
 }
 
 fn can_spread_to(level: &dyn LevelHost, pos: [i32; 3]) -> bool {
     let free = id_at(level, pos).is_some_and(|id| is_air(&id)) || in_tag(level, pos, "minecraft:replaceable");
-    free && ceiling_ok(level, pos) && in_tag(level, add(pos, [0, 1, 0]), "cobblemon:roots_spreadable")
+    free && ceiling_ok(level, pos) == Some(true) && in_tag(level, add(pos, [0, 1, 0]), "cobblemon:roots_spreadable")
 }
 
 /// hasReachedSpreadCap: 9 roots in the 9x3x9 around.
@@ -437,18 +449,27 @@ fn spread(level: &mut dyn LevelWriteHost, pos: [i32; 3]) {
 #[mod_api::horizon_part]
 impl BlockPart for Root {
     /// randomTick: 50% to spread in darkness (raw light below 11) under the area cap.
-    /// shortcut: engine-blocked: getMaxLocalRawBrightness reads the sky as at noon (darken 0).
     fn random_tick(&self, level: &mut dyn LevelWriteHost, ev: &mut RandomTickEvent) -> Flow {
         let pos = xyz(ev.pos);
         let roll = level.with_random(|r| r.next_double()).unwrap_or(1.0);
-        if roll < ROOT_PROPAGATION && level.raw_brightness(pos, 0) < MAX_ROOT_LIGHT && !spread_cap(level, pos) {
-            spread(level, pos);
+        if roll < ROOT_PROPAGATION {
+            let dark = super::sky_darken(&super::DARKEN.lock().unwrap(), ev.dimension.key().id());
+            if level.raw_brightness(pos, dark) < MAX_ROOT_LIGHT && !spread_cap(level, pos) {
+                spread(level, pos);
+            }
         }
         Flow::Cancel
     }
 
     fn can_survive(&self, level: &dyn LevelHost, ev: &mut CanSurviveEvent) -> Option<bool> {
-        Some(ceiling_ok(level, xyz(ev.pos)))
+        ceiling_ok(level, xyz(ev.pos))
+    }
+
+    fn update_shape(&self, level: &mut dyn LevelTicksHost, ev: &mut UpdateShapeEvent) -> Option<BlockState> {
+        if matches!(ev.direction, Direction::Up) && ceiling_ok(level, xyz(ev.pos)) == Some(false) {
+            return level.block_state_id("minecraft:air");
+        }
+        None
     }
 
     fn is_valid_bonemeal_target(&self, level: LevelSide<'_>, ev: &mut IsValidBonemealTargetEvent) -> Option<bool> {
@@ -646,7 +667,7 @@ fn unslathered(level: &dyn LevelHost) -> Option<BlockState> {
 impl BlockPart for Slathered {
     /// getStateForPlacement: facing the placer, a random honey type.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        let facing = ["north", "east", "south", "west"][(((ev.context.yaw / 90.0 + 0.5).floor() as i32) & 3) as usize];
+        let facing = ["north", "east", "south", "west"][(((crate::blocks::placement_yaw(ev.context.source) / 90.0 + 0.5).floor() as i32) & 3) as usize];
         Some(level.block_state_id(&format!("{SLATHERED}[facing={facing},honey_type={}]", honey_type())))
     }
 
@@ -666,40 +687,63 @@ impl BlockPart for Slathered {
         Some(InteractionResult::Success)
     }
 
-    /// neighborChanged: water (more than 3 levels) on the honey side washes it off, on the next tick (a neighbour
-    /// update can't write blocks here).
-    fn neighbor_changed(&self, level: &mut dyn LevelTicksHost, ev: &mut NeighborChangedEvent) {
-        level.schedule_block_tick(xyz(ev.pos), ev.state.block(), 1);
-    }
-
-    fn tick_block(&self, level: &mut dyn LevelWriteHost, ev: &mut TickBlockEvent) -> Flow {
+    /// Slathered log: wash immediately when fluid reaches the honey face.
+    /// The event carries the changed block type but not its position.
+    fn neighbor_changed(&self, level: &mut dyn LevelWriteHost, ev: &mut NeighborChangedEvent) {
         let pos = xyz(ev.pos);
-        let Some(facing) = prop(level, ev.state, "facing") else { return Flow::Continue };
-        let Some(d) = HORIZONTAL.iter().find(|d| d.1 == facing) else { return Flow::Continue };
+        let Some(facing) = prop(level, ev.state, "facing") else { return };
+        let Some(d) = HORIZONTAL.iter().find(|d| d.1 == facing) else { return };
         if level.fluid_state(add(pos, d.2)).is_some_and(|f| f.amount > 3) {
             if let Some(s) = unslathered(level) {
                 level.play_sound("minecraft:entity.generic.swim", center(pos), 4 /* SoundSource.BLOCKS ordinal */, 1.0, 1.0);
                 level.set_block(pos, s, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS);
             }
         }
-        Flow::Cancel
     }
 }
 
 // ---- mint leaf litter ---------------------------------------------------------------------------------------------
 
+fn next_litter_amount(amount: i32) -> Option<i32> {
+    (1..4).contains(&amount).then(|| amount + 1)
+}
+
+#[test]
+fn litter_does_not_overflow_or_consume_a_fifth_leaf() {
+    assert_eq!(next_litter_amount(1), Some(2));
+    assert_eq!(next_litter_amount(3), Some(4));
+    assert_eq!(next_litter_amount(4), None);
+}
+
 struct Litter;
+
+fn litter_support(level: &dyn LevelHost, pos: [i32; 3]) -> Option<bool> {
+    level.face_sturdy(add(pos, [0, -1, 0]), mod_api::BlockFace::Up, mod_api::SupportType::Full)
+}
 
 #[mod_api::horizon_part]
 impl BlockPart for Litter {
+    fn can_survive(&self, level: &dyn LevelHost, ev: &mut CanSurviveEvent) -> Option<bool> {
+        litter_support(level, xyz(ev.pos))
+    }
+
+    fn update_shape(&self, level: &mut dyn LevelTicksHost, ev: &mut UpdateShapeEvent) -> Option<BlockState> {
+        if litter_support(level, xyz(ev.pos)) == Some(false) {
+            return level.block_state_id("minecraft:air");
+        }
+        None
+    }
+
     /// getStateForPlacement: facing the placer.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        let facing = ["north", "east", "south", "west"][(((ev.context.yaw / 90.0 + 0.5).floor() as i32) & 3) as usize];
+        let facing = ["north", "east", "south", "west"][(((crate::blocks::placement_yaw(ev.context.source) / 90.0 + 0.5).floor() as i32) & 3) as usize];
         Some(level.state_with_property(ev.state, "facing", facing))
     }
 
     /// canBeReplaced + getStateForPlacement: the same leaf on the litter adds one leaf, up to 4.
-    /// shortcut: engine-blocked: done in useItemOn (no canBeReplaced hook); a full litter keeps the leaf (upstream spends it).
+    /// shortcut: engine-blocked: use_item_on covers direct clicks, not arbitrary canBeReplaced placement contexts.
+    /// MintLitterBlock.canBeReplaced accepts even MAX_AMOUNT, so a normal click on four
+    /// tries to place in the same cell. The unchanged state fails instead of placing next door.
     fn use_item_on(&self, host: &mut dyn ServerHost, ev: &mut UseItemOnEvent<'_>) -> Option<InteractionResult> {
         let click = ev.click;
         let stack = click.stack?.clone();
@@ -710,12 +754,12 @@ impl BlockPart for Litter {
             return None;
         }
         let amount: i32 = sprop(&*host, ev.state, "amount").and_then(|a| a.parse().ok()).unwrap_or(1);
-        if amount >= 4 {
-            return None;
-        }
+        let Some(next) = next_litter_amount(amount) else { return Some(InteractionResult::Fail) };
         let level = level_of(&*host, &click.dimension)?;
-        let s = swith(&*host, ev.state, "amount", &(amount + 1).to_string())?;
-        let _ = level.set_block(host, click.pos, s, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS);
+        let s = swith(&*host, ev.state, "amount", &next.to_string())?;
+        if !matches!(level.set_block(host, click.pos, s, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS), Ok(true)) {
+            return Some(InteractionResult::Fail);
+        }
         consume(host, player, click.hand, &stack);
         level.play_sound(host, "cobblemon:block.mint.place", center(click.pos), SoundSource::Blocks, 1.0, 1.0);
         Some(InteractionResult::Success)

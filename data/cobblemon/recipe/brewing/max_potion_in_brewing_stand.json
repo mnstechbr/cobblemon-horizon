@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "cobblemon:hyper_potion"
+  },
+  "reagent": {
+    "item": "cobblemon:vivichoke"
+  },
+  "output": {
+    "id": "cobblemon:max_potion"
+  }
+}

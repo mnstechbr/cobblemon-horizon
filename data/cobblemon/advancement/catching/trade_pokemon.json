@@ -13,11 +13,7 @@
   "parent": "cobblemon:catching/first_catch",
   "criteria": {
     "trade": {
-      "trigger": "cobblemon:trade_pokemon",
-      "conditions": {
-        "traded": "any",
-        "received": "any"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "sends_telemetry_event": false

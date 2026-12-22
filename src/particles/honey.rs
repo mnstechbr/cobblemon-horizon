@@ -9,7 +9,6 @@
 //!   667 random blocks within 16 and 667 within 32 of the player each client tick.
 //! - SaccharineLogBlockParticlesHandler: a slathered log a spawn used bursts honey block crumbs and falling honey
 //!   from its face, and poofs at the Pokémon.
-// shortcut: the leaf's "below is solid render" test reads "below has a full-height collision box".
 use std::sync::OnceLock;
 
 use mod_api::{ClientHost, HostBlockStates, ParticleKey, ParticleOptions, Registrar, ServerHost};
@@ -117,10 +116,11 @@ fn leaves(host: &mut dyn ClientHost, k: &Keys, me: [f64; 3]) {
     }
     drop(meta);
     for p in drips {
-        // a full leaf block: its underside, when the block below is not a full-height solid one and holds no fluid
+        // SaccharineLeafBlock.spawnHoneyParticles allows drips above transparent full blocks such as glass.
         let below = [p[0], p[1] - 1, p[2]];
         let bb = [below[0] as f64, below[1] as f64, below[2] as f64, below[0] as f64 + 1.0, below[1] as f64 + 1.0, below[2] as f64 + 1.0];
-        let full = level.collision_boxes(&*host, bb).is_some_and(|b| b.iter().any(|b| b[4] >= below[1] as f64 + 1.0));
+        let solid = level.block_state(&*host, below).and_then(|s| host.block_states().is_solid_render(s)) == Some(true);
+        let full = solid && level.collision_boxes(&*host, bb).is_some_and(|b| b.iter().any(|b| b[4] >= below[1] as f64 + 1.0));
         let wet = level.fluid_state(&*host, below).is_some_and(|f| f.amount > 0);
         if full || wet {
             continue;

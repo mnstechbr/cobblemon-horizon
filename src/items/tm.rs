@@ -2,9 +2,8 @@
 //! its move; used on one's own sent-out Pokémon it teaches the move when the species' TM learnset has it. Each
 //! player's learned TMs (what the TM Machine may craft) are kept with the player; `/givetm` and
 //! `/technicalmachine` drive them.
-//! shortcut: engine-blocked: the move sits in `minecraft:custom_data` ("cobblemon:tm_move") instead of Cobblemon's own
-//! `cobblemon:tm_move` component: component types can be registered (Hooks::component_types) but a stack can't read or
-//! write a typed value yet; upgrade when it can. The tooltip shows it (items/tooltips.rs). The move's type is also put
+//! TMMoveComponent.CODEC stores {move: name}. Keep reading the old custom_data string.
+//! The move's type is also put
 //! in `minecraft:custom_model_data` so the item model (assets/cobblemon/items/technical_machine.json) picks `item/tm/<type>_tm` as ItemRendererMixin does.
 //! Learned TMs sync from Pokémon gained (pc::give) and from party changes (level up, evolution, moves learned), with
 //! the "New TMs Learned" toast and the TM criteria. The TM Machine is items/tm_machine.rs.
@@ -89,21 +88,48 @@ pub fn stack_move(host: &dyn Host, stack: &ItemStack) -> Option<String> {
     if stack.item().id(host) != ITEM {
         return None;
     }
-    let Some(Tag::Compound(data)) = stack.components()?.as_nbt().get(&"minecraft:custom_data".into()).cloned() else { return None };
-    match data.get(&MOVE_KEY.into()) {
-        Some(Tag::String(s)) => Some(s.to_string_lossy().to_string()),
-        _ => None,
-    }
+    read_move(stack.components()?.as_nbt())
+}
+
+fn read_move(patch: &Compound) -> Option<String> {
+    let value = match patch.get(&MOVE_KEY.into()) {
+        Some(Tag::Compound(tm)) => tm.get(&"move".into())?,
+        Some(_) => return None,
+        None => {
+            let Tag::Compound(old) = patch.get(&"minecraft:custom_data".into())? else { return None };
+            old.get(&MOVE_KEY.into())?
+        }
+    };
+    let Tag::String(name) = value else { return None };
+    Some(name.to_string_lossy().to_string())
+}
+
+fn move_patch(mv: &str) -> Compound {
+    let mut data = Compound::new();
+    data.insert("move".into(), Tag::String(mv.into()));
+    let mut patch = Compound::new();
+    patch.insert(MOVE_KEY.into(), Tag::Compound(data));
+    patch
+}
+
+#[test]
+fn tm_codec_reads_legacy_and_prefers_native() {
+    let mut data = Compound::new();
+    data.insert(MOVE_KEY.into(), Tag::String("tackle".into()));
+    let mut patch = Compound::new();
+    patch.insert("minecraft:custom_data".into(), Tag::Compound(data));
+    assert_eq!(read_move(&patch).as_deref(), Some("tackle"));
+    patch.extend(move_patch("ember"));
+    assert_eq!(read_move(&patch).as_deref(), Some("ember"));
+    patch.insert(MOVE_KEY.into(), Tag::Int(1));
+    assert_eq!(read_move(&patch), None);
 }
 
 /// The TM stack's components: the move, and its type for the item model.
 fn stack_of(host: &dyn Host, mv: &str, count: u32) -> Option<ItemStack> {
     let key = host.item_key(&Identifier::parse(ITEM).ok()?)?;
     let mut stack = ItemStack::of(key);
-    let mut data = Compound::new();
-    data.insert(MOVE_KEY.into(), Tag::String(mv.into()));
-    let mut patch = Compound::new();
-    patch.insert("minecraft:custom_data".into(), Tag::Compound(data));
+    let mut patch = move_patch(mv);
     if let Some(t) = by_move(mv) {
         let mut cmd = Compound::new();
         cmd.insert("strings".into(), Tag::List(vec![Tag::String(t.kind.into())]));

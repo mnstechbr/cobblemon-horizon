@@ -9,11 +9,12 @@ use std::sync::Mutex;
 use mod_api::{IPayloadContext, IPayloadHandler, PayloadBytes, PayloadHandleError, PayloadId, ServerHost, Text};
 use serde_json::{json, Value};
 
+use crate::battle::challenge::busy;
 use crate::party::{self, uuid_string, Pokemon};
 
-/// S→C, JSON with `t`: wheel, started, offer, accepted, process, completed, cancelled.
+/// Sâ†’C, JSON with `t`: wheel, started, offer, accepted, process, completed, cancelled.
 pub const SYNC: &str = "cobblemon:trade";
-/// C→S: `trade <entity>` (the wheel's button), `update <uuid|->`, `accept <true|false>`, `perform`, `cancel`.
+/// Câ†’S: `trade <entity>` (the wheel's button), `update <uuid|->`, `accept <true|false>`, `perform`, `cancel`.
 pub const ACTION: &str = "cobblemon:trade_action";
 pub const COMMAND: &str = "testtrade";
 /// TradeRequest.expiryTime, 20 s.
@@ -66,6 +67,9 @@ pub fn is_trading(player: u128) -> bool {
 /// RequestManager.sendRequest's checks, in its order. Returns an older request of the sender's to another player
 /// (cancelled first, as Cobblemon does) and either the new request or the lang key refusing it.
 fn send_request(reqs: &mut Vec<Request>, id: u32, sender: u128, receiver: u128, valid: bool, busy: bool) -> (Option<Request>, Result<Request, &'static str>) {
+    if sender == receiver {
+        return (None, Err("cobblemon.ui.interact.failed"));
+    }
     let mut old = None;
     if let Some(i) = reqs.iter().position(|r| r.sender == sender && r.receiver != receiver) {
         old = Some(reqs.remove(i));
@@ -152,11 +156,6 @@ fn distance(host: &dyn ServerHost, a: u128, b: u128) -> Option<f64> {
     Some(((x[0] - y[0]).powi(2) + (x[1] - y[1]).powi(2) + (x[2] - y[2]).powi(2)).sqrt())
 }
 
-/// RequestManager.isBusy.
-fn busy(player: u128) -> bool {
-    crate::battle::wild::in_battle(player) || is_trading(player)
-}
-
 /// PlayerInteractOptionsPacket's TRADE status, and whether that player asked us first (the wheel's exclamation).
 pub fn wheel_status(host: &dyn ServerHost, player: u128, target: u128) -> (&'static str, bool) {
     let status = if distance(host, player, target).is_none_or(|d| d > MAX_DISTANCE()) {
@@ -178,7 +177,8 @@ fn wheel_trade(host: &mut dyn ServerHost, player: u128, entity: u32) {
         None => {
             let valid = distance(&*host, player, target).is_some_and(|d| d <= MAX_DISTANCE());
             let id = { let mut n = NEXT_ID.lock().unwrap(); *n += 1; *n };
-            let (old, r) = send_request(&mut REQUESTS.lock().unwrap(), id, player, target, valid, busy(target));
+            let unavailable = busy(target);
+            let (old, r) = send_request(&mut REQUESTS.lock().unwrap(), id, player, target, valid, unavailable);
             if let Some(old) = old {
                 cancelled(host, &old, false);
             }
@@ -314,15 +314,56 @@ fn update_acceptance(host: &mut dyn ServerHost, player: u128, accepted: bool) {
     }
 }
 
-/// PerformTradeHandler → ActiveTrade.performTrade → TradeManager.performTrade.
+// The host only writes one player's attachment at a time. Do not announce a
+// completed trade on failure. Restore the first slot layout if the second write fails.
+fn write_pair(dummy: bool, mut write: impl FnMut(usize, bool) -> bool) -> bool {
+    if !write(0, false) { return false }
+    if dummy || write(1, false) { return true }
+    if !write(0, true) {
+        eprintln!("[cobblemon] trade rollback failed; check both parties before retrying");
+    }
+    false
+}
+
+#[test]
+fn trade_write_failures() {
+    for (dummy, fail, expected) in [
+        (false, 0, vec![(0, false)]),
+        (false, 1, vec![(0, false), (1, false), (0, true)]),
+        (false, 2, vec![(0, false), (1, false)]),
+        (true, 1, vec![(0, false)]),
+    ] {
+        let mut calls = vec![];
+        let ok = write_pair(dummy, |side, restore| {
+            calls.push((side, restore));
+            restore || side != fail
+        });
+        assert_eq!(calls, expected);
+        assert_eq!(ok, dummy || fail == 2);
+    }
+}
+
+/// PerformTradeHandler â†’ ActiveTrade.performTrade â†’ TradeManager.performTrade.
 fn perform(host: &mut dyn ServerHost, player: u128) {
     let Some((p, offer, dummy)) = with_trade(player, |t| (t.accepted == [true, true]).then(|| (t.p, t.offer.clone(), t.dummy.clone()))).flatten() else { return };
     let [Some(u0), Some(u1)] = offer else { return };
-    let mut parties = [party::load(host, p[0]), dummy.clone().unwrap_or_else(|| party::load(host, p[1]))];
+    // Recheck at commit time. Either player may have left during the animation.
+    if p[0] == p[1] || u0 == u1 || host.player(p[0]).is_none()
+        || (dummy.is_none() && host.player(p[1]).is_none()) {
+        return cancel(host, player);
+    }
+    let originals = [
+        party::load_slots(host, p[0]),
+        dummy.as_ref().map(|v| v.iter().cloned().map(Some).collect()).unwrap_or_else(|| party::load_slots(host, p[1])),
+    ];
+    let mut parties = originals.each_ref().map(|slots| slots.iter().flatten().cloned().collect::<Vec<_>>());
     let (Some(i0), Some(i1)) = (parties[0].iter().position(|m| m.uuid == u0), parties[1].iter().position(|m| m.uuid == u1)) else {
         eprintln!("[cobblemon] trade with Pokémon no longer in the party; cancelled");
         return cancel(host, player);
     };
+    if !parties[0][i0].tradeable || !parties[1][i1].tradeable {
+        return cancel(host, player);
+    }
     for (i, u) in [(0, &u0), (1, &u1)] {
         if party::sendout::out_uuids(p[i]).contains(u) {
             party::sendout::recall(host, p[i], u);
@@ -334,6 +375,19 @@ fn perform(host: &mut dyn ServerHost, player: u128) {
     // PlayerPartyStore.add fills the first hole, which is where the traded one left.
     parties[0].insert(i0, b.clone());
     parties[1].insert(i1, a.clone());
+    let mut swapped = originals.clone();
+    for (side, uuid, received) in [(0, &u0, &b), (1, &u1, &a)] {
+        let Some(slot) = swapped[side].iter_mut().find(|slot| slot.as_ref().is_some_and(|m| &m.uuid == uuid)) else {
+            return cancel(host, player);
+        };
+        *slot = Some(received.clone());
+    }
+    if !write_pair(dummy.is_some(), |side, restore| {
+        let slots = if restore { &originals[side] } else { &swapped[side] };
+        party::try_store_slots(host, p[side], slots)
+    }) {
+        return cancel(host, player);
+    }
     crate::advancements::on_trade(host, p[0], &a, &b);
     if dummy.is_none() { crate::advancements::on_trade(host, p[1], &b, &a); }
     // TradeEvolution.attemptEvolution, each with what it was traded for.
@@ -345,9 +399,13 @@ fn perform(host: &mut dyn ServerHost, player: u128) {
             crate::evolution::start(host, p[1], &mut parties[1], i1, e);
         }
     }
-    party::save(host, p[0], &parties[0]);
-    if dummy.is_none() {
-        party::save(host, p[1], &parties[1]);
+    for side in 0..if dummy.is_some() { 1 } else { 2 } {
+        if swapped[side].iter().flatten().eq(parties[side].iter()) {
+            party::notify_slots_saved(host, p[side], &swapped[side]);
+        } else {
+            // Evolution changed the already traded party.
+            party::save(host, p[side], &parties[side]);
+        }
     }
     with_trade(player, |t| {
         if t.dummy.is_some() {
@@ -419,14 +477,31 @@ pub fn tick(host: &mut dyn ServerHost) {
     }
 }
 
+fn forget_player(player: u128, actions: &mut Vec<(u128, String)>, requests: &mut Vec<Request>) -> Vec<Request> {
+    actions.retain(|(id, _)| *id != player);
+    let (gone, keep) = std::mem::take(requests).into_iter().partition(|r| r.sender == player || r.receiver == player);
+    *requests = keep;
+    gone
+}
+
+#[test]
+fn logout_clears_pending_trade_actions_and_both_request_directions() {
+    let mut requests = vec![];
+    for (id, a, b) in [(1, 31, 32), (2, 33, 31), (3, 34, 35)] {
+        assert!(send_request(&mut requests, id, a, b, true, false).1.is_ok());
+    }
+    assert!(send_request(&mut requests, 4, 31, 31, true, false).1.is_err());
+    let mut actions = vec![(31, "perform".into()), (34, "cancel".into()), (31, "accept true".into())];
+    let removed = forget_player(31, &mut actions, &mut requests);
+    assert_eq!(removed.iter().map(|r| r.id).collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(actions, [(34, "cancel".into())]);
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].id, 3);
+}
+
 /// TradeManager.onLogoff: their requests go (sent ones cancelled, received ones declined) and a trade is cancelled.
 pub fn logged_out(host: &mut dyn ServerHost, player: u128) {
-    let gone: Vec<Request> = {
-        let mut reqs = REQUESTS.lock().unwrap();
-        let (gone, keep) = std::mem::take(&mut *reqs).into_iter().partition(|r| r.sender == player || r.receiver == player);
-        *reqs = keep;
-        gone
-    };
+    let gone = forget_player(player, &mut ACTIONS.lock().unwrap(), &mut REQUESTS.lock().unwrap());
     for r in gone {
         if r.sender == player {
             cancelled(host, &r, false);

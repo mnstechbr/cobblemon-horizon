@@ -3,6 +3,7 @@
   "pools": [
     {
       "rolls": {
+        "type": "minecraft:uniform",
         "min": 1,
         "max": 2
       },
@@ -76,78 +77,64 @@
           "type": "minecraft:item",
           "weight": 3,
           "name": "cobblemon:poke_ball",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": 5
-            }
-          ]
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": 5
+          }
         },
         {
           "type": "minecraft:item",
           "weight": 2,
           "name": "cobblemon:citrine_ball",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": 5
-            }
-          ]
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": 5
+          }
         },
         {
           "type": "minecraft:item",
           "weight": 2,
           "name": "cobblemon:verdant_ball",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": 5
-            }
-          ]
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": 5
+          }
         },
         {
           "type": "minecraft:item",
           "weight": 2,
           "name": "cobblemon:azure_ball",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": 5
-            }
-          ]
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": 5
+          }
         },
         {
           "type": "minecraft:item",
           "weight": 2,
           "name": "cobblemon:slate_ball",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": 5
-            }
-          ]
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": 5
+          }
         },
         {
           "type": "minecraft:item",
           "weight": 2,
           "name": "cobblemon:roseate_ball",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": 5
-            }
-          ]
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": 5
+          }
         },
         {
           "type": "minecraft:item",
           "weight": 1,
           "name": "cobblemon:premier_ball",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": 5
-            }
-          ]
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": 5
+          }
         }
       ]
     }

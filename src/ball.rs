@@ -90,6 +90,7 @@ pub fn send(host: &mut dyn ServerHost, id: u32, anim: &str, yaw: Option<f32>) {
 }
 
 struct Playing {
+    missing_ticks: u8,
     anim: String,
     /// The ball's age when the animation started, set at its first frame.
     start: Option<f32>,
@@ -99,6 +100,58 @@ struct Playing {
 }
 
 static PLAYING: Mutex<Option<HashMap<u32, Playing>>> = Mutex::new(None);
+
+fn retain_balls(all: &mut HashMap<u32, Playing>, mut present: impl FnMut(u32) -> bool) {
+    all.retain(|&id, p| {
+        // A payload can arrive before the entity spawn packet. A rendered ball needs no grace period.
+        p.missing_ticks = if present(id) { 0 } else { p.missing_ticks.saturating_add(1) };
+        p.missing_ticks == 0 || (p.start.is_none() && p.missing_ticks <= 5)
+    });
+}
+
+// The SDK exposes alpha-blended entity quads for dynamic textures only. A 16x16
+// grayscale copy of our phase_beam.png, at its original 230 alpha times 0.4.
+// RenderTypeRef and dynamic textures survive resource reloads.
+static GLOW: OnceLock<Option<mod_api::RenderTypeRef>> = OnceLock::new();
+
+fn glow_pixels() -> [u8; 1024] {
+    const ROWS: [u32; 16] = [
+        0x1abbaba5, 0x1baaeae4, 0x1aaefaa4, 0x5aeefba4,
+        0x5aeefba4, 0x5aefaba5, 0x5aeeeaa5, 0x5aefaaa5,
+        0x1abbaea5, 0x5aabbae5, 0x5aabbae5, 0x1abaaae4,
+        0x1bbaeae4, 0x1babaaa4, 0x1aabbaa5, 0x5bafaab5,
+    ];
+    let mut rgba = [0; 1024];
+    for (i, p) in rgba.chunks_exact_mut(4).enumerate() {
+        let index = (ROWS[i / 16] >> (2 * (i % 16))) & 3;
+        let g = [202, 211, 223, 233][index as usize];
+        p.copy_from_slice(&[g, g, g, 92]);
+    }
+    rgba
+}
+
+pub(crate) fn client_tick(host: &mut dyn mod_api::ClientHost) {
+    GLOW.get_or_init(|| {
+        let id = mod_api::Identifier::parse("cobblemon:phase_beam_glow").ok()?;
+        host.create_dynamic_texture(&id, 16, 16, &glow_pixels()).ok()?;
+        Some(host.render_assets().entity_translucent(&id))
+    });
+    if let Some(all) = PLAYING.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        retain_balls(all, |id| host.entity(id).is_some());
+    }
+}
+
+#[test]
+fn discard_only_missing_balls() {
+    let mut all: HashMap<_, _> = (0..70).map(|id| (id, Playing {
+        missing_ticks: 0, anim: "open".into(), start: (id != 1).then_some(1.0), yaw: None, beam: None,
+    })).collect();
+    retain_balls(&mut all, |id| id >= 2);
+    assert_eq!(all.len(), 69);
+    for _ in 0..5 { retain_balls(&mut all, |id| id >= 2); }
+    assert_eq!(all.len(), 68);
+    assert!(!all.contains_key(&1));
+}
 
 pub struct AnimHandler;
 
@@ -117,13 +170,9 @@ impl IPayloadHandler for AnimHandler {
             return Ok(());
         }
         let yaw = w.next().and_then(|y| y.parse().ok());
-        // shortcut: entries of discarded balls are only dropped in bulk; track entity removal if it ever matters.
-        if all.len() > 64 {
-            all.clear();
-        }
         let yaw = yaw.or_else(|| all.get(&id).and_then(|p| p.yaw));
         let beam = all.get(&id).and_then(|p| p.beam);
-        all.insert(id, Playing { anim: anim.into(), start: None, yaw, beam });
+        all.insert(id, Playing { missing_ticks: 0, anim: anim.into(), start: None, yaw, beam });
         Ok(())
     }
 }
@@ -230,8 +279,7 @@ fn beam_ratio(s: f32) -> f32 {
 
 /// PokemonRenderer.renderBeam + renderBeaconBeam: a turning square beam of phase_beam, radius 0.03, in
 /// recallBeamColour (1, 0.1, 0.1), full bright, growing from `source` to `to` (the Pokémon's middle).
-// shortcut: engine-blocked: the beam is drawn opaque with no scrolling texture, and the translucent glow (radius 0.07, alpha 0.4) is
-// left out: the draw context has no translucent quads; upgrade when it does.
+/// RenderHelper.renderQuad uses a fixed unit UV square for both layers.
 pub(crate) fn draw_beam(draw: &mut dyn BlockEntityDrawContext, source: [f32; 3], to: [f32; 3], secs: f32) {
     let ratio = beam_ratio(secs);
     if ratio <= 0.0 {
@@ -246,6 +294,7 @@ pub(crate) fn draw_beam(draw: &mut dyn BlockEntityDrawContext, source: [f32; 3],
     let h = len * ratio;
     let r = 0.03;
     draw.push();
+    let light = draw.light();
     draw.set_light(crate::FULL_BRIGHT);
     draw.translate(source);
     // Turn +Y onto the beam's direction, about Y x dir.
@@ -256,6 +305,7 @@ pub(crate) fn draw_beam(draw: &mut dyn BlockEntityDrawContext, source: [f32; 3],
     } else if dir[1] < 0.0 {
         draw.rotate_about([1.0, 0.0, 0.0], 180.0, [0.0; 3]);
     }
+    draw.push();
     let spin = (draw.game_time().rem_euclid(40) as f32 + draw.partial()) * 2.25 - 45.0;
     draw.rotate_about([0.0, 1.0, 0.0], spin, [0.0; 3]);
     // renderPart's four faces of the diamond (0, r), (r, 0), (-r, 0), (0, -r), each drawn from both sides.
@@ -267,6 +317,30 @@ pub(crate) fn draw_beam(draw: &mut dyn BlockEntityDrawContext, source: [f32; 3],
         }
     }
     draw.pop();
+    if let Some(Some(glow)) = GLOW.get() {
+        let r = 0.07;
+        let points = [[-r, -r], [-r, r], [r, r], [r, -r]];
+        let uv = [[1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.0]];
+        for i in 0..4 {
+            let ([x, z], [u, v]) = (points[i], points[(i + 1) % 4]);
+            // entity_translucent is two-sided. Submitting the reverse face
+            // as well would blend the same texels twice.
+            draw.textured_quad(*glow, [[x, h, z], [x, 0.0, z], [u, 0.0, v], [u, h, v]], uv, 0xFF1A1A);
+        }
+    }
+    draw.set_light(light);
+    draw.pop();
+}
+
+#[test]
+fn recall_glow_keeps_phase_beam_texels() {
+    let pixels = glow_pixels();
+    let mut counts = [0; 4];
+    for p in pixels.chunks_exact(4) {
+        assert_eq!(p, &[p[0], p[0], p[0], 92]);
+        counts[[202, 211, 223, 233].iter().position(|&v| v == p[0]).unwrap()] += 1;
+    }
+    assert_eq!(counts, [15, 49, 140, 52]);
 }
 
 #[cfg(test)]

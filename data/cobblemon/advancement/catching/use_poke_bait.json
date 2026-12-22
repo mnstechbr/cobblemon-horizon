@@ -13,10 +13,7 @@
   "parent": "cobblemon:catching/craft_rod",
   "criteria": {
     "use_poke_bait": {
-      "trigger": "cobblemon:reel_in_pokemon",
-      "conditions": {
-        "baitId": "cobblemon:poke_bait"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

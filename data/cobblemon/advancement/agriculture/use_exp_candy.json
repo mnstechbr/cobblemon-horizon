@@ -13,40 +13,22 @@
   "parent": "cobblemon:agriculture/place_campfire_pot",
   "criteria": {
     "use_rare_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:rare_candy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_xl_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:exp_candy_xl"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_l_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:exp_candy_l"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_m_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:exp_candy_m"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_s_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:exp_candy_s"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_xs_candy": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:exp_candy_xs"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

@@ -136,13 +136,34 @@ const CUSTOM_DATA: Nbt = Nbt("minecraft:custom_data");
 const ENCHANTMENTS: Nbt = Nbt("minecraft:enchantments");
 
 /// The bait on a rod (CobblemonItemComponents.BAIT): item id and count.
-/// shortcut: engine-blocked: an id, a count and the bait's cooking data (a Poké Bait's bait_effects, cooking::Cooked) in custom_data
-/// instead of a cobblemon:bait component holding the stack: component types can be registered (Hooks::component_types) but a
-/// stack can't read or write a typed value yet; upgrade when it can.
+const BAIT: Nbt = Nbt("cobblemon:bait");
+
 fn bait(rod: &ItemStack) -> Option<(String, u32)> {
-    let Some(Tag::Compound(c)) = rod.get(&CUSTOM_DATA) else { return None };
-    let (Some(Tag::String(id)), Some(Tag::Int(n))) = (c.get(&"cobblemon_bait".into()), c.get(&"cobblemon_bait_count".into())) else { return None };
-    (*n > 0).then(|| (id.to_string_lossy().to_string(), *n as u32))
+    decode_bait(rod.components()?.as_nbt())
+}
+
+fn native_bait(patch: &Compound) -> Option<&Compound> {
+    let Tag::Compound(component) = patch.get(&BAIT.0.into())? else { return None };
+    let Tag::Compound(stack) = component.get(&"stack".into())? else { return None };
+    Some(stack)
+}
+
+fn decode_bait(patch: &Compound) -> Option<(String, u32)> {
+    let (id, n) = if patch.contains_key(&BAIT.0.into()) {
+        let stack = native_bait(patch)?;
+        let count = match stack.get(&"count".into()) {
+            Some(Tag::Int(n)) => *n,
+            None => 1,
+            _ => return None,
+        };
+        (stack.get(&"id".into())?, count)
+    } else {
+        let Tag::Compound(c) = patch.get(&"minecraft:custom_data".into())? else { return None };
+        let Tag::Int(n) = c.get(&"cobblemon_bait_count".into())? else { return None };
+        (c.get(&"cobblemon_bait".into())?, *n)
+    };
+    let Tag::String(id) = id else { return None };
+    (n > 0).then(|| (id.to_string_lossy().to_string(), n as u32))
 }
 
 /// The bait's cooking data on the rod (the JSON cooking::Cooked writes), if it had any.
@@ -154,42 +175,82 @@ fn bait_cooking(rod: &ItemStack) -> Option<String> {
     }
 }
 
-/// A bait stack's cooking data as the rod keeps it.
-fn cooking_of(stack: &ItemStack) -> Option<String> {
-    crate::cooking::Cooked::of(stack).map(|c| c.to_json().to_string())
+const BAIT_PATCH: &str = "cobblemon_bait_components";
+
+fn bait_patch(stack: &ItemStack) -> Compound {
+    let mut patch = stack.components().map(|v| v.as_nbt().clone()).unwrap_or_default();
+    if let Some(damage) = stack.damage_component() {
+        patch.insert("minecraft:damage".into(), Tag::Int(damage as i32));
+    }
+    patch
 }
 
-/// The bait taken off a rod as a stack, its cooking data back on it.
-fn bait_stack(id: &str, n: u32, cooking: Option<&str>) -> Option<ItemStack> {
-    let key = key_of(id)?;
-    let mut stack = ItemStack::new(key, n).unwrap_or(ItemStack::of(key));
-    if let Some(v) = cooking.and_then(|c| serde_json::from_str::<Value>(c).ok()) {
+fn bait_stack(rod: &ItemStack, id: &str, n: u32) -> Option<ItemStack> {
+    let mut stack = ItemStack::new(key_of(id)?, n)?;
+    if let Some(saved) = native_bait(rod.components()?.as_nbt()) {
+        if let Some(tag) = saved.get(&"components".into()) {
+            let Tag::Compound(patch) = tag else { return None };
+            stack.set_components(patch.clone()).ok()?;
+        }
+        return Some(stack);
+    }
+    let Some(Tag::Compound(data)) = rod.get(&CUSTOM_DATA) else { return None };
+    if let Some(tag) = data.get(&BAIT_PATCH.into()) {
+        let Tag::Compound(patch) = tag else { return None };
+        stack.set_components(patch.clone()).ok()?;
+    } else if let Some(v) = bait_cooking(rod).and_then(|c| serde_json::from_str::<Value>(&c).ok()) {
+        // Rods saved before the component patch was added.
         crate::cooking::Cooked::from_json(&v).put(&mut stack, id);
     }
     Some(stack)
 }
 
-fn set_bait(rod: &mut ItemStack, bait: Option<(&str, u32)>, cooking: Option<&str>) {
-    let mut c = match rod.get(&CUSTOM_DATA) { Some(Tag::Compound(c)) => c, _ => Compound::new() };
-    c.remove(&"cobblemon_bait_cooking".into());
-    match bait {
-        Some((id, n)) if n > 0 => {
-            c.insert("cobblemon_bait".into(), Tag::String(id.into()));
-            c.insert("cobblemon_bait_count".into(), Tag::Int(n as i32));
-            if let Some(cooking) = cooking {
-                c.insert("cobblemon_bait_cooking".into(), Tag::String(cooking.into()));
-            }
-        }
-        _ => {
-            c.remove(&"cobblemon_bait".into());
-            c.remove(&"cobblemon_bait_count".into());
-        }
+// RodBaitComponent.CODEC wraps ItemStack.CODEC in an optional "stack" field.
+fn encode_bait(id: &str, n: u32, patch: Compound) -> Tag {
+    let mut stack = Compound::new();
+    stack.insert("id".into(), Tag::String(id.into()));
+    stack.insert("count".into(), Tag::Int(n as i32));
+    if !patch.is_empty() {
+        stack.insert("components".into(), Tag::Compound(patch));
     }
-    if c.is_empty() {
-        rod.remove(&CUSTOM_DATA);
+    let mut value = Compound::new();
+    value.insert("stack".into(), Tag::Compound(stack));
+    Tag::Compound(value)
+}
+
+fn set_bait(rod: &mut ItemStack, bait: Option<(&str, u32, &ItemStack)>) {
+    if let Some((id, n, source)) = bait.filter(|(_, n, _)| *n > 0) {
+        let _ = rod.set(&BAIT, encode_bait(id, n, bait_patch(source)));
     } else {
-        let _ = rod.set(&CUSTOM_DATA, Tag::Compound(c));
+        rod.remove(&BAIT);
     }
+    if let Some(Tag::Compound(mut c)) = rod.get(&CUSTOM_DATA) {
+        for key in ["cobblemon_bait", "cobblemon_bait_count", "cobblemon_bait_cooking", BAIT_PATCH] {
+            c.remove(&key.into());
+        }
+        if c.is_empty() {
+            rod.remove(&CUSTOM_DATA);
+        } else {
+            let _ = rod.set(&CUSTOM_DATA, Tag::Compound(c));
+        }
+    }
+}
+
+#[test]
+fn bait_codec_reads_legacy_and_keeps_stack_components() {
+    let mut old = Compound::new();
+    old.insert("cobblemon_bait".into(), Tag::String("a".into()));
+    old.insert("cobblemon_bait_count".into(), Tag::Int(2));
+    let mut patch = Compound::new();
+    patch.insert("minecraft:custom_data".into(), Tag::Compound(old));
+    assert_eq!(decode_bait(&patch), Some(("a".to_owned(), 2)));
+    let mut data = Compound::new();
+    data.insert("minecraft:custom_name".into(), Tag::String("named".into()));
+    patch.insert(BAIT.0.into(), encode_bait("b", 1, data.clone()));
+    assert_eq!(decode_bait(&patch), Some(("b".to_owned(), 1)));
+    assert_eq!(native_bait(&patch).unwrap().get(&"components".into()), Some(&Tag::Compound(data)));
+    patch.insert(BAIT.0.into(), encode_bait("b", 0, Compound::new()));
+    assert!(decode_bait(&patch).is_none());
 }
 
 /// The rod's level of one enchantment (the component, either flat or under "levels").
@@ -206,8 +267,8 @@ pub(crate) fn enchantment(rod: &ItemStack, id: &str) -> i32 {
 
 /// SpawnBaitEffects.getEffectsFromRodItemStack: the bait stack's effects (its cooked bait_effects, then its item's).
 fn effects_of(host: &dyn mod_api::Host, rod: &ItemStack) -> Vec<BaitEffect> {
-    let Some((id, _)) = bait(rod) else { return vec![] };
-    let cooked = bait_cooking(rod).and_then(|c| serde_json::from_str::<Value>(&c).ok()).map(|v| crate::cooking::Cooked::from_json(&v));
+    let Some((id, n)) = bait(rod) else { return vec![] };
+    let cooked = bait_stack(rod, &id, n).as_ref().and_then(crate::cooking::Cooked::of);
     let fits = crate::cooking::host_fits(host);
     bait::of_stack(&fits, &id, cooked.as_ref())
 }
@@ -372,12 +433,10 @@ fn offhand_bait(host: &mut dyn ServerHost, player: u128, hand: Hand, rod: &mut I
     if old == off_id {
         return;
     }
-    if let (Some(stack), Some(p)) = (bait_stack(&old, n, bait_cooking(rod).as_deref()), host.player(player)) {
-        if let (Some(level), Some(at)) = (p.entity().level(&*host), p.entity().position(&*host)) {
-            let _ = level.spawn_item(host, at[0], at[1] + 1.3, at[2], stack, 40);
-        }
-    }
-    set_bait(rod, Some((off_id, 1)), cooking_of(&off).as_deref());
+    let (Some(stack), Some(p)) = (bait_stack(rod, &old, n), host.player(player)) else { return };
+    let (Some(level), Some(at)) = (p.entity().level(&*host), p.entity().position(&*host)) else { return };
+    if level.spawn_item(host, at[0], at[1] + 1.3, at[2], stack, 40).is_err() { return; }
+    set_bait(rod, Some((off_id, 1, &off)));
     set_held(host, player, hand, Some(rod.clone()));
     set_held(host, player, Hand::Off, off.shrink(1));
 }
@@ -784,8 +843,8 @@ pub fn tick(host: &mut dyn ServerHost) {
         // PokerodItem.consumeBait.
         if let Some((hand, mut rod)) = held_rod(host, player) {
             if let Some((id, n)) = bait(&rod) {
-                let cooking = bait_cooking(&rod);
-                set_bait(&mut rod, Some((&id, n - 1)), cooking.as_deref());
+                let Some(source) = bait_stack(&rod, &id, n) else { continue };
+                set_bait(&mut rod, Some((&id, n - 1, &source)));
                 set_held(host, player, hand, Some(rod));
             }
         }
@@ -817,9 +876,13 @@ pub fn tick(host: &mut dyn ServerHost) {
 
 /// What render.rs draws a bobber with: its owner, the rod's ball and line colour, the bait, and whether the owner
 /// crouches. A vanilla rod's has no ball.
-fn sync_line(host: &dyn mod_api::Host, b: &Bobber) -> render::Line {
+fn sync_line(host: &dyn ServerHost, b: &Bobber) -> render::Line {
+    let hook = host.entity(b.id);
+    let on_ground = hook.and_then(|e| e.on_ground(host));
+    let open_water = hook.and_then(|e| host.fishing_hook(e)).and_then(|h| h.open_water(host)).unwrap_or(true);
     let rod = b.rod.as_ref().and_then(|r| rods().get(r));
-    let crouching = host.player(b.owner).and_then(|p| p.entity().is_crouching(host)).unwrap_or(false);
+    let owner = host.player(b.owner).map(|p| p.entity());
+    let crouching = owner.and_then(|e| e.is_crouching(host)).unwrap_or(false);
     render::Line {
         bobber: b.id,
         owner: b.owner_entity,
@@ -828,6 +891,9 @@ fn sync_line(host: &dyn mod_api::Host, b: &Bobber) -> render::Line {
         color: rod.map_or(0, |r| render::parse_color(&r[1])),
         bait: b.bait.clone(),
         crouching,
+        body_yaw: owner.and_then(|e| e.body_yaw(host)),
+        on_ground,
+        open_water,
     }
 }
 
@@ -840,31 +906,27 @@ pub fn item_stacked_on_other(ctx: &dyn LoopContext, ev: &mut mod_api::ItemStacke
     let Some(mut rod) = e.clicked.item().filter(is_rod) else { return Flow::Continue };
     let carried = e.carried.get().cloned();
     let on_rod = bait(&rod);
-    let rod_cooking = bait_cooking(&rod);
+
     let sound = match (carried, on_rod) {
         (None, Some((id, n))) => {
-            let Some(stack) = bait_stack(&id, n, rod_cooking.as_deref()) else { return Flow::Continue };
+            let Some(stack) = bait_stack(&rod, &id, n) else { return Flow::Continue };
             e.carried.set(Some(stack));
-            set_bait(&mut rod, None, None);
+            set_bait(&mut rod, None);
             "cobblemon:fishing.bait_detach"
         }
         (Some(c), on_rod) if is_bait(&c) => {
             let Some(cid) = id_of(c.item()) else { return Flow::Continue };
-            let cooking = cooking_of(&c);
-            match on_rod {
-                Some((id, n)) if id == cid && cooking == rod_cooking => {
-                    let add = max_stack(c.item()).saturating_sub(n).min(c.count());
-                    set_bait(&mut rod, Some((cid, n + add)), cooking.as_deref());
-                    e.carried.set(c.shrink(add));
-                }
-                Some((id, n)) => {
-                    set_bait(&mut rod, Some((cid, c.count())), cooking.as_deref());
-                    e.carried.set(bait_stack(&id, n, rod_cooking.as_deref()));
-                }
-                None => {
-                    set_bait(&mut rod, Some((cid, c.count())), cooking.as_deref());
-                    e.carried.set(None);
-                }
+            let previous = if let Some((id, n)) = on_rod {
+                let Some(stack) = bait_stack(&rod, &id, n) else { return Flow::Continue };
+                Some(stack)
+            } else { None };
+            if let Some(old) = previous.as_ref().filter(|s| s.item() == c.item() && s.same_components(&c)) {
+                let add = max_stack(c.item()).saturating_sub(old.count()).min(c.count());
+                set_bait(&mut rod, Some((cid, old.count() + add, &c)));
+                e.carried.set(c.shrink(add));
+            } else {
+                set_bait(&mut rod, Some((cid, c.count(), &c)));
+                e.carried.set(previous);
             }
             "cobblemon:fishing.bait_attach"
         }
@@ -917,15 +979,44 @@ pub(crate) fn rod_bait(stack: &ItemStack) -> Option<(String, Option<crate::cooki
     if !is_rod(stack) {
         return None;
     }
-    let (id, _) = bait(stack)?;
-    let cooked = bait_cooking(stack).and_then(|c| serde_json::from_str::<Value>(&c).ok()).map(|v| crate::cooking::Cooked::from_json(&v));
+    let (id, n) = bait(stack)?;
+    let cooked = bait_stack(stack, &id, n).as_ref().and_then(crate::cooking::Cooked::of);
     Some((id, cooked))
 }
 
+// Draw the supplied empty-slot sprites behind items and tooltips, using the live menu layout.
+// shortcut: engine-blocked: stations/draw.rs hardcodes the armor trim hover text for non-netherite
+// templates. The item's own tooltip supplies the correct instructions without covering other tooltips.
+pub fn draw_template_slots(host: &dyn ClientHost, draw: &mut dyn mod_api::DrawContext) {
+    let Some(menu) = host.local_player().and_then(|player| player.container_menu(host)) else { return };
+    let Some(Some(template)) = menu.slot(host, 0) else { return };
+    if template.item().id(host) != TEMPLATE { return; }
+    let Some(boxes) = menu.slot_boxes(host) else { return };
+    for slot in [1, 2] {
+        let Some(Some(rect)) = boxes.get(slot) else { continue };
+        if let Some(sprite) = template_sprite(slot, matches!(menu.slot(host, slot), Some(None))) {
+            draw.sprite(sprite, [0.0, 0.0, 16.0, 16.0], *rect, None);
+        }
+    }
+}
+
+fn template_sprite(slot: usize, empty: bool) -> Option<&'static str> {
+    match (slot, empty) {
+        (1, true) => Some("cobblemon:item/empty_slot_fishing_rod"),
+        (2, true) => Some("cobblemon:item/empty_slot_pokeball"),
+        _ => None,
+    }
+}
+
+#[test]
+fn template_icons_only_for_empty_inputs() {
+    assert!(template_sprite(1, true).unwrap().ends_with("fishing_rod"));
+    assert!(template_sprite(2, true).unwrap().ends_with("pokeball"));
+    for slot in 0..4 { assert_eq!(template_sprite(slot, false), None); }
+    assert!(template_sprite(0, true).is_none() && template_sprite(3, true).is_none());
+}
+
 /// SmithingTemplateItem.appendHoverText: the upgrade, then "Applies to:" and "Ingredients:" with their items.
-// shortcut: engine-blocked: the template is a plain item, so the smithing screen shows no empty-slot icons
-// (empty_slot_fishing_rod, empty_slot_pokeball) or slot descriptions for it; upgrade when an item can be a
-// SmithingTemplateItem with its own texts.
 fn template_lines(upgrade: &str, applies: &str, ingredients: &str) -> Vec<Text> {
     let style = |c: &str| crate::battle::ui::style(false, false, Some(c));
     let tr = |k: &str, c: &str| Text::translate(k, vec![]).with_style(style(c));

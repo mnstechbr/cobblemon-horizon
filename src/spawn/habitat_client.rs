@@ -486,6 +486,26 @@ fn phases_invalid(st: &Settings) -> bool {
     st.pool.spawns.iter().any(|sp| sp.phases.as_deref().is_some_and(|p| int_ranges(p).is_empty()))
 }
 
+fn scrolls(kind: &Kind) -> bool {
+    !matches!(kind, Kind::Title(_) | Kind::Button(_, Act::Save | Act::Back, _))
+}
+
+fn inside_options(y: f32, height: f32) -> bool {
+    y >= 24.0 && y < height - 44.0
+}
+
+#[test]
+fn clipped_options_do_not_take_footer_clicks() {
+    assert!(!inside_options(23.9, 200.0));
+    assert!(inside_options(24.0, 200.0));
+    assert!(inside_options(155.9, 200.0));
+    assert!(!inside_options(156.0, 200.0));
+    assert!(!inside_options(24.0, 60.0));
+    assert!(scrolls(&Kind::Button(lit("option"), Act::Mode, true)));
+    assert!(!scrolls(&Kind::Button(lit("save"), Act::Save, true)));
+    assert!(!scrolls(&Kind::Button(lit("back"), Act::Back, false)));
+}
+
 pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
     let size = d.size();
     let ws = with(|s| {
@@ -500,11 +520,12 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
     let _ = d.gui_paint(&[fill(0, sh, 0x64000000), fill(0, 24, 0x96000000), fill(sh - 44, sh, 0x96000000)]);
     let (top, bottom) = (24.0, size[1] - 44.0);
     for w in ws {
-        // shortcut: engine-blocked: options cut by the header or footer are hidden whole (Kotlin scissors them to
-        // [optionsTop, optionsBottom]); upgrade when DrawContext has a scissor.
-        // The footer buttons sit at h - 30.
-        let option = w.r[1] != size[1] - 30.0 && !matches!(w.kind, Kind::Title(_));
-        if option && (w.r[1] < top || w.r[1] + w.r[3] > bottom) {
+        let option = scrolls(&w.kind);
+        if option && (bottom <= top || w.r[1] >= bottom || w.r[1] + w.r[3] <= top) {
+            continue;
+        }
+        let clip = option && (w.r[1] < top || w.r[1] + w.r[3] > bottom);
+        if clip && d.push_clip([0.0, top, size[0], bottom - top]).is_err() {
             continue;
         }
         match w.kind {
@@ -515,7 +536,8 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
             Kind::Label(t, c) => text(d, t.with_style(style(false, false, c)), w.r[0], w.r[1], 1.0, 1.0, true, None),
             // Button sprite and centred label through gui_paint too (widget_button lands under the fills above).
             Kind::Button(t, _, on) => {
-                let sprite = if !on { "widget/button_disabled" } else if hovered(mouse, w.r) { "widget/button_highlighted" } else { "widget/button" };
+                let hot = (!option || inside_options(mouse[1], size[1])) && hovered(mouse, w.r);
+                let sprite = if !on { "widget/button_disabled" } else if hot { "widget/button_highlighted" } else { "widget/button" };
                 let [x, y, bw, bh] = w.r.map(|v| v as i32);
                 let tx = x + (bw - host.text_width(&t).map_or(0, |w| w as i32)) / 2;
                 let color = if on { 0xFFFFFFFF } else { 0xFFA0A0A0 };
@@ -537,6 +559,7 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
                 let _ = d.gui_paint(&[mod_api::GuiDraw::Text { text: lit(v), x: w.r[0] as i32 + 4, y: (w.r[1] + (w.r[3] - 8.0) / 2.0) as i32, color: 0xFFE0E0E0, shadow: true }]);
             }
         }
+        if clip { let _ = d.pop_clip(); }
     }
 }
 
@@ -548,7 +571,7 @@ pub fn click(mouse: [f32; 2]) -> bool {
         let ws = widgets(s);
         s.focus = None;
         for w in ws {
-            if !hovered(mouse, w.r) {
+            if (scrolls(&w.kind) && !inside_options(mouse[1], s.size[1])) || !hovered(mouse, w.r) {
                 continue;
             }
             match w.kind {

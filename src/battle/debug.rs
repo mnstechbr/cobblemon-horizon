@@ -27,9 +27,16 @@ impl AutoPlayer {
             Msg::Tie => self.winner = Some("tie".into()),
             Msg::Request { side, json } if json["wait"] != true => {
                 let moves = json["active"][0]["moves"].as_array()?;
-                let usable: Vec<usize> = (0..moves.len()).filter(|&i| moves[i]["disabled"] != true).collect();
+                // Showdown omits PP for locked moves. Kotlin also represents
+                // forced moves with 100/100 PP and a self target.
+                let usable: Vec<usize> = (0..moves.len()).filter(|&i| {
+                    let m = &moves[i];
+                    (m["pp"] == 100 && m["maxpp"] == 100 && m["target"] == "self")
+                        || (m["disabled"] != true && m["pp"].as_i64().is_none_or(|pp| pp > 0))
+                }).collect();
                 if usable.is_empty() {
-                    return None; // shortcut: forced switches/struggle not handled, fine for 1v1 test teams
+                    let index = moves.iter().position(|m| m["id"] == "struggle")?;
+                    return Some(format!(">{side} move {}", index + 1));
                 }
                 if self.rng == 0 {
                     self.rng = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 | 1);
@@ -88,4 +95,17 @@ pub fn tick(chunks: &[(BattleId, String)]) -> Vec<String> {
 /// Table lengths for stats.rs (local leak check).
 pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
     out.push(("battle::debug::RUNNING", RUNNING.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
+}
+
+#[test]
+fn wild_ai_honours_pp_and_forced_moves() {
+    use serde_json::json;
+    let mut ai = AutoPlayer::default();
+    let mut choose = |moves| ai.on_msg(&Msg::Request {
+        side: "p2".into(), json: json!({"active": [{"moves": moves}]}),
+    });
+    assert_eq!(choose(json!([{"pp": 0}, {"pp": 3, "disabled": true}, {"pp": 4}])).as_deref(), Some(">p2 move 3"));
+    assert_eq!(choose(json!([{"id": "thrash"}])).as_deref(), Some(">p2 move 1"));
+    assert_eq!(choose(json!([{"id": "struggle", "pp": 0}])).as_deref(), Some(">p2 move 1"));
+    assert_eq!(choose(json!([{"pp": 100, "maxpp": 100, "target": "self", "disabled": true}])).as_deref(), Some(">p2 move 1"));
 }

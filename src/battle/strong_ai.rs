@@ -241,6 +241,33 @@ impl V {
     }
 }
 
+/// MoveTemplate.getEffectiveElementalType and HiddenPowerUtil, only for this active user's request.
+fn effective_move_type<'a>(p: &Pokemon, id: &str, kind: &'a str, category: &str) -> &'a str {
+    if id == "hiddenpower" {
+        const TYPES: [&str; 16] = [
+            "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel",
+            "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark",
+        ];
+        // Natural IVs, Speed before the special stats, even after hyper training.
+        let parity: usize = [0, 1, 2, 5, 3, 4].into_iter().enumerate()
+            .map(|(bit, stat)| ((p.ivs[stat] & 1) as usize) << bit).sum();
+        return TYPES[parity * 15 / 63];
+    }
+    if kind != "normal" {
+        return if p.ability == "normalize" { "normal" } else { kind };
+    }
+    if category == "status" {
+        return kind;
+    }
+    match p.ability.as_str() {
+        "pixilate" => "fairy",
+        "aerilate" => "flying",
+        "refrigerate" => "ice",
+        "galvanize" => "electric",
+        _ => kind,
+    }
+}
+
 /// One move of the request (InBattleMove) with its MoveTemplate facts.
 #[derive(Clone, Debug)]
 struct Mv {
@@ -909,7 +936,8 @@ impl StrongAi {
                 .filter(|(j, _)| *j != i)
                 .filter_map(|(j, u)| u.as_ref().and_then(|u| allies.iter().find(|a| &a.uuid == u)).map(|p| (j, self.view(p, true))))
                 .collect();
-            self.me = me.and_then(|u| allies.iter().find(|a| a.uuid == u)).map(|p| self.view(p, true));
+            let user = me.and_then(|u| allies.iter().find(|a| a.uuid == u));
+            self.me = user.map(|p| self.view(p, true));
             let choice = if req["forceSwitch"][i] == true || self.me.is_none() {
                 let pick = if self.opps.is_empty() && self.me.is_none() {
                     // estimateMatchup needs an active Pokémon to compare; with no one on the field, the first that can go.
@@ -928,6 +956,7 @@ impl StrongAi {
                     None => "pass".into(),
                 }
             } else if let Some(moves) = req["active"][i]["moves"].as_array() {
+                let user = user?;
                 self.trapped = req["active"][i]["trapped"] == true;
                 self.moves = moves
                     .iter()
@@ -941,7 +970,7 @@ impl StrongAi {
                             maxpp: m["maxpp"].as_u64().unwrap_or(0),
                             target: m["target"].as_str().unwrap_or("normal").to_owned(),
                             disabled: m["disabled"] == true,
-                            kind: d.map_or("normal".into(), |d| d.kind.clone()),
+                            kind: d.map_or("normal", |d| effective_move_type(user, &id, &d.kind, &d.category)).to_owned(),
                             category: d.map_or("status".into(), |d| d.category.clone()),
                             power: d.map_or(0.0, |d| d.power as f64),
                             id,
@@ -1329,6 +1358,23 @@ mod tests {
         assert_eq!(StrongAi::expected_hits("triplekick"), 5.0);
         assert_eq!(effect_id("move: Stealth Rock"), "stealthrock");
         assert!(!can_affect_with_status("brn", &["fire".into()], None));
+    }
+
+    #[test]
+    fn effective_types_follow_the_active_user() {
+        let mut p = mon("sylveon", 40, &["tackle"]);
+        for (ability, kind) in [("pixilate", "fairy"), ("aerilate", "flying"), ("refrigerate", "ice"), ("galvanize", "electric")] {
+            p.ability = ability.into();
+            assert_eq!(effective_move_type(&p, "tackle", "normal", "physical"), kind);
+            assert_eq!(effective_move_type(&p, "growl", "normal", "status"), "normal");
+        }
+        p.ability = "normalize".into();
+        assert_eq!(effective_move_type(&p, "watergun", "water", "special"), "normal");
+        p.ivs = [0, 0, 0, 0, 0, 1];
+        p.hyper_ivs = [Some(31); 6];
+        assert_eq!(effective_move_type(&p, "hiddenpower", "normal", "special"), "flying");
+        p.ivs = [31; 6];
+        assert_eq!(effective_move_type(&p, "hiddenpower", "normal", "special"), "dark");
     }
 
     #[test]

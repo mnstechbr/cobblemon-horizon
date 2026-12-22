@@ -27,7 +27,7 @@
       }
     },
     "ride": {
-      "trigger": "cobblemon:ride_pokemon"
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

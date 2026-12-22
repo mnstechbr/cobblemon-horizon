@@ -18,6 +18,9 @@ use crate::party::Pokemon;
 mod data;
 use data::MIDDLE_STAGES;
 
+#[path = "criteria_data.rs"]
+mod criteria_data;
+
 // ---- firing ----------------------------------------------------------------------------------------------------
 
 struct Test<F>(F);
@@ -32,6 +35,24 @@ impl<F: Fn(&Value) -> bool + Send + Sync + 'static> CriterionTest for Test<F> {
 /// SimpleCriterionTrigger.trigger: every open criterion of `trigger` whose conditions pass `test` is granted.
 pub fn fire(host: &mut dyn ServerHost, player: u128, trigger: &str, test: impl Fn(&Value) -> bool + Send + Sync + 'static) {
     let (Some(p), Ok(id)) = (host.player(player), Identifier::parse(trigger)) else { return };
+    // The 20 Dec registry rejects non-vanilla trigger IDs before a world opens.
+    // Keep the original conditions and grant only the named criterion. The game
+    // still owns requirement groups, persistence, rewards and completion toasts.
+    static RULES: OnceLock<HashMap<String, Vec<(String, String, Value)>>> = OnceLock::new();
+    let rules = RULES.get_or_init(|| serde_json::from_str(criteria_data::RULES).expect("generated criteria"));
+    if let Some(rows) = rules.get(trigger) {
+        for (adv, name, conditions) in rows {
+            if !test(conditions) { continue }
+            let Ok(key) = Identifier::parse(adv) else { continue };
+            if let Some(progress) = p.advancement_progress(host, &key)
+                && !progress.done
+                && progress.criteria.iter().any(|c| c.name == *name && c.obtained_at.is_none())
+            {
+                p.award_advancement(host, &key, Some(name));
+            }
+        }
+    }
+    // Retain native dispatch for custom datapacks on hosts which allow them.
     if let Err(e) = p.trigger_criterion(host, &id, Arc::new(Test(test))) {
         eprintln!("[cobblemon] advancement trigger {trigger}: {e:?}");
     }

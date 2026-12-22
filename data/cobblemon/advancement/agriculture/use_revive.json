@@ -13,22 +13,13 @@
   "parent": "cobblemon:agriculture/obtain_revival_herb",
   "criteria": {
     "use_revive": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:revive"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_max_revive": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:max_revive"
-      }
+      "trigger": "minecraft:impossible"
     },
     "use_revival_herb": {
-      "trigger": "cobblemon:pokemon_interact",
-      "conditions": {
-        "item": "cobblemon:revival_herb"
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

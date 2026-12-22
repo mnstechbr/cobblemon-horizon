@@ -3,13 +3,15 @@
 //! Rare Candy / EXP Candies, and BenchMovePacket's move swap. Evolution data is tools/gen_evolutions.py's data.rs.
 pub mod client;
 mod data;
+mod structures;
+pub use structures::capture_structure_references;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, Hand, Holder, Host, IPayloadContext, IPayloadHandler, Identifier,
-    InteractionResult, ItemStack, LevelRef, PayloadBytes, PayloadHandleError, RegistryEntry, ServerHost, SoundSource, Tag,
+    Hand, Host, IPayloadContext, IPayloadHandler, Identifier,
+    InteractionResult, ItemStack, LevelRef, PayloadBytes, PayloadHandleError, RegistryEntry, ServerHost, SoundSource,
     Text,
 };
 use serde_json::Value;
@@ -17,7 +19,7 @@ use serde_json::Value;
 use crate::battle::team::MoveSlot;
 use crate::party::{self, move_data, sendout, species, Pokemon};
 
-/// C→S: "evolve <uuid> <evolution id>", "bench <uuid> <old|-> <new|->".
+/// Câ†’S: "evolve <uuid> <evolution id>", "bench <uuid> <old|-> <new|->".
 pub const ACTION: &str = "cobblemon:evolution";
 /// Cobblemon config maxPokemonFriendship.
 #[allow(non_snake_case)]
@@ -92,6 +94,7 @@ pub fn relearnable(p: &Pokemon) -> Vec<String> {
 
 /// Where requirements look at the world: the owner's level and position, and the rest of the party.
 struct World<'a> {
+    structures: std::cell::OnceCell<structures::References>,
     level: Option<(LevelRef, &'a dyn Host)>,
     pos: [i32; 3],
     party: &'a [Pokemon],
@@ -100,8 +103,8 @@ struct World<'a> {
 
 fn world<'a>(host: &'a dyn Host, player: u128, party: &'a [Pokemon]) -> World<'a> {
     let p = host.player(player);
-    let pos = p.and_then(|p| p.entity().position(host)).map_or([0; 3], |p| p.map(|v| v.floor() as i32));
-    World { level: p.and_then(|p| p.level(host)).map(|l| (l, host)), pos, party, player }
+    let pos = p.and_then(|p| p.entity().position(host)).map(|p| p.map(|v| v.floor() as i32));
+    World { structures: Default::default(), level: pos.and_then(|_| p?.level(host)).map(|l| (l, host)), pos: pos.unwrap_or([0; 3]), party, player }
 }
 
 /// Membership of `id` in registry `registry`'s tag `tag` (no `#`).
@@ -128,8 +131,20 @@ fn props_match(target: &str, p: &Pokemon) -> bool {
     crate::properties::Properties::parse(target).matches(p)
 }
 
-/// One EvolutionRequirement. Unported variants (structure, stat_compare...) fail.
-fn passes(r: &Value, p: &Pokemon, w: &World) -> bool {
+/// Treat an unavailable structure read as unknown under any depth of negate.
+fn passes(mut r: &Value, p: &Pokemon, w: &World) -> bool {
+    let mut negated = false;
+    while r["variant"] == "negate" {
+        negated = !negated;
+        r = &r["inner"];
+    }
+    if r["variant"] == "structure" {
+        return structures::check(r, w) == Some(!negated);
+    }
+    passes_plain(r, p, w) != negated
+}
+
+fn passes_plain(r: &Value, p: &Pokemon, w: &World) -> bool {
     let n = |k: &str| r[k].as_u64().map(|v| v as u32);
     match r["variant"].as_str().unwrap_or("") {
         "level" => p.level >= n("minLevel").unwrap_or(1) && p.level <= n("maxLevel").unwrap_or(u32::MAX),
@@ -142,14 +157,6 @@ fn passes(r: &Value, p: &Pokemon, w: &World) -> bool {
         "held_item" => {
             let cond = r["itemCondition"].as_str().unwrap_or("");
             !p.held_item.is_empty() && fits(w.level.map(|(_, h)| h), "minecraft:item", cond, &p.held_item)
-        }
-        "structure" => {
-            // shortcut: engine-blocked: the structures holding the owner's position (structures_at), where Cobblemon takes every
-            // structure the chunk refers to; upgrade if the SDK exposes chunk structure references.
-            let Some((l, h)) = w.level else { return false };
-            let here: Vec<String> = l.structures_at(h, w.pos).unwrap_or_default().into_iter().map(|s| s.structure).collect();
-            let any = |k: &str| r[k].as_str().map(|c| here.iter().any(|s| fits(Some(h), "minecraft:worldgen/structure", c, s)));
-            any("structureCondition").unwrap_or(true) && !any("structureAnticondition").unwrap_or(false)
         }
         "stat_compare" | "stat_equal" => {
             let (a, b) = if r["variant"] == "stat_compare" { ("highStat", "lowStat") } else { ("statOne", "statTwo") };
@@ -184,7 +191,6 @@ fn passes(r: &Value, p: &Pokemon, w: &World) -> bool {
             w.party.iter().any(|o| o.uuid != p.uuid && props_match(target, o)) == r["contains"].as_bool().unwrap_or(true)
         }
         "properties" => props_match(r["target"].as_str().unwrap_or(""), p),
-        "negate" => !passes(&r["inner"], p, w),
         "biome" => {
             let is = |c: &Value| c.as_str().map(|c| in_biome(w, c));
             is(&r["biomeCondition"]).unwrap_or(true) && !is(&r["biomeAnticondition"]).unwrap_or(false)
@@ -263,7 +269,7 @@ struct Anim {
 
 static ANIMS: Mutex<Vec<Anim>> = Mutex::new(vec![]);
 
-fn animating(uuid: &str) -> bool {
+pub(crate) fn animating(uuid: &str) -> bool {
     ANIMS.lock().unwrap().iter().any(|a| a.uuid == uuid)
 }
 
@@ -537,54 +543,58 @@ fn bump(p: &mut Pokemon, kind: &str, key: &str) {
 
 // ---- advancement requirements: the player's completed advancements that evolutions ask for ------------------------
 
-// shortcut: engine-blocked: kept from player_advancement_done in the player's data (the SDK can't read a player's advancement
-// progress); advancements finished before this mod tracked them don't count until done again.
-static DONE: AttachmentType<Compound> = AttachmentType {
-    namespace: "cobblemon",
-    name: "evolution_advancements",
-    default: Compound::new,
-    codec: Some(AttachmentCodec { encode: |c| Ok(c.clone()), decode: |c| Ok(c.clone()) }),
-    copy_on_death: true,
-    sync: false,
-};
+// The server owns advancement progress. Read existing saves at login, then
+// consume snapshots for both grants and revocations. Never carry a completion
+// from a different world via the old, append-only evolution attachment.
 static DONE_CACHE: Mutex<Option<HashMap<u128, HashSet<String>>>> = Mutex::new(None);
+
+fn required_advancements() -> &'static HashSet<&'static str> {
+    static IDS: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    IDS.get_or_init(|| data().values().flat_map(|v| v["evolutions"].as_array().into_iter().flatten())
+        .flat_map(|e| e["requirements"].as_array().into_iter().flatten())
+        .filter_map(|r| r["requiredAdvancement"].as_str()).collect())
+}
 
 fn has_advancement(player: u128, id: &str) -> bool {
     DONE_CACHE.lock().unwrap().as_ref().and_then(|m| m.get(&player)).is_some_and(|s| s.contains(id))
 }
 
-fn load_done(host: &mut dyn ServerHost, player: u128) {
-    if DONE_CACHE.lock().unwrap().get_or_insert_default().contains_key(&player) {
-        return;
+pub fn logged_out(player: u128) {
+    if let Some(cache) = DONE_CACHE.lock().unwrap().as_mut() { cache.remove(&player); }
+}
+
+pub fn load_done(host: &mut dyn ServerHost, player: u128) {
+    if DONE_CACHE.lock().unwrap().get_or_insert_default().contains_key(&player) { return; }
+    let Some(p) = host.player(player) else { return };
+    let mut set = HashSet::new();
+    for &id in required_advancements() {
+        let Ok(key) = Identifier::parse(id) else { continue };
+        let Some(progress) = p.advancement_progress(host, &key) else { return };
+        if progress.done { set.insert(id.to_owned()); }
     }
-    let c = DONE.get_existing(host, Holder::Player(player)).ok().flatten().unwrap_or_default();
-    let set = match c.get(&"done".into()) {
-        Some(Tag::String(s)) => s.to_string_lossy().split(',').filter(|x| !x.is_empty()).map(String::from).collect(),
-        _ => HashSet::new(),
-    };
     DONE_CACHE.lock().unwrap().get_or_insert_default().insert(player, set);
 }
 
-/// Hooks::player_advancement_done.
-pub fn advancement_done(host: &mut dyn ServerHost, player: u128, advancement: &str) {
-    let wanted = data().values().flat_map(|v| v["evolutions"].as_array().into_iter().flatten())
-        .flat_map(|e| e["requirements"].as_array().into_iter().flatten())
-        .any(|r| r["requiredAdvancement"] == advancement);
-    if !wanted {
-        return;
+pub fn advancement_progress(player: u128, id: &str, done: bool) {
+    if !required_advancements().contains(id) { return; }
+    let mut cache = DONE_CACHE.lock().unwrap();
+    if let Some(set) = cache.as_mut().and_then(|m| m.get_mut(&player)) {
+        if done { set.insert(id.to_owned()); } else { set.remove(id); }
     }
-    load_done(host, player);
-    let text = {
-        let mut g = DONE_CACHE.lock().unwrap();
-        let set = g.get_or_insert_default().entry(player).or_default();
-        set.insert(advancement.to_string());
-        set.iter().cloned().collect::<Vec<_>>().join(",")
-    };
-    let mut c = Compound::new();
-    c.insert("done".into(), Tag::String(text.as_str().into()));
-    if let Err(e) = DONE.set(host, Holder::Player(player), c) {
-        eprintln!("[cobblemon] evolution advancements not saved: {e:?}");
-    }
+}
+
+#[test]
+fn evolution_respects_revocation_and_world_changes() {
+    let id = "cobblemon:catching/collect_all_vivillon";
+    let player = u128::MAX - 191;
+    DONE_CACHE.lock().unwrap().get_or_insert_default().insert(player, HashSet::new());
+    advancement_progress(player, id, true);
+    assert!(has_advancement(player, id));
+    advancement_progress(player, id, false);
+    assert!(!has_advancement(player, id));
+    advancement_progress(player, id, true);
+    logged_out(player);
+    assert!(!has_advancement(player, id));
 }
 
 // ---- blocks traveled (PokemonEntity.updateBlocksTraveled) ------------------------------------------------------
@@ -602,45 +612,35 @@ fn tick_walkers(host: &mut dyn ServerHost) {
     for (uuid, (player, last, gained)) in g.get_or_insert_default().iter_mut() {
         let Some((id, e)) = sendout::entity_of(*player, uuid).and_then(|id| Some((id, host.entity(id)?))) else { *last = None; continue };
         let Some(pos) = e.position(&*host).map(|p| p.map(|v| v.floor() as i32)) else { continue };
-        let still = e.is_passenger(&*host) == Some(true) || falling(&*host, e, id, uuid);
-        if let (Some(l), false) = (*last, still) {
-            let d: i32 = (0..3).map(|k| (pos[k] - l[k]) * (pos[k] - l[k])).sum();
-            *gained += d;
+        if let Some(from) = *last {
+            let still = e.is_passenger(host) == Some(true) || falling(host, e, id, pos);
+            *gained = gained.saturating_add(walked(from, pos, still));
         }
         *last = Some(pos);
     }
 }
 
-/// Last Y and blocks fallen per walker: Entity.fallDistance, grown by each downward move off the ground and
-/// reset on the ground or in water (engine-blocked: EntityRef has a fall-distance setter but no getter).
-static FALLEN: Mutex<Option<HashMap<String, (f64, f64)>>> = Mutex::new(None);
-
-/// PokemonEntity.isFalling: fallDistance > 0, air below and not flying.
-fn falling(host: &dyn ServerHost, e: mod_api::EntityRef, id: u32, uuid: &str) -> bool {
-    let Some(p) = e.position(host) else { return false };
-    let mut g = FALLEN.lock().unwrap();
-    let (last_y, fallen) = g.get_or_insert_default().entry(uuid.to_owned()).or_insert((p[1], 0.0));
-    *fallen = fall_step(*fallen, *last_y, p[1], e.on_ground(host) == Some(true) || e.is_in_water(host) == Some(true));
-    *last_y = p[1];
-    let below = [p[0].floor() as i32, p[1].floor() as i32 - 1, p[2].floor() as i32];
+/// PokemonEntity.isFalling uses the engine's distance, including resets
+/// from water and riding, rather than estimating it from previous heights.
+fn falling(host: &dyn ServerHost, e: mod_api::EntityRef, id: u32, pos: [i32; 3]) -> bool {
+    if !e.fall_distance(host).is_some_and(|d| d > 0.0) { return false; }
+    let below = [pos[0], pos[1] - 1, pos[2]];
     let air = e.level(host).and_then(|l| l.block_state(host, below)).and_then(|s| host.block_state_string(s))
         .is_some_and(|s| matches!(s.split('[').next(), Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")));
-    *fallen > 0.0 && air && !crate::ai::flying(id)
+    air && !crate::ai::flying(id)
 }
 
-/// Entity.checkFallDamage's fallDistance: zero when grounded (or in water), else grown by a downward move.
-fn fall_step(fallen: f64, last_y: f64, y: f64, grounded: bool) -> f64 {
-    if grounded { 0.0 } else if y < last_y { fallen + (last_y - y) } else { fallen }
+/// BlockPos.distSqr followed by Kotlin's saturating Double.toInt().
+fn walked(from: [i32; 3], to: [i32; 3], riding_or_falling: bool) -> i32 {
+    if riding_or_falling { return 0; }
+    (0..3).map(|k| (f64::from(to[k]) - f64::from(from[k])).powi(2)).sum::<f64>() as i32
 }
 
-#[cfg(test)]
-mod fall_test {
-    #[test]
-    fn steps() {
-        assert_eq!(super::fall_step(0.0, 10.0, 9.5, false), 0.5);
-        assert_eq!(super::fall_step(0.5, 9.5, 9.7, false), 0.5);
-        assert_eq!(super::fall_step(2.0, 9.0, 8.0, true), 0.0);
-    }
+#[test]
+fn walker_distance_excludes_falls_and_passengers() {
+    assert_eq!(walked([0; 3], [1, 0, 1], false), 2);
+    assert_eq!(walked([0; 3], [3, -5, 0], true), 0);
+    assert_eq!(walked([0; 3], [100_000, 0, 0], false), i32::MAX);
 }
 
 /// TradeEvolution.attemptEvolution's test after a trade: the first trade evolution whose requiredContext matches
@@ -649,7 +649,7 @@ pub fn trade_evolution(host: Option<&dyn Host>, player: u128, p: &Pokemon, other
     let party = std::slice::from_ref(p);
     let w = match host {
         Some(h) => world(h, player, party),
-        None => World { level: None, pos: [0; 3], party, player },
+        None => World { structures: Default::default(), level: None, pos: [0; 3], party, player },
     };
     evolutions(&p.form_key()).filter(|e| e["variant"] == "trade").find(|e| {
         e["requiredContext"].as_str().is_none_or(|c| c.is_empty() || props_match(c, other)) && all_pass(e, p, &w)
@@ -661,7 +661,7 @@ pub fn trade_evolution(host: Option<&dyn Host>, player: u128, p: &Pokemon, other
 pub fn could_level_evolve(host: Option<&dyn Host>, player: u128, party: &[Pokemon], p: &Pokemon) -> bool {
     let w = match host {
         Some(h) => world(h, player, party),
-        None => World { level: None, pos: [0; 3], party, player },
+        None => World { structures: Default::default(), level: None, pos: [0; 3], party, player },
     };
     evolutions(&p.form_key()).any(|e| {
         e["requirements"].as_array().is_some_and(|rs| rs.iter().any(|r| r["variant"] == "level")) && all_pass(e, p, &w)
@@ -692,7 +692,7 @@ fn check(host: &mut dyn ServerHost, player: u128, party: &mut [Pokemon], i: usiz
         return false;
     }
     for _ in 0..3 {
-        // A fresh evolution may pass its own level_up checks at once (Bulbasaur given at 40 → Venusaur).
+        // A fresh evolution may pass its own level_up checks at once (Bulbasaur given at 40 â†’ Venusaur).
         let w_party = party.to_vec();
         let w = world(&*host, player, &w_party);
         let p = &party[i];
@@ -940,11 +940,11 @@ pub fn tick(host: &mut dyn ServerHost) {
             let mut g = WALKERS.lock().unwrap();
             let w = g.get_or_insert_default();
             w.retain(|u, (pl, _, _)| *pl != player || out.contains(u));
-            FALLEN.lock().unwrap().get_or_insert_default().retain(|u, _| w.contains_key(u));
             for p in party.iter_mut().filter(|p| out.contains(&p.uuid) && counts_blocks(&p.form_key())) {
                 let entry = w.entry(p.uuid.clone()).or_insert((player, None, 0));
                 if entry.2 > 0 {
-                    *p.int_features.entry("blocks_traveled".into()).or_insert(0) += std::mem::take(&mut entry.2);
+                    let total = p.int_features.entry("blocks_traveled".into()).or_insert(0);
+                    *total = total.saturating_add(std::mem::take(&mut entry.2));
                     changed = true;
                 }
             }
@@ -980,7 +980,7 @@ fn evolution_data_and_moves() {
     let e = evolution("bulbasaur", "bulbasaur_ivysaur").unwrap();
     assert_eq!(result(e), Some("ivysaur"));
     assert_eq!(p.friendship, 50);
-    let w = World { level: None, pos: [0; 3], party: &[], player: 0 };
+    let w = World { structures: Default::default(), level: None, pos: [0; 3], party: &[], player: 0 };
     assert!(!all_pass(e, &p, &w));
     p.level = 16;
     assert!(all_pass(e, &p, &w));
@@ -1008,8 +1008,8 @@ fn evolution_data_and_moves() {
 #[cfg(test)]
 #[test]
 fn new_requirements_and_results() {
-    let w = World { level: None, pos: [0; 3], party: &[], player: 0 };
-    // Tyrogue: attack above defence → Hitmonlee.
+    let w = World { structures: Default::default(), level: None, pos: [0; 3], party: &[], player: 0 };
+    // Tyrogue: attack above defence â†’ Hitmonlee.
     let mut t = party::parse_properties("tyrogue level=20").unwrap();
     t.ivs = [0; 6];
     t.evs = [0, 252, 0, 0, 0, 0];
@@ -1059,7 +1059,6 @@ pub(crate) fn table_sizes(out: &mut Vec<(&'static str, usize)>) {
     out.push(("evolution::SHEDS", SHEDS.lock().map_or(0, |g| g.len())));
     out.push(("evolution::DONE_CACHE", DONE_CACHE.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
     out.push(("evolution::WALKERS", WALKERS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
-    out.push(("evolution::FALLEN", FALLEN.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
     out.push(("evolution::JOBS", JOBS.lock().map_or(0, |g| g.len())));
     out.push(("evolution::OUT_SECS", OUT_SECS.lock().map_or(0, |g| g.as_ref().map_or(0, |m| m.len()))));
 }

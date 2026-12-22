@@ -208,8 +208,8 @@ pub fn entry_knowledge(records: &Map<String, Value>, e: &Entry) -> u8 {
 
 // ---- server ----------------------------------------------------------------------------------------------------
 
-// shortcut: the records are one JSON string tag (Cobblemon's codec shape) in the player's data instead of
-// Cobblemon's own pokedex file; fine while only this mod reads them.
+// shortcut: JSON records are a byte array in the player's attachment rather than Cobblemon's standalone file.
+// Legacy NBT strings remain readable.
 static DEX: AttachmentType<Compound> = AttachmentType {
     namespace: "cobblemon",
     name: "pokedex",
@@ -257,15 +257,31 @@ pub(crate) fn values(records: &Map<String, Value>, dex_id: Option<&str>) -> Opti
 
 fn load(host: &mut dyn ServerHost, player: u128) -> Map<String, Value> {
     let c = DEX.get_existing(host, Holder::Player(player)).ok().flatten().unwrap_or_default();
-    let Some(Tag::String(s)) = c.get(&"pokedex".into()) else { return Map::new() };
-    let v: Value = serde_json::from_str(&s.to_string_lossy()).unwrap_or_default();
-    v["speciesRecords"].as_object().cloned().unwrap_or_default()
+    decode_records(&c)
+}
+
+fn decode_records(c: &Compound) -> Map<String, Value> {
+    let mut v: Value = match c.get(&"pokedex".into()) {
+        Some(Tag::ByteArray(bytes)) => serde_json::from_slice(bytes),
+        Some(Tag::String(s)) => serde_json::from_str(&s.to_string_lossy()), // legacy saves
+        _ => return Map::new(),
+    }.unwrap_or_default();
+    match v.get_mut("speciesRecords").map(Value::take) {
+        Some(Value::Object(records)) => records,
+        _ => Map::new(),
+    }
+}
+
+fn encode_records(player: u128, records: &Map<String, Value>) -> Compound {
+    let mut c = Compound::new();
+    let s = json!({ "uuid": uuid_string(player), "speciesRecords": records }).to_string();
+    // NBT strings have a u16 byte length. A completed national dex exceeds that limit.
+    c.insert("pokedex".into(), Tag::ByteArray(s.into_bytes()));
+    c
 }
 
 fn save(host: &mut dyn ServerHost, player: u128, records: &Map<String, Value>) {
-    let mut c = Compound::new();
-    let s = json!({ "uuid": uuid_string(player), "speciesRecords": records }).to_string();
-    c.insert("pokedex".into(), Tag::String(s.as_str().into()));
+    let c = encode_records(player, records);
     if let Err(e) = DEX.set(host, Holder::Player(player), c) {
         eprintln!("[cobblemon] pokedex not saved: {e:?}");
     }
@@ -553,6 +569,24 @@ fn red(s: String) -> Text {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn national_dex_survives_nbt_string_limit_and_reads_legacy_saves() {
+        let mut records = Map::new();
+        let entries = dex("national").unwrap();
+        grant(&mut records, &entries[0], |_| true);
+        let legacy = json!({ "uuid": uuid_string(1), "speciesRecords": records }).to_string();
+        let mut old = Compound::new();
+        old.insert("pokedex".into(), Tag::String(legacy.as_str().into()));
+        assert_eq!(decode_records(&old), records);
+
+        for e in entries {
+            grant(&mut records, e, |_| true);
+        }
+        let saved = encode_records(1, &records);
+        assert!(matches!(saved.get(&"pokedex".into()), Some(Tag::ByteArray(b)) if b.len() > u16::MAX as usize));
+        assert_eq!(decode_records(&saved), records);
+    }
 
     #[test]
     fn data_and_records() {

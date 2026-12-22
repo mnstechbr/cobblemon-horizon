@@ -80,7 +80,7 @@ pub(super) fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &
         CommandSource::Player { player, .. } => Some(player.clone()),
         _ => None,
     };
-    let need_player = || Done(Some(red(lit("A player must run this."))), true);
+    let need_player = || fail(lit("A player must run this."));
     let lits: Vec<&str> = cmd.literals.iter().map(String::as_str).collect();
     macro_rules! tryd {
         ($e:expr) => {
@@ -168,6 +168,7 @@ pub(super) fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &
         ["changescaleandsize", ..] => {
             let sp = tryd!(species_arg(&text("pokemon")));
             dev::set_size(&sp, dev::Size { scale: num("scale"), width: num("width"), height: num("height") });
+            dev::broadcast(host, &sp);
             Done(None, true)
         }
         ["changewalkspeed", ..] => {
@@ -179,6 +180,7 @@ pub(super) fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &
             let sp = tryd!(species_arg(&text("pokemon")));
             let i = match which { "standing" => 0, "flying" => 1, _ => 2 };
             dev::set_eye_height(&sp, i, num("height"));
+            dev::broadcast(host, &sp);
             Done(None, true)
         }
         ["transformmodelpart", ..] => {
@@ -193,7 +195,7 @@ pub(super) fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &
             let sp = kind_id.trim_start_matches("cobblemon:").to_string();
             let part = text("part");
             let (x, y, z) = (num("x"), num("y"), num("z"));
-            dev::transform_part(&sp, &part, &kind, [x, y, z]);
+            super::tools::send(host, me.uuid(), dev::OVERRIDES, &serde_json::json!([sp, part, kind, [x, y, z]]));
             let _ = me.tell(host, lit(format!("Changed {kind} of {part} to {x:?}, {y:?}, {z:?}")));
             Done(None, true)
         }

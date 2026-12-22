@@ -181,7 +181,15 @@ impl Npc {
     }
 }
 
-// shortcut: the state is one JSON string tag, like the party; fine while only this mod reads it.
+// Both NPC parties and persistent MoLang structs can exceed NBT's 65535-byte string limit.
+fn read_json_tag(tag: Option<&Tag>) -> Option<Value> {
+    match tag? {
+        Tag::ByteArray(bytes) => serde_json::from_slice(bytes).ok(),
+        Tag::String(s) => serde_json::from_str(&s.to_string_lossy()).ok(),
+        _ => None,
+    }
+}
+
 static STATE: AttachmentType<Compound> = AttachmentType {
     namespace: "cobblemon",
     name: "npc",
@@ -208,10 +216,7 @@ pub fn with<R>(host: &mut dyn ServerHost, entity: u32, f: impl FnOnce(&mut Npc) 
             return None;
         }
         let c = STATE.get_existing(host, Holder::Entity(entity)).ok().flatten();
-        let v = match c.as_ref().and_then(|c| c.get(&"d".into())) {
-            Some(Tag::String(s)) => serde_json::from_str(&s.to_string_lossy()).unwrap_or_default(),
-            _ => Value::Null,
-        };
+        let v = read_json_tag(c.as_ref().and_then(|c| c.get(&"d".into()))).unwrap_or_default();
         // A summoned `cobblemon:npc` (no state yet) is a level 1 cobblemon:standard, as NPCEntity's defaults.
         let fresh = v.is_null();
         npcs(|m| m.insert(entity, Npc::from_json(&v)));
@@ -226,7 +231,7 @@ pub fn with<R>(host: &mut dyn ServerHost, entity: u32, f: impl FnOnce(&mut Npc) 
 pub fn save(host: &mut dyn ServerHost, entity: u32) {
     let Some((d, aspects, class, hide)) = npcs(|m| m.get(&entity).map(|n| (n.to_json().to_string(), n.aspects(), n.class().clone(), n.hide_name))) else { return };
     let mut c = Compound::new();
-    c.insert("d".into(), Tag::String(d.as_str().into()));
+    c.insert("d".into(), Tag::ByteArray(d.into_bytes()));
     if let Err(e) = STATE.set(host, Holder::Entity(entity), c) {
         eprintln!("[cobblemon] npc not saved: {e:?}");
     }
@@ -823,10 +828,7 @@ fn player_data(host: &mut dyn ServerHost, player: u128) -> Struct {
     if let Some(s) = PLAYER_DATA.lock().unwrap().get_or_insert_with(HashMap::new).get(&player) {
         return s.clone();
     }
-    let saved = host.player(player).and_then(|p| p.persistent_data(&*host)).and_then(|c| match c.get(&DATA_KEY.into()) {
-        Some(Tag::String(s)) => serde_json::from_str::<Value>(&s.to_string_lossy()).ok(),
-        _ => None,
-    });
+    let saved = host.player(player).and_then(|p| p.persistent_data(&*host)).and_then(|c| read_json_tag(c.get(&DATA_KEY.into())));
     let s = struct_of(&saved.unwrap_or_default());
     PLAYER_DATA.lock().unwrap().get_or_insert_with(HashMap::new).insert(player, s.clone());
     s
@@ -836,7 +838,7 @@ fn save_player_data(host: &mut dyn ServerHost, player: u128) {
     let s = player_data(host, player);
     let Some(p) = host.player(player) else { return };
     let mut c = p.persistent_data(&*host).unwrap_or_default();
-    c.insert(DATA_KEY.into(), Tag::String(to_json(&Val::Struct(s)).to_string().as_str().into()));
+    c.insert(DATA_KEY.into(), Tag::ByteArray(to_json(&Val::Struct(s)).to_string().into_bytes()));
     if let Err(e) = p.set_persistent_data(host, c) {
         eprintln!("[cobblemon] player molang data not saved: {e:?}");
     }
@@ -1194,7 +1196,7 @@ impl Ctx<'_> {
                 Val::bool(true)
             }
             "party" => get(host, &|n| n.party.as_ref().map_or(ZERO, |p| Val::Arr(p.iter().map(|m| Val::Str(m.species.clone())).collect()))),
-            // shortcut: party structs, hitbox and render scale setters, player textures and battle themes are not
+            // shortcut: party structs, hitbox and render scale setters and player textures are not
             // ported; none of the bundled data calls them.
             _ => ZERO,
         };
@@ -1240,6 +1242,15 @@ fn find_block(host: &mut dyn ServerHost, e: u32, block: &str, range: f64) -> Val
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn npc_records_accept_legacy_and_large_json() {
+        let legacy = Tag::String(r#"{"level":12}"#.into());
+        assert_eq!(read_json_tag(Some(&legacy)).unwrap()["level"], 12);
+        let large = serde_json::json!({"text": "a".repeat(70000)});
+        assert_eq!(read_json_tag(Some(&Tag::ByteArray(large.to_string().into_bytes()))), Some(large));
+        assert!(read_json_tag(Some(&Tag::ByteArray(vec![0xff]))).is_none());
+    }
 
     #[test]
     fn xorwow_matches_kotlin() {

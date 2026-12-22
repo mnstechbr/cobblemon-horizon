@@ -1,6 +1,20 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "cobblemon:item/relic_coin_pouch"
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "cobblemon:case",
+        "model": {
+          "type": "minecraft:model",
+          "model": "cobblemon:item/relic_coin_pouch_case"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "cobblemon:item/relic_coin_pouch"
+    }
   }
 }

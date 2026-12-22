@@ -1,8 +1,20 @@
 {
   "values": [
-    "cobblemon:premonition",
-    "cobblemon:slumber",
-    "cobblemon:altar",
-    "cobblemon:nomad"
+    {
+      "id": "cobblemon:premonition",
+      "required": false
+    },
+    {
+      "id": "cobblemon:slumber",
+      "required": false
+    },
+    {
+      "id": "cobblemon:altar",
+      "required": false
+    },
+    {
+      "id": "cobblemon:nomad",
+      "required": false
+    }
   ]
 }

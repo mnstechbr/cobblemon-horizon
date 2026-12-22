@@ -14,10 +14,7 @@
   "parent": "cobblemon:catching/first_catch",
   "criteria": {
     "catch": {
-      "trigger": "cobblemon:catch_shiny_pokemon",
-      "conditions": {
-        "count": 1
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "sends_telemetry_event": false

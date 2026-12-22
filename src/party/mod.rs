@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use crate::battle::team::{BattleMon, MoveSlot};
 
 pub const PARTY_SIZE: usize = 6;
-/// S→C: the party as JSON (`client_view`) whenever it changes, and at login.
+/// Sâ†’C: the party as JSON (`client_view`) whenever it changes, and at login.
 pub const SYNC: &str = "cobblemon:party";
 /// Cobblemon config maxPokemonLevel.
 /// Cobblemon config maxPokemonLevel.
@@ -996,7 +996,39 @@ impl Pokemon {
     }
 }
 
-// shortcut: the party is one JSON string tag instead of Cobblemon's per-field NBT; fine while only this mod reads it.
+// shortcut: the party uses JSON rather than the original's per-field NBT. Use bytes for large records so
+// writing the NBT string's unsigned 16-bit length cannot silently clear a party.
+fn pokemon_record(json: String) -> Tag {
+    // One UTF-16 code unit can need three bytes in modified UTF-8.
+    if json.len() <= u16::MAX as usize / 3 || (json.is_ascii() && json.len() <= u16::MAX as usize) {
+        Tag::String(json.as_str().into())
+    } else {
+        Tag::ByteArray(json.into_bytes())
+    }
+}
+
+fn record_json(tag: &Tag) -> Option<std::borrow::Cow<'_, str>> {
+    match tag {
+        Tag::String(s) => Some(std::borrow::Cow::Owned(s.to_string_lossy())),
+        Tag::ByteArray(bytes) => std::str::from_utf8(bytes).ok().map(std::borrow::Cow::Borrowed),
+        _ => None,
+    }
+}
+
+#[test]
+fn long_party_and_entity_records_keep_their_contents() {
+    for n in [64, 65535, 65536, 120000] {
+        let text = "a".repeat(n);
+        let tag = pokemon_record(text.clone());
+        assert_eq!(matches!(tag, Tag::ByteArray(_)), n > 65535);
+        assert_eq!(record_json(&tag).as_deref(), Some(text.as_str()));
+    }
+    let text = "🦊".repeat(12000);
+    let tag = pokemon_record(text.clone());
+    assert!(matches!(tag, Tag::ByteArray(_)));
+    assert_eq!(record_json(&tag).as_deref(), Some(text.as_str()));
+}
+
 static PARTY: AttachmentType<Compound> = AttachmentType {
     namespace: "cobblemon",
     name: "party",
@@ -1014,7 +1046,7 @@ pub fn load(host: &mut dyn ServerHost, player: u128) -> Vec<Pokemon> {
 /// PartyStore.slots: six slots (more if a save holds more), None where the slot is empty.
 pub fn load_slots(host: &mut dyn ServerHost, player: u128) -> Vec<Option<Pokemon>> {
     let c = PARTY.get_existing(host, Holder::Player(player)).ok().flatten().unwrap_or_default();
-    let s = match c.get(&"party".into()) { Some(Tag::String(s)) => s.to_string_lossy(), _ => "[]".into() };
+    let s = c.get(&"party".into()).and_then(record_json).unwrap_or_else(|| "[]".into());
     parse_slots(&s)
 }
 
@@ -1078,17 +1110,28 @@ pub fn store(host: &mut dyn ServerHost, player: u128, party: &[Pokemon]) {
 
 /// Writes the slots as they are (moves into or out of a given party slot), without syncing.
 pub fn store_slots(host: &mut dyn ServerHost, player: u128, slots: &[Option<Pokemon>]) {
+    try_store_slots(host, player, slots);
+}
+
+pub(crate) fn try_store_slots(host: &mut dyn ServerHost, player: u128, slots: &[Option<Pokemon>]) -> bool {
     let mut c = Compound::new();
     let s = Value::Array(slots.iter().map(|p| p.as_ref().map_or(Value::Null, Pokemon::to_json)).collect()).to_string();
-    c.insert("party".into(), Tag::String(s.as_str().into()));
+    c.insert("party".into(), pokemon_record(s));
     if let Err(e) = PARTY.set(host, Holder::Player(player), c) {
         eprintln!("[cobblemon] party not saved: {e:?}");
+        return false;
     }
+    true
 }
 
 /// [save] for a slot layout.
 pub fn save_slots(host: &mut dyn ServerHost, player: u128, slots: &[Option<Pokemon>]) {
-    store_slots(host, player, slots);
+    if try_store_slots(host, player, slots) {
+        notify_slots_saved(host, player, slots);
+    }
+}
+
+pub(crate) fn notify_slots_saved(host: &mut dyn ServerHost, player: u128, slots: &[Option<Pokemon>]) {
     let party: Vec<Pokemon> = slots.iter().flatten().cloned().collect();
     crate::advancements::party_saved(host, player, &party);
     sync(host, player, &party);
@@ -1123,13 +1166,13 @@ static WILD: AttachmentType<Compound> = AttachmentType {
 
 pub fn entity_load(host: &mut dyn ServerHost, entity: u32) -> Option<Pokemon> {
     let c = WILD.get_existing(host, Holder::Entity(entity)).ok().flatten()?;
-    let Some(Tag::String(s)) = c.get(&"pokemon".into()) else { return None };
-    Pokemon::from_json(&serde_json::from_str(&s.to_string_lossy()).ok()?)
+    let s = record_json(c.get(&"pokemon".into())?)?;
+    Pokemon::from_json(&serde_json::from_str(&s).ok()?)
 }
 
 pub fn entity_save(host: &mut dyn ServerHost, entity: u32, p: &Pokemon) {
     let mut c = Compound::new();
-    c.insert("pokemon".into(), Tag::String(p.to_json().to_string().as_str().into()));
+    c.insert("pokemon".into(), pokemon_record(p.to_json().to_string()));
     if let Err(e) = WILD.set(host, Holder::Entity(entity), c) {
         eprintln!("[cobblemon] entity pokemon not saved: {e:?}");
     }
@@ -1176,7 +1219,7 @@ pub fn uuid_string(u: u128) -> String {
     format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
 }
 
-/// C→S summary actions: `nick <uuid> <name>` (SetNicknamePacket, empty name clears it), `mark <uuid> <id>`
+/// Câ†’S summary actions: `nick <uuid> <name>` (SetNicknamePacket, empty name clears it), `mark <uuid> <id>`
 /// (SetActiveMarkPacket, no id clears it) and `markings <uuid> <0-2>,...x6` (SetMarkingsPacket).
 pub const ACTION: &str = "cobblemon:party_action";
 static ACTIONS: std::sync::Mutex<Vec<(u128, String)>> = std::sync::Mutex::new(vec![]);

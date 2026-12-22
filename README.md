@@ -3,17 +3,27 @@
 Port nativo em Rust do [Cobblemon](https://cobblemon.com) 1.8.4 para o [Horizon](https://playhorizon.dev), feito por **Jean Vitor** e **MNS Tech**.
 O Cobblemon original é do **The Cobblemon Team**.
 
+## Compatibilidade / Compatibility
+
+| Cobblemon | Horizon Nightly | Game | Download |
+| --- | --- | --- | --- |
+| 1.8.4 | 2026-12-20 (`c666da0`) | 26.3 | [1.8.4-horizon.20261220](https://github.com/mnstechbr/cobblemon-horizon/releases/tag/v1.8.4-horizon.20261220) |
+| 1.8.4 | 2026-12-13 (`7ec3f5b`) | 26.3 | [1.8.4-horizon.20261213](https://github.com/mnstechbr/cobblemon-horizon/releases/tag/v1.8.4-horizon.20261213) |
+
+No launcher, instale a versão da sua Nightly em **Mods** e escolha **Build**. A compilação pode levar alguns minutos. Faça uma cópia do mundo antes de atualizar. Os barcos do Cobblemon estão indisponíveis e alguns shaders limitam a iluminação dos Pokémon.
+
+Install the version matching your Nightly under **Mods** and choose **Build**. Compilation can take several minutes. Back up your world before upgrading. Custom Cobblemon boats are unavailable and some shaders limit Pokémon lighting.
+
 ## Como reportar um bug
 
 O jeito mais fácil é pelo próprio jogo: aperte **Esc** e clique em **Reportar bug** no canto de baixo do menu.
-O mod envia o log do jogo e abre esta página com tudo preenchido. Você só precisa de uma conta no GitHub.
+Só ao confirmar o envio o mod envia o log para mclo.gs e abre a página de relato no GitHub. Você só precisa de uma conta no GitHub.
 
 Também dá para abrir uma issue direto aqui: **Issues → New issue**.
 
 ## How to report a bug
 
-In game, press **Esc** and click **Report a bug** in the bottom-left corner. The mod uploads the game log and opens
-this page prefilled. You only need a GitHub account. You can also open an issue here directly.
+In game, press **Esc** and click **Report a bug** in the bottom-left corner. Only when you press **Send** does the mod upload the log to mclo.gs and open the GitHub issue page. You only need a GitHub account. You can also open an issue here directly.
 
 ## Código / Source
 

@@ -78,8 +78,40 @@ pub(crate) fn register(r: &mut dyn Registrar) {
     flowers::register(r);
 }
 
-/// Server tick: the berry bushes' queued random ticks and bone meals.
+/// LevelWriteHost cannot emit game events. Preserve the state immediately after growth.
+static GROWTH: std::sync::Mutex<Vec<(String, [i32; 3], BlockState)>> = std::sync::Mutex::new(Vec::new());
+
+/// Sky attenuation at the latest server tick. LevelWriteHost only exposes raw_brightness.
+static DARKEN: std::sync::Mutex<Vec<(String, i32)>> = std::sync::Mutex::new(Vec::new());
+
+fn sky_darken(values: &[(String, i32)], dim: &str) -> i32 {
+    values.iter().find(|(id, _)| id == dim).map_or(0, |(_, dark)| *dark)
+}
+
+#[test]
+fn root_light_uses_only_its_dimensions_sky() {
+    let values = [("a".to_string(), 11), ("b".to_string(), 2)];
+    assert_eq!(sky_darken(&values, "b"), 2);
+    assert_eq!(sky_darken(&values, "a"), 11);
+    assert_eq!(sky_darken(&values, "missing"), 0);
+}
+
 pub(crate) fn tick(host: &mut dyn ServerHost) {
+    let mut values = std::mem::take(&mut *DARKEN.lock().unwrap());
+    values.clear();
+    for level in host.levels().list_levels() {
+        if let (Some(id), Some(dark)) = (level.dimension().id(&*host), level.get_sky_darken(&*host)) {
+            values.push((id, dark));
+        }
+    }
+    *DARKEN.lock().unwrap() = values;
+    let changes = std::mem::take(&mut *GROWTH.lock().unwrap());
+    for (dim, pos, state) in changes {
+        if let Some(level) = host.level(&dim) {
+            let ctx = GameEventContext { source_entity: None, affected_state: Some(state) };
+            let _ = level.game_event(host, "minecraft:block_change", pos.map(|v| v as f64 + 0.5), ctx);
+        }
+    }
     berry::tick(host);
 }
 
@@ -159,11 +191,15 @@ impl BlockPart for PlantPart {
             Kind::Crop { one_in, light, .. } => {
                 (!light || level.raw_brightness(pos, 0) >= 9) && roll(level, one_in)
             }
-            // shortcut: engine-blocked: no BLOCK_CHANGE game event on growth: LevelWriteHost (random_tick's host) has no game_event; upgrade when it does.
             Kind::NutBush => level.raw_brightness([pos[0], pos[1] + 1, pos[2]], 0) >= 9 && roll(level, 8),
         };
         if grows {
             set_age(level, pos, age + 1);
+            if matches!(kind, Kind::NutBush) {
+                if let Some(next) = level.block_state(pos).filter(|s| s.block() == ev.state.block() && self::age(level, *s) == Some(age + 1)) {
+                    GROWTH.lock().unwrap().push((ev.dimension.key().id().to_owned(), pos, next));
+                }
+            }
         }
         Flow::Cancel
     }
@@ -219,10 +255,10 @@ impl BlockPart for PlantPart {
     }
 
     /// NutBushBlock.entityInside: living things other than foxes and bees get stuck (0.8, 0.75, 0.8).
-    /// shortcut: engine-blocked: items and other non-living entities are slowed too: entity_inside's LevelRandomHost can't tell a
-    /// living entity; upgrade when the event or host does.
-    fn entity_inside(&self, _: &mut dyn LevelRandomHost, ev: &mut mod_api::EntityInsideEvent<'_>) {
-        if !matches!(kind_of(ev.state), Some(Kind::NutBush)) || matches!(ev.kind, "minecraft:fox" | "minecraft:bee") {
+    fn entity_inside(&self, host: &mut dyn LevelRandomHost, ev: &mut mod_api::EntityInsideEvent<'_>) {
+        if !matches!(kind_of(ev.state), Some(Kind::NutBush))
+            || !bush_slows(ev.kind, host.swept_entity().is_some_and(|entity| entity.living))
+        {
             return;
         }
         ev.run_before(mod_api::InsideEffect::Freeze, mod_api::EntityWrite::StuckIn([0.8, 0.75, 0.8]));
@@ -410,47 +446,10 @@ mod tests {
 
 // ---- MedicinalLeekItem ------------------------------------------------------------------------------------------
 
-/// The cell a water-source ray first enters in front of the block ray's hit (ClipContext.Fluid.SOURCE_ONLY: a source
-/// cell counts up to its surface, 8/9, or full height under more water), with the face entered.
+/// MedicinalLeekItem.use calls getPlayerPOVHitResult with ClipContext.Fluid.SOURCE_ONLY.
 fn source_hit(host: &dyn mod_api::Host, level: mod_api::LevelRef, eye: [f64; 3], dir: [f64; 3], reach: f64) -> Option<([i32; 3], [i32; 3])> {
     let end: [f64; 3] = std::array::from_fn(|i| eye[i] + dir[i] * reach);
-    let block = level.clip(host, eye, end, mod_api::ClipBlock::Outline, mod_api::ClipFluid::None)?;
-    let limit = if block.miss { reach } else { block.location.iter().zip(eye).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt() };
-    let water = host.block_state_id("minecraft:water").and_then(|w| host.state_fluid_state(w)).map(|f| f.fluid);
-    let source = |c: [i32; 3]| level.fluid_state(host, c).filter(|f| f.source && Some(f.fluid) == water);
-    let at = |t: f64| -> [f64; 3] { std::array::from_fn(|i| eye[i] + dir[i] * t) };
-    let wet = |t: f64| {
-        let p = at(t);
-        let c = p.map(|v| v.floor() as i32);
-        source(c).is_some_and(|_| {
-            let full = source([c[0], c[1] + 1, c[2]]).is_some();
-            p[1] - c[1] as f64 <= if full { 1.0 } else { 8.0 / 9.0 }
-        })
-    };
-    let (mut t, step) = (0.0, 0.05);
-    while t < limit {
-        let next = (t + step).min(limit);
-        if wet(next) {
-            let (mut lo, mut hi) = (t, next);
-            for _ in 0..12 {
-                let mid = (lo + hi) / 2.0;
-                if wet(mid) { hi = mid } else { lo = mid }
-            }
-            let (a, b) = (at(lo), at(hi));
-            let cell = b.map(|v| v.floor() as i32);
-            // The face entered: the axis whose cell changed, toward where the ray came from (the surface: up).
-            let mut face = [0, 1, 0];
-            for i in 0..3 {
-                let (ca, cb) = (a[i].floor() as i32, cell[i]);
-                if ca != cb {
-                    face = [0; 3];
-                    face[i] = ca - cb;
-                }
-            }
-            return Some((cell, face));
-        }
-        t = next;
-    }
+    let block = level.clip(host, eye, end, mod_api::ClipBlock::Outline, mod_api::ClipFluid::SourceOnly)?;
     let face = match block.face {
         mod_api::BlockFace::Down => [0, -1, 0],
         mod_api::BlockFace::Up => [0, 1, 0],
@@ -527,4 +526,21 @@ pub(crate) fn right_click_item(side: mod_api::HostSide, ev: &mut mod_api::RightC
     }
     *ev.cancellation_result = InteractionResult::Success;
     Flow::Cancel
+}
+
+fn bush_slows(kind: &str, living: bool) -> bool {
+    living && !matches!(kind, "minecraft:fox" | "minecraft:bee")
+}
+
+#[test]
+fn nut_bush_uses_living_flag_before_applying_drag() {
+    for kind in ["minecraft:player", "minecraft:cow", "cobblemon:wooloo", "other:creature"] {
+        assert!(bush_slows(kind, true));
+    }
+    for kind in ["minecraft:fox", "minecraft:bee"] {
+        assert!(!bush_slows(kind, true));
+    }
+    for kind in ["minecraft:item", "minecraft:arrow", "other:projectile"] {
+        assert!(!bush_slows(kind, false));
+    }
 }

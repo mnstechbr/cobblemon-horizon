@@ -13,11 +13,7 @@
   "parent": "cobblemon:catching/first_evolution",
   "criteria": {
     "evolve_shedinja": {
-      "trigger": "cobblemon:pokemon_evolved",
-      "conditions": {
-        "species": "cobblemon:nincada",
-        "evolution": "cobblemon:shedinja"
-      }
+      "trigger": "minecraft:impossible"
     }
   }
 }

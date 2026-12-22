@@ -3,6 +3,7 @@
 //! 300 ms from focus, the "_" / bar caret and the selection highlight. Positions count chars.
 use std::time::Instant;
 
+use mod_api::client::widgets::{TextField, Widgets};
 use mod_api::{ClientHost, DrawContext, GuiDraw, Text};
 
 /// EditBox's default text colour and the caret bar's colour (-3092272).
@@ -223,10 +224,19 @@ impl EditBox {
         self.move_to(w, fit(w, &shown, dx.floor(), false) + self.display, shift);
     }
 
-    /// EditBox.renderWidget unbordered at (x, y): the shown text, the caret ("_" at the end, a bar inside or when
-    /// full) and the selection.
-    /// shortcut: engine-blocked: the selection is a blue fill under the text, not guiTextHighlight's colour inversion (GuiDraw has
-    /// no logic-op fill); upgrade when it does.
+    // Widgets builds the native TextFieldView, including the game's invert/additive
+    // selection pass. Keep our input, horizontal scroll and caret blink timing.
+    fn selection_view(&self, x: f32, y: f32, visible_tail: String) -> TextField {
+        let mut field = TextField::new([x, y, self.width, 11.0], self.max.saturating_sub(self.display));
+        field.bordered = false;
+        field.text_color = COLOR;
+        field.edit.value = visible_tail;
+        field.edit.cursor = self.cursor.saturating_sub(self.display);
+        field.edit.highlight = self.highlight.saturating_sub(self.display);
+        field
+    }
+
+    /// EditBox.renderWidget unbordered at (x, y).
     pub fn draw(&mut self, host: &dyn ClientHost, d: &mut dyn DrawContext, x: f32, y: f32, focused: bool) {
         let w = measure(host);
         if std::mem::take(&mut self.fresh) {
@@ -252,11 +262,11 @@ impl EditBox {
         let mut ops = vec![];
         let o = (self.highlight as i64 - self.display as i64).clamp(0, n_shown as i64) as usize;
         if focused && o as i64 != j {
-            let q = l + w(&shown.chars().take(o).collect::<String>()) as i32 - 1;
-            let (x0, x1) = (p.min(q).min(l + self.width as i32), p.max(q).min(l + self.width as i32));
-            ops.push(GuiDraw::Fill { x0, y0: m - 1, x1, y1: m + 10, color: 0xFF0000FF });
-        }
-        if !shown.is_empty() {
+            let mut widgets = Widgets::new();
+            widgets.add_text_field(self.selection_view(l as f32, m as f32, all));
+            // Leave the drawing-only widget unfocused: our own caret is drawn below.
+            let _ = widgets.draw(d, host, [x, y]);
+        } else if !shown.is_empty() {
             ops.push(GuiDraw::Text { text: Text::literal(head.clone()), x: l, y: m, color: COLOR, shadow: true });
             if in_view && (j as usize) < n_shown {
                 ops.push(GuiDraw::Text { text: Text::literal(shown.chars().skip(j as usize).collect::<String>()), x: n, y: m, color: COLOR, shadow: true });
@@ -299,4 +309,18 @@ fn edit_box_rules() {
     num.click(&w, 7.0, false);
     assert_eq!(num.cursor, 1);
     assert!(number_ok("-") && number_ok("") && !number_ok("1a"));
+}
+
+#[test]
+fn native_selection_tracks_scrolled_character_offsets() {
+    let mut b = EditBox::new("Açúcar", 12, false, 20.0);
+    b.display = 2;
+    b.cursor = 5;
+    b.highlight = 1;
+    let field = b.selection_view(3.0, 4.0, b.sub(b.display, b.len()));
+    assert_eq!(field.edit.value, "úcar");
+    assert_eq!((field.edit.cursor, field.edit.highlight), (3, 0));
+    assert_eq!(field.edit.max_length, 10);
+    assert!(!field.bordered);
+    assert_eq!(field.rect, [3.0, 4.0, 20.0, 11.0]);
 }

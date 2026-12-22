@@ -123,11 +123,30 @@ fn eject(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], facing: &str
     let _ = level.spawn_item_with_motion(host, at[0], at[1], at[2], stack, [d[0] as f64 * 0.15, 0.05, d[2] as f64 * 0.15], 0);
 }
 
-/// Containers.dropItemStack.
-/// shortcut: engine-blocked: one item entity with spawn_item's own random motion, not dropItemStack's handfuls and spread; upgrade
-/// when the engine exposes Containers.dropItemStack.
+/// Containers.dropItemStack uses one origin per stack, then independent motion per handful.
 fn drop_at(host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3], stack: ItemStack) {
-    let _ = level.spawn_item(host, at[0], at[1], at[2], stack, 10);
+    let unit = || party::rand(1 << 24) as f64 / (1 << 24) as f64;
+    let point = drop_point(at, [unit(), unit(), unit()]);
+    let scatter = || (unit() - unit()) * 0.11485000171139836;
+    let mut rest = Some(stack);
+    while let Some(items) = rest {
+        let split = items.split(10 + party::rand(21));
+        let Some(portion) = split.taken else { break };
+        let motion = [scatter(), 0.2 + scatter(), scatter()];
+        let _ = level.spawn_item_with_motion(host, point[0], point[1], point[2], portion, motion, 10);
+        rest = split.remainder;
+    }
+}
+
+fn drop_point(at: [f64; 3], random: [f64; 3]) -> [f64; 3] {
+    // Item entities are 0.25 blocks wide and positioned at their bottom centre.
+    std::array::from_fn(|i| at[i] + random[i] * 0.75 + if i == 1 { 0.0 } else { 0.125 })
+}
+
+#[test]
+fn drop_origin_accounts_for_item_width() {
+    assert_eq!(drop_point([-2.0, 5.0, 7.0], [0.0; 3]), [-1.875, 5.0, 7.125]);
+    assert_eq!(drop_point([0.0; 3], [0.5; 3]), [0.5, 0.375, 0.5]);
 }
 
 /// dropDisk.
@@ -382,25 +401,9 @@ fn safe_spawn(origin: [i32; 3], fwd: [i32; 3], blocked: impl Fn([i32; 3]) -> boo
 }
 
 /// collidesWithSuffocatingBlock of a `size` (width, height) box standing at the middle of `p`'s floor.
-/// shortcut: engine-blocked: a suffocating block is taken as a redstone conductor (both are a full collision cube by default, glass
-/// and leaves neither); use BlockState.isSuffocating when the engine exposes it.
 fn suffocates(host: &dyn ServerHost, level: LevelRef, p: [i32; 3], [w, h]: [f64; 2]) -> bool {
     let b = [p[0] as f64 + 0.5 - w / 2.0, p[1] as f64, p[2] as f64 + 0.5 - w / 2.0, p[0] as f64 + 0.5 + w / 2.0, p[1] as f64 + h, p[2] as f64 + 0.5 + w / 2.0];
-    let cells = |lo: f64, hi: f64| lo.floor() as i32..=(hi - 1e-7).floor() as i32;
-    for x in cells(b[0], b[3]) {
-        for y in cells(b[1], b[4]) {
-            for z in cells(b[2], b[5]) {
-                if level.is_redstone_conductor(host, [x, y, z]) != Some(true) {
-                    continue;
-                }
-                let cell = [b[0].max(x as f64), b[1].max(y as f64), b[2].max(z as f64), b[3].min(x as f64 + 1.0), b[4].min(y as f64 + 1.0), b[5].min(z as f64 + 1.0)];
-                if level.has_collisions(host, cell) == Some(true) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+    crate::pasture::collides(host, level, b)
 }
 
 struct Monitor;

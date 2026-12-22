@@ -36,6 +36,12 @@ static TOUCHED: Mutex<Option<HashSet<(String, [i32; 3])>>> = Mutex::new(None);
 /// The game time of a glowing lucibell's next checkInside (its scheduled tick), by (dimension, lower pos).
 static RECHECKS: Mutex<Option<HashMap<(String, [i32; 3]), i64>>> = Mutex::new(None);
 
+/// Coordinates and game times are world-local even when two saves use the same dimension ID.
+pub(crate) fn stop() {
+    *TOUCHED.lock().unwrap() = None;
+    *RECHECKS.lock().unwrap() = None;
+}
+
 pub(super) fn register(r: &mut dyn Registrar) {
     for (seed, _) in SEEDS {
         let k = r.block_key(seed);
@@ -133,8 +139,7 @@ struct Seed;
 impl BlockPart for Seed {
     /// playerWillDestroy: in creative, preventDropFromBottomPart (an upper half takes its lower half along, no
     /// drops; the block holds no fluid, so air); outside creative the drops are the loot table's, as dropResources.
-    /// shortcut: engine-blocked: no level event 2001 (break particles) for the lower half: LevelRef::level_event
-    /// needs vanilla's numeric Block.getId(state) and no host call gives it.
+    /// The effect needs the old state of the lower half even though it is sent after the replacement.
     fn on_destroyed_by_player(&self, host: &mut dyn ServerHost, ev: &mut OnDestroyedByPlayerEvent<'_>) -> Option<bool> {
         let player = host.player(ev.player)?;
         if player.is_creative(&*host) != Some(true) {
@@ -150,7 +155,10 @@ impl BlockPart for Seed {
         if lower.block() == ev.state.block() && lower.property(&meta, "half").ok().flatten() == Some("lower") {
             drop(meta);
             let air = host.block_state_id("minecraft:air")?;
-            let _ = level.set_block(host, below, air, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS | BlockUpdateFlags::SUPPRESS_DROPS);
+            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS | BlockUpdateFlags::SUPPRESS_DROPS;
+            if level.set_block(host, below, air, flags).unwrap_or(false) {
+                let _ = level.block_break_effect(host, below, lower);
+            }
         }
         None
     }
@@ -243,6 +251,22 @@ fn check_inside(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32
     }
 }
 
+// Only lower halves drain TOUCHED. Never queue a second key for a non-ticking cell.
+fn lucibell_base(pos: [i32; 3], half: Option<&str>) -> Option<[i32; 3]> {
+    match half {
+        Some("upper") => Some(add(pos, [0, -1, 0])),
+        Some("lower") => Some(pos),
+        _ => None,
+    }
+}
+
+#[test]
+fn lucibell_queues_one_lower_cell() {
+    assert_eq!(lucibell_base([3, 5, 7], Some("upper")), Some([3, 4, 7]));
+    assert_eq!(lucibell_base([3, 4, 7], Some("lower")), Some([3, 4, 7]));
+    assert_eq!(lucibell_base([3, 5, 7], None), None);
+}
+
 struct Plant;
 
 #[mod_api::horizon_part]
@@ -251,15 +275,32 @@ impl BlockPart for Plant {
         Some(false)
     }
 
+    fn on_block_state_change(&self, side: LevelSide, ev: &mut mod_api::OnBlockStateChangeEvent) {
+        let LevelSide::Server(level) = side else { return };
+        if ev.predicted || ev.old.block() == ev.new.block() || level.state_block(ev.old) != Some(LUCIBELL) {
+            return;
+        }
+        if level.state_property(ev.old, "half") == Some("lower") {
+            let key = (ev.dimension.key().id().to_string(), xyz(ev.pos));
+            if let Some(set) = TOUCHED.lock().unwrap().as_mut() {
+                set.remove(&key);
+            }
+            if let Some(map) = RECHECKS.lock().unwrap().as_mut() {
+                map.remove(&key);
+            }
+        }
+    }
+
     /// entityInside: an unlit lucibell (either half) asks its lower half to checkInside.
     /// shortcut: engine-blocked: the check runs at the lower half's next block entity tick, a tick later than
     /// upstream: entity_inside gets a LevelRandomHost, which cannot write a neighbouring block.
-    fn entity_inside(&self, _: &mut dyn mod_api::LevelRandomHost, ev: &mut EntityInsideEvent<'_>) {
-        let pos = xyz(ev.pos);
-        let mut set = TOUCHED.lock().unwrap();
-        let set = set.get_or_insert_with(HashSet::new);
-        set.insert((ev.dimension.to_owned(), pos));
-        set.insert((ev.dimension.to_owned(), add(pos, [0, -1, 0])));
+    fn entity_inside(&self, level: &mut dyn mod_api::LevelRandomHost, ev: &mut EntityInsideEvent<'_>) {
+        if level.is_client_side() || level.state_block(ev.state) != Some(LUCIBELL)
+            || level.state_property(ev.state, "glowing") == Some("true") {
+            return;
+        }
+        let Some(pos) = lucibell_base(xyz(ev.pos), level.state_property(ev.state, "half")) else { return };
+        TOUCHED.lock().unwrap().get_or_insert_with(HashSet::new).insert((ev.dimension.to_owned(), pos));
     }
 }
 
@@ -297,8 +338,9 @@ impl BlockEntityPart for Plant {
         let key = (dim.clone(), pos);
         let touched = TOUCHED.lock().unwrap().as_mut().is_some_and(|s| s.remove(&key));
         let now = level.game_time(&*host).unwrap_or(0);
-        let due = RECHECKS.lock().unwrap().as_ref().and_then(|m| m.get(&key).copied()).is_some_and(|t| now >= t);
         let lit = super::prop_of(&text, "glowing").as_deref() == Some("true");
+        // The block state survives a restart, the in-memory timer does not.
+        let due = RECHECKS.lock().unwrap().as_ref().and_then(|m| m.get(&key).copied()).map_or(lit, |t| now >= t);
         if (touched && !lit) || due {
             check_inside(host, level, &dim, pos);
         }
@@ -355,16 +397,14 @@ impl BlockEntityPart for Mistleaf {
     }
 
     /// serverTick: each half sets its own GLOWING (UPDATE_ALL).
-    /// shortcut: engine-blocked: every level reads the Overworld clock (LevelRef::day_time), so a mistleaf in the Nether or the End
-    /// glows by the Overworld's night where upstream reads that level's own (fixed) time; upgrade when a level's own
-    /// day time is readable.
+    /// Levels without their own clock have no local moon cycle.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, ev: &mut BlockEntityTickEvent<'_>) {
         let pos = ev.pos;
         let Some((level, changed)) = be_level(&*host, &mut ev.entity.nbt, pos, &[MISTLEAF]) else { return };
         if !changed {
             *ev.reply = BlockEntityTickReply::Unchanged;
         }
-        let glow = mistleaf_glow(level.day_time(&*host).unwrap_or(0));
+        let glow = level.clock_time(&*host).map_or(0, mistleaf_glow);
         set_glowing(host, level, pos, &glow.to_string(), BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS);
     }
 }

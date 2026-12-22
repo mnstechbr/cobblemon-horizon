@@ -207,7 +207,7 @@ pub fn input_key(host: &mut dyn ClientHost, ev: &mut InputKeyEvent<'_>) {
     }
 }
 
-fn key_name(host: &dyn ClientHost) -> Text {
+pub(crate) fn key_name(host: &dyn ClientHost) -> Text {
     let k = host.mod_key(MOD, KEY).map_or("key.keyboard.r".into(), |(k, _)| k);
     // Letter and digit keys have no lang entry; vanilla shows their glfw name, the uppercase character.
     match k.strip_prefix("key.keyboard.") {

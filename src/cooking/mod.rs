@@ -403,6 +403,20 @@ pub struct Cooked {
 }
 
 const KEY: &str = "cobblemon_cooking";
+pub(crate) const CRAFTED: &str = "cobblemon:crafted";
+
+pub(crate) fn crafted(patch: &Compound) -> bool {
+    match patch.get(&CRAFTED.into()) {
+        Some(Tag::Byte(mark)) => *mark != 0,
+        Some(_) => false,
+        None => {
+            // Old stacks had no marker. Only a pot result with flavour was marked in Java.
+            if patch.contains_key(&"cobblemon:flavour".into()) { return false; }
+            matches!(patch.get(&"minecraft:custom_data".into()), Some(Tag::Compound(old)) if old.contains_key(&KEY.into()))
+                && Cooked::read_patch(patch).is_some_and(|c| c.flavours.is_some())
+        }
+    }
+}
 
 impl Cooked {
     pub fn is_empty(&self) -> bool {
@@ -464,11 +478,15 @@ impl Cooked {
         }
     }
 
-    /// The stack's data, from `minecraft:custom_data` (`{"cobblemon_cooking": "<json>"}`).
-    /// shortcut: engine-blocked: one custom_data string, not Cobblemon's own component types (`cobblemon:flavour`...): component
-    /// types can be registered (Hooks::component_types) but a stack can't read or write a typed value yet; upgrade when it can.
     pub fn of(stack: &ItemStack) -> Option<Cooked> {
-        let nbt = stack.components()?.as_nbt();
+        Self::read_patch(stack.components()?.as_nbt())
+    }
+
+    fn read_patch(nbt: &Compound) -> Option<Cooked> {
+        if COMPONENTS.iter().any(|key| nbt.contains_key(&(*key).into())) {
+            return Some(read_cooking_components(nbt));
+        }
+        // Preserve stacks saved by the earlier port.
         let Some(Tag::Compound(custom)) = nbt.get(&"minecraft:custom_data".into()) else { return None };
         let Some(Tag::String(s)) = custom.get(&KEY.into()) else { return None };
         let v: Value = serde_json::from_str(&s.to_string_lossy()).ok()?;
@@ -481,12 +499,7 @@ impl Cooked {
         if self.is_empty() && name.is_none() {
             return;
         }
-        let mut patch = Compound::new();
-        if !self.is_empty() {
-            let mut custom = Compound::new();
-            custom.insert(KEY.into(), Tag::String(self.to_json().to_string().as_str().into()));
-            patch.insert("minecraft:custom_data".into(), Tag::Compound(custom));
-        }
+        let mut patch = cooking_components(self);
         if let Some(n) = name {
             patch.insert("minecraft:item_name".into(), text_tag(&n));
         }
@@ -494,6 +507,137 @@ impl Cooked {
             eprintln!("[cobblemon] cooking data not written: {e:?}");
         }
     }
+}
+
+// CobblemonItemComponents codecs, independent of the JSON used for internal saves.
+pub(crate) const COMPONENTS: [&str; 7] = [
+    "cobblemon:flavour", "cobblemon:food_colour", "cobblemon:bait_effects",
+    "cobblemon:ingredient", "cobblemon:food", "cobblemon:ride_boosts", "cobblemon:mob_effects",
+];
+
+fn field(name: &str, tag: Tag) -> Tag {
+    let mut c = Compound::new();
+    c.insert(name.into(), tag);
+    Tag::Compound(c)
+}
+
+fn cooking_components(c: &Cooked) -> Compound {
+    let [flavour, colour, bait, ingredient, food, ride, effects] = COMPONENTS;
+    let mut patch = Compound::new();
+    if let Some(values) = c.flavours {
+        let mut map = Compound::new();
+        for (key, value) in FLAVOURS.into_iter().zip(values) {
+            map.insert(key.into(), Tag::Int(value));
+        }
+        patch.insert(flavour.into(), field("flavours", Tag::Compound(map)));
+    }
+    for (key, values) in [(colour, &c.colours), (bait, &c.bait), (ingredient, &c.ingredients)] {
+        if !values.is_empty() {
+            patch.insert(key.into(), Tag::List(values.iter().map(|v| Tag::String(v.as_str().into())).collect()));
+        }
+    }
+    if let Some((h, s)) = c.food {
+        let mut value = Compound::new();
+        value.insert("hunger".into(), Tag::Int(h));
+        value.insert("saturation".into(), Tag::Float(s.to_bits()));
+        patch.insert(food.into(), Tag::Compound(value));
+    }
+    if !c.ride.is_empty() {
+        let mut boosts = Compound::new();
+        for (key, value) in &c.ride {
+            boosts.insert(key.as_str().into(), Tag::Int(*value));
+        }
+        patch.insert(ride.into(), field("boosts", Tag::Compound(boosts)));
+    }
+    if !c.effects.is_empty() {
+        let values = c.effects.iter().map(|e| {
+            let mut value = Compound::new();
+            value.insert("id".into(), Tag::String(e.id.as_str().into()));
+            value.insert("duration".into(), Tag::Int(e.duration));
+            value.insert("amplifier".into(), Tag::Int(e.amplifier));
+            value.insert("ambient".into(), Tag::Byte(e.ambient as i8));
+            value.insert("show_particles".into(), Tag::Byte(e.visible as i8));
+            value.insert("show_icon".into(), Tag::Byte(e.icon as i8));
+            Tag::Compound(value)
+        }).collect();
+        patch.insert(effects.into(), field("mob_effects", Tag::List(values)));
+    }
+    patch
+}
+
+fn read_cooking_components(patch: &Compound) -> Cooked {
+    fn object<'a>(c: &'a Compound, key: &str) -> Option<&'a Compound> {
+        match c.get(&key.into()) { Some(Tag::Compound(v)) => Some(v), _ => None }
+    }
+    fn number(c: &Compound, key: &str) -> Option<i32> {
+        match c.get(&key.into()) { Some(Tag::Int(n)) => Some(*n), Some(Tag::Byte(n)) => Some(*n as i32), _ => None }
+    }
+    let [flavour, colour, bait, ingredient, food, ride, effects] = COMPONENTS;
+    let mut c = Cooked::default();
+    if let Some(map) = object(patch, flavour).and_then(|v| object(v, "flavours")) {
+        c.flavours = Some(FLAVOURS.map(|key| number(map, key).unwrap_or(0)));
+    }
+    for (key, values) in [(colour, &mut c.colours), (bait, &mut c.bait), (ingredient, &mut c.ingredients)] {
+        if let Some(Tag::List(list)) = patch.get(&key.into()) {
+            for t in list.iter() {
+                if let Tag::String(v) = t { values.push(v.to_string_lossy().to_string()); }
+            }
+        }
+    }
+    if let Some(value) = object(patch, food) {
+        if let (Some(h), Some(Tag::Float(s))) = (number(value, "hunger"), value.get(&"saturation".into())) {
+            c.food = Some((h, f32::from_bits(*s)));
+        }
+    }
+    if let Some(map) = object(patch, ride).and_then(|v| object(v, "boosts")) {
+        for (key, _) in RIDING_STATS {
+            if let Some(value) = number(map, key) {
+                c.ride.push((key.to_owned(), value));
+            }
+        }
+    }
+    if let Some(Tag::List(list)) = object(patch, effects).and_then(|v| v.get(&"mob_effects".into())) {
+        for tag in list.iter() {
+            let Tag::Compound(v) = tag else { continue };
+            let Some(Tag::String(id)) = v.get(&"id".into()) else { continue };
+            let visible = number(v, "show_particles").unwrap_or(1) != 0;
+            c.effects.push(MobEffect {
+                id: id.to_string_lossy().to_string(),
+                duration: number(v, "duration").unwrap_or(0),
+                amplifier: number(v, "amplifier").unwrap_or(0),
+                ambient: number(v, "ambient").unwrap_or(0) != 0,
+                visible,
+                icon: number(v, "show_icon").map_or(visible, |v| v != 0),
+            });
+        }
+    }
+    c
+}
+
+#[test]
+fn cooking_native_components_and_legacy_json() {
+    let c = Cooked {
+        flavours: Some([1, 0, 3, 4, 0, 2]),
+        colours: vec!["red".into(), "green".into()],
+        ingredients: vec!["minecraft:apple".into()],
+        bait: vec!["cobblemon:oran_berry".into()],
+        food: Some((3, 0.25)),
+        ride: vec![("SKILL".into(), 2), ("JUMP".into(), -1)],
+        effects: vec![MobEffect { id: "minecraft:speed".into(), duration: 200, amplifier: 1, ambient: true, visible: false, icon: true }],
+    };
+    let patch = cooking_components(&c);
+    assert_eq!(patch.len(), COMPONENTS.len());
+    assert_eq!(Cooked::read_patch(&patch), Some(c.clone()));
+    let mut old = Compound::new();
+    old.insert("minecraft:custom_data".into(), field(KEY, Tag::String(c.to_json().to_string().as_str().into())));
+    assert!(crafted(&old));
+    assert!(!crafted(&patch));
+    old.insert(CRAFTED.into(), Tag::Byte(0));
+    assert!(!crafted(&old));
+    old.insert(CRAFTED.into(), Tag::Byte(1));
+    assert!(crafted(&old));
+    assert_eq!(Cooked::read_patch(&old), Some(c));
+    assert!(Cooked::read_patch(&Compound::new()).is_none());
 }
 
 /// CookingPotRecipeBase.applySeasoning: each of the recipe's processors in order, over the seasonings that fit the

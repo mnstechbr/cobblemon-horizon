@@ -20,7 +20,7 @@ const HOP_TICKS: u32 = 10;
 const ARMOR_HEIGHT_OFFSET: f32 = 1.0 / 16.0;
 const SIDES: [&str; 2] = ["l", "r"];
 
-/// Saved shoulders: "l" and "r" → `uuid|species|aspect,aspect|held item`.
+/// Saved shoulders: "l" and "r" â†’ `uuid|species|aspect,aspect|held item`.
 static SAVED: AttachmentType<Compound> = AttachmentType {
     namespace: "cobblemon",
     name: "shoulders",
@@ -30,7 +30,7 @@ static SAVED: AttachmentType<Compound> = AttachmentType {
     sync: false,
 };
 
-/// The same on the player's entity for watching clients, plus "a" (1 when the chest slot holds armour).
+/// The same on the player's entity, plus the armour id so each viewer can apply their own exclusions.
 static VIEW: AttachmentType<Compound> = AttachmentType {
     namespace: "cobblemon",
     name: "shoulder_view",
@@ -49,6 +49,12 @@ struct Hop {
 
 static JOBS: Mutex<Vec<(u128, u32)>> = Mutex::new(vec![]);
 static HOPS: Mutex<Vec<Hop>> = Mutex::new(vec![]);
+
+/// PokemonEntity.tryMountingShoulder holds a lock only during the hop.
+pub(crate) fn mounting(player: u128, entity: u32, uuid: &str) -> bool {
+    HOPS.lock().unwrap().iter().any(|h| h.player == player && h.entity == entity && h.uuid == uuid)
+}
+
 /// Online players with something on a shoulder.
 static WATCHED: Mutex<Option<HashSet<u128>>> = Mutex::new(None);
 
@@ -73,21 +79,55 @@ fn saved(host: &mut dyn ServerHost, player: u128) -> Compound {
     SAVED.get_existing(host, Holder::Player(player)).ok().flatten().unwrap_or_default()
 }
 
-/// Saves the shoulders and mirrors them (with the armour flag) on the player's entity.
+fn chest_armour(id: &str, tagged: Option<bool>) -> bool {
+    tagged.unwrap_or_else(|| matches!(id,
+        "minecraft:leather_chestplate" | "minecraft:copper_chestplate" | "minecraft:chainmail_chestplate"
+        | "minecraft:golden_chestplate" | "minecraft:iron_chestplate" | "minecraft:diamond_chestplate"
+        | "minecraft:netherite_chestplate"))
+}
+
+fn armour_offset(id: &str, excluded: &[String]) -> f32 {
+    if excluded.iter().any(|s| s == id || Some(s.as_str()) == id.strip_prefix("minecraft:")) {
+        0.0
+    } else {
+        ARMOR_HEIGHT_OFFSET
+    }
+}
+
+#[test]
+fn shoulder_height_respects_chest_tag_and_viewer_exclusions() {
+    assert!(!chest_armour("minecraft:elytra", None));
+    assert!(!chest_armour("other:backpack", None));
+    assert!(chest_armour("minecraft:copper_chestplate", None));
+    assert!(!chest_armour("minecraft:iron_chestplate", Some(false)));
+    assert!(chest_armour("other:vest", Some(true)));
+    assert_eq!(armour_offset("other:vest", &[]), 1.0 / 16.0);
+    assert_eq!(armour_offset("other:vest", &["other:vest".into()]), 0.0);
+    assert_eq!(armour_offset("minecraft:iron_chestplate", &["iron_chestplate".into()]), 0.0);
+}
+
+/// Saves the shoulders and mirrors them on the player's entity.
 fn store(host: &mut dyn ServerHost, player: u128, c: Compound) {
     if let Err(e) = SAVED.set(host, Holder::Player(player), c.clone()) {
         eprintln!("[cobblemon] shoulders not saved: {e:?}");
     }
     let Some(p) = host.player(player) else { return };
-    let chest = host.living(p.entity()).and_then(|l| l.equipment(&*host, EquipmentSlot::Chest)).map(|s| s.item().id(&*host));
-    // shortcut: engine-blocked: any chest item but an elytra counts as armour (ArmorItem); 26.x has no ArmorItem class to test.
-    let armour = chest.is_some_and(|id| !id.is_empty() && id != "minecraft:elytra" && id != "minecraft:air");
+    let has = SIDES.iter().any(|s| get(&c, s).is_some());
     let mut view = c;
-    view.insert("a".into(), Tag::Byte(armour as i8));
+    if has {
+        if let Some(stack) = host.living(p.entity()).and_then(|l| l.equipment(&*host, EquipmentSlot::Chest)) {
+            let id = stack.item().id(&*host);
+            let tags = host.tags();
+            let tagged = mod_api::Identifier::parse("minecraft:chest_armor").ok()
+                .and_then(|key| tags.key(&key)).and_then(|k| tags.is_in_tag(stack.item(), k));
+            if chest_armour(&id, tagged) {
+                view.insert("armor_id".into(), Tag::String(id.as_str().into()));
+            }
+        }
+    }
     if let Err(e) = VIEW.set(host, Holder::Entity(p.entity().id()), view) {
         eprintln!("[cobblemon] shoulder view not saved: {e:?}");
     }
-    let has = SIDES.iter().any(|s| get(&saved(host, player), s).is_some());
     let mut w = WATCHED.lock().unwrap();
     let w = w.get_or_insert_default();
     if has { w.insert(player); } else { w.remove(&player); }
@@ -196,7 +236,7 @@ pub fn tick(host: &mut dyn ServerHost) {
 
 #[derive(Default)]
 struct Seen {
-    /// Player entity id → (last drawn, its shoulder view).
+    /// Player entity id â†’ (last drawn, its shoulder view).
     players: HashMap<u32, (Instant, Option<Compound>)>,
 }
 
@@ -227,7 +267,8 @@ pub fn render_player(ev: &mut mod_api::RenderPlayerPostEvent<'_>) {
     });
     let Some(view) = view else { return };
     let body = ev.parts.and_then(|p| p.parts.iter().flatten().find(|x| x.part == HumanoidPart::Body).map(|x| x.pose));
-    let armour = matches!(view.get(&"a".into()), Some(Tag::Byte(1)));
+    let armour_offset = get(&view, "armor_id").map_or(0.0, |id|
+        armour_offset(&id, &crate::config::get().shoulderMountArmorOffsetBlacklist));
     for (side, left) in [("l", true), ("r", false)] {
         let Some(l) = get(&view, side) else { continue };
         let f: Vec<&str> = l.splitn(4, '|').collect();
@@ -250,7 +291,6 @@ pub fn render_player(ev: &mut mod_api::RenderPlayerPostEvent<'_>) {
             d.rotate_about([0.0, 1.0, 0.0], b.y_rot.to_degrees(), [0.0; 3]);
             d.rotate_about([1.0, 0.0, 0.0], b.x_rot.to_degrees(), [0.0; 3]);
         }
-        let armour_offset = if armour { ARMOR_HEIGHT_OFFSET } else { 0.0 };
         d.translate([if left { -width_offset } else { width_offset }, height_offset - armour_offset, 0.0]);
         d.scale([scale; 3]);
         // the translate(0, 1.5, 0) is the model's 24-texel root offset in render.rs

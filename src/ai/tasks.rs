@@ -11,17 +11,30 @@
 //!   pollinate_flower, path_to_sacc_leaves, place_honey_in_sacc_leaves) and the has_nectar memory aspect.
 //! shortcut: engine-blocked: a bee never uses beehives (BeeHiveSensor, path_to_hive, place_honey_in_hive: addOccupant stores the
 //! entity in the hive, which needs a beehive occupant API); wander_around_hive's wander centre is left out with it.
-//! shortcut: engine-blocked: the eat animation, entity events 10/45, item/grass particles and the "take" animation are not sent
-//! (no server-side posable animation or entity event API); the alpha's cry is its cry sound only.
+//! shortcut: engine-blocked: no targeted "take" pickup packet for the one item removed from a stack.
 use mod_api::{BlockUpdateFlags, EntityRef, GameRuleValue, HostBlockStates, Identifier, ItemStack, LevelRef, RegistryEntry, ServerHost};
 use serde_json::Value;
 
 use super::{between, block, center, dist, flag, rand_f, set_walk, Activity, Brain, W};
 use crate::party::{self, rand};
 
+static FOOD_PARTICLE: std::sync::OnceLock<mod_api::ParticleKey> = std::sync::OnceLock::new();
+
+pub(crate) fn register_food_particles(r: &mut dyn mod_api::Registrar) {
+    let _ = FOOD_PARTICLE.set(r.particle_key("minecraft:item"));
+}
+
+impl Mem {
+    pub(super) fn feeding(&self) -> bool {
+        self.eating.is_some() || self.grass_timer.is_some()
+    }
+}
+
 /// The extra memories these tasks keep in the brain.
 #[derive(Default)]
 pub(super) struct Mem {
+    /// TargetEntityTaskConfig sets ATTACK_TARGET without setting ANGRY_AT.
+    pub(super) prey: Option<u32>,
     /// AlphaLevelMatchingSensor.lastMatchingPlayerId.
     alpha_player: Option<u128>,
     /// NEAREST_VISIBLE_WANTED_ITEM.
@@ -132,6 +145,7 @@ fn alpha_sensor(host: &mut dyn ServerHost, e: EntityRef, brain: &mut Brain, pos:
     };
     if brain.x.alpha_player != Some(player) {
         brain.x.alpha_player = Some(player);
+        crate::render::play_animation(host, e.id(), &["cry"]);
         e.play_sound(host, &format!("cobblemon:pokemon.{}.cry", brain.species), 1.0, 1.0);
         crate::particles::play(host, e.id(), "cobblemon:statup_actor", "middle", 0);
         crate::particles::play(host, e.id(), "cobblemon:statup_actor", "root", 0);
@@ -283,6 +297,12 @@ fn item_tasks(host: &mut dyn ServerHost, e: EntityRef, b: &Value, brain: &mut Br
                 party::entity_save(host, e.id(), &mon);
             } else if config.is_some_and(|c| c.2 > 0) && brain.x.last_eaten > 0 && rand_f() < 0.4 {
                 e.play_sound(host, "minecraft:entity.generic.eat", 1.0, 1.0);
+                e.broadcast_event(host, 45);
+                // EatHeldItemTask.spawnFoodParticles uses the held stack's actual model.
+                if let (Some(key), Some(level), Some(stack)) = (FOOD_PARTICLE.get(), e.level(&*host), mon.held_stack(&*host)) {
+                    let opts = mod_api::ParticleOptions::item_stack(*key, stack);
+                    let _ = level.send_particles(host, &opts, None, [pos[0], pos[1] + 0.5, pos[2]], [0.1; 3], 0.05, 5);
+                }
             }
         }
     } else if brain.walk.is_none() && brain.x.last_eaten + 120 <= now && !mon.is_full() && can_eat(&*host, &mon.held_item) {
@@ -476,6 +496,9 @@ pub(super) fn eat_grass(host: &mut dyn ServerHost, e: EntityRef, brain: &mut Bra
             true
         } else if is_grass(&*host, below) {
             if griefing {
+                if let Some(state) = host.block_state_id("minecraft:grass_block") {
+                    let _ = level.block_break_effect(host, below, state);
+                }
                 if let Some(dirt) = host.block_state_id("minecraft:dirt") {
                     let _ = level.set_block(host, below, dirt, BlockUpdateFlags::CLIENTS);
                 }
@@ -501,7 +524,9 @@ pub(super) fn eat_grass(host: &mut dyn ServerHost, e: EntityRef, brain: &mut Bra
     }
     let sheared = party::entity_load(host, e.id()).is_some_and(|m| m.aspects.iter().any(|a| a == "sheared"));
     if sheared && (is_grass(&*host, bp) || is_grass(&*host, below)) {
+        e.broadcast_event(host, 10);
         brain.x.grass_timer = Some(40);
+        crate::render::play_animation(host, e.id(), &["eat"]);
         brain.cooldown = brain.cooldown.max(now + 40);
         if let Some(m) = host.mob(e) {
             m.stop(host);
@@ -779,6 +804,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn explicit_kotlin_animations_survive_conversion() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets/cobblemon/bedrock/pokemon/bundle/posers_0.json");
+        let posers: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        for name in ["wooloo", "dubwool"] {
+            assert_eq!(posers[format!("posers/kotlin/{name}")]["animations"]["eat"],
+                format!("q.bedrock_primary('{name}', 'eat', q.curve('symmetrical_wide'))"));
+        }
+        for name in ["squirtle", "wartortle", "cufant", "copperajah"] {
+            for action in ["physical", "special", "status", "recoil", "cry"] {
+                assert!(posers[format!("posers/kotlin/{name}")]["animations"][action].is_string(), "{name}/{action}");
+            }
+        }
+        for name in ["surskit", "masquerain", "combee", "vespiquen", "duskull", "dusclops"] {
+            assert!(posers[format!("posers/kotlin/{name}")]["animations"]["cry"].is_string(), "{name}/cry");
+        }
+    }
+
+    #[test]
     fn alpha_levels() {
         assert_eq!(target_level(10, "notaspecies"), 14);
         assert_eq!(target_level(25, "notaspecies"), 33);
@@ -796,6 +840,64 @@ mod tests {
 }
 
 // ---- hate_entity (zangoose / seviper idle priority 7) ----
+
+fn spawn_look(spawn: [i32; 3], eye_y: f64) -> [f64; 3] {
+    [f64::from(spawn[0]) + 0.5, eye_y, f64::from(spawn[2]) + 0.5]
+}
+
+pub(super) fn point_to_spawn(host: &mut dyn ServerHost, e: EntityRef, level: LevelRef, y: f64) {
+    let (Some(m), Some(eye), Some(spawn)) = (host.mob(e), e.eye_height(&*host), level.respawn_data(&*host)) else { return };
+    if m.target(&*host).is_none() {
+        m.look_at(host, spawn_look(spawn.pos, y + eye));
+    }
+}
+
+fn nearest_prey(candidates: impl Iterator<Item = (u32, f64)>, range: f64) -> Option<u32> {
+    candidates.filter(|&(_, d)| d <= range).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(id, _)| id)
+}
+
+/// Pidgeotto's target_entity. Sample the nearest visible living entities every
+/// 20 ticks, but check the current target's condition every tick, even in fight.
+pub(super) fn target_magikarp(host: &dyn ServerHost, e: EntityRef, brain: &Brain, pos: [f64; 3], now: u64, range: f64) -> Option<u32> {
+    if brain.custom.is_some() || brain.angry.is_some() || !matches!(brain.activity, Activity::Idle | Activity::Fight) {
+        return None;
+    }
+    let level = e.level(host)?;
+    let living = host.living(e)?;
+    let world = W { host, level };
+    let radius = range.min(16.0);
+    let candidate = |o: EntityRef| {
+        if o.kind(host)?.id(host) != "cobblemon:magikarp" || o.level(host)? != level || o.is_invisible(host) == Some(true) {
+            return None;
+        }
+        let op = o.position(host)?;
+        let d = dist(pos, op);
+        if d > radius || !world.air(block([op[0], op[1] + 1.0, op[2]])) || !living.has_line_of_sight(host, o)? {
+            return None;
+        }
+        // Keep party, battle and capture entities out of ambient predation.
+        let id = o.id();
+        super::alive(host, id)?;
+        if super::owned(id) || crate::battle::entity_battling(id) || crate::capture::busy(id) {
+            return None;
+        }
+        Some((id, d))
+    };
+    if brain.activity == Activity::Idle && now % 20 == u64::from(e.id()) % 20 {
+        let nearby = level.entities_in(host, pos.map(|x| x - radius), pos.map(|x| x + radius))?;
+        nearest_prey(nearby.into_iter().filter_map(candidate), radius)
+    } else {
+        candidate(host.entity(brain.x.prey?)?).map(|(id, _)| id)
+    }
+}
+
+#[test]
+fn species_idle_targets() {
+    assert_eq!(spawn_look([-12, 120, 9], 65.25), [-11.5, 65.25, 9.5]);
+    assert_eq!(nearest_prey([(3, 8.0), (8, 2.0), (1, 9.0)].into_iter(), 8.0), Some(8));
+    assert_eq!(nearest_prey([(3, 8.0)].into_iter(), 8.0), Some(3));
+    assert_eq!(nearest_prey([(3, 8.1)].into_iter(), 8.0), None);
+}
 
 /// HateEntityTaskConfig: with doPokemonPredation on, the closest visible living entity (NEAREST_VISIBLE_LIVING_ENTITIES,
 /// 16 blocks) whose entityCondition holds for `q.entity`, within its range, angers the Pokémon at the task's chance

@@ -8,8 +8,8 @@
 //! provider runs as SnowstormParticle.tick (curves, expressions, kill, motion, collision, particle events).
 //! Locators are the posed model's `internal_locator__*` parts, which render.rs hands over each frame (set_pose),
 //! with PosableState's defaults (root, middle, top, target, special_attack) from the root bone and the hitbox.
-//! shortcut: engine-blocked: particles don't spin (ModParticle has no roll field) and an invisible source's particles still show
-//! (EntityRef::is_invisible is server-only); collision reads the blocks the client tick found around the particle a
+//! shortcut: engine-blocked: no ModParticle roll. Pokémon visibility is synced in render.rs, but
+//! other entities lack a client invisibility flag. Collision reads the blocks found around the particle a
 //! tick earlier (ParticleProvider::tick gets no level). Upgrade when the API gains them.
 mod effects;
 pub mod honey;
@@ -523,6 +523,7 @@ fn effects() -> &'static HashMap<String, Arc<Fx>> {
 #[derive(Clone, Copy, Default)]
 struct SrcSt {
     alive: bool,
+    hidden: bool,
     /// ParticleStorm.getParticleColor: overrides the effect's tint (the campfire pot's bubble colour).
     color: Option<[f32; 4]>,
     /// A block source's tick refreshed it since the last client tick (else it is gone and so not alive).
@@ -818,6 +819,10 @@ impl Storm {
             run_events(host, &evs, &self.ctx(None), out);
             return false;
         }
+        // ParticleStorm.tick suspends emission while the source is invisible.
+        if self.src.as_ref().is_some_and(|s| lock(&s.st).hidden) {
+            return true;
+        }
         let att = *lock(&self.attached);
         if !Arc::ptr_eq(&self.space, &self.attached) {
             let mut sp = lock(&self.space);
@@ -947,6 +952,7 @@ impl Storm {
             storm: self.scope.clone(),
             src: self.src.clone(),
             token: self.token.clone(),
+            invisible: false,
             depth: self.depth,
             age: 0,
             lifetime,
@@ -1040,6 +1046,7 @@ struct Init {
     src: Option<Arc<Src>>,
     #[allow(dead_code)]
     token: Arc<()>,
+    invisible: bool,
     depth: u8,
     age: i32,
     lifetime: i32,
@@ -1193,8 +1200,13 @@ impl ParticleProvider for Provider {
         let col = (((u - ou) / cw).round().max(0.0)).min(cols - 1.0);
         let row = (((w - ov) / ch).round().max(0.0)).min(rows - 1.0);
         p.frame = (row * cols + col) as u32;
-        let over = it.src.as_ref().and_then(|s| lock(&s.st).color);
+        // ParticleStorm.setInvisible marks existing particles permanently.
+        // New particles after the source becomes visible start with a fresh flag.
+        let source = it.src.as_ref().map(|s| *lock(&s.st));
+        it.invisible |= source.is_some_and(|s| s.hidden);
+        let over = source.and_then(|s| s.color);
         p.rgba = match &fx.tint {
+            _ if it.invisible => [0.0; 4],
             _ if over.is_some() => over.unwrap_or([1.0; 4]),
             Tint::None => [1.0; 4],
             Tint::Const(c) => *c,
@@ -1510,6 +1522,7 @@ fn start(host: &mut dyn ClientHost, r: &mut Req, out: &mut Vec<Storm>) -> bool {
         .find(|m: &Vec<String>| !m.is_empty())
         .unwrap_or_default();
     let src = source(id);
+    lock(&src.st).hidden = crate::render::source_hidden(host, id);
     let root = all["root"];
     // SpawnSnowstormEntityParticleHandler: the target's first matching locator, followed, else its position
     let aim = r.aim.as_ref().and_then(|(t, tl)| {
@@ -1550,6 +1563,7 @@ fn refresh(host: &mut dyn ClientHost) {
         let mut st = lock(&s.st);
         let e = host.entity(s.id);
         st.alive = e.is_some();
+        st.hidden = st.alive && crate::render::source_hidden(host, s.id);
         if let Some(e) = e {
             st.vel = e.velocity(&*host).unwrap_or([0.0; 3]);
             if let Some(bb) = e.bounding_box(&*host) {
@@ -1702,7 +1716,7 @@ mod tests {
     fn storms_read_their_entity() {
         let all = effects();
         // sleep_actor sits half the entity's height up (offset y q.entity_height*0.5)
-        let qq = Q(Some(SrcSt { alive: true, color: None, seen: true, h: 2.0, w: 1.0, qscale: 1.0, vscale: 1.0, vel: [0.0; 3] }));
+        let qq = Q(Some(SrcSt { alive: true, hidden: false, color: None, seen: true, h: 2.0, w: 1.0, qscale: 1.0, vscale: 1.0, vel: [0.0; 3] }));
         let (p, c) = shape_pos(&all["cobblemon:sleep_actor"], &qq, &mut Scope::default());
         assert_eq!((p, c), ([0.0, 1.0, 0.0], [0.0, 1.0, 0.0]));
         // fishing_wake: a disc of radius 0.1 lying flat (normal +y), 0.01 up
@@ -1745,17 +1759,23 @@ mod tests {
         let fx = all["cobblemon:pokeball/casual/ballsparks"].clone();
         let pos = [1.0, 2.0, 3.0];
         let l = link(Frame { o: pos, m: I3 });
+        let src = Arc::new(Src { id: 8, st: Mutex::new(SrcSt { alive: true, ..Default::default() }), block: false });
         let init = Init {
             fx: fx.clone(), scope: Scope::default(), local: [0.0; 3], origin: pos, frame: l.clone(), space: l.clone(), attached: l,
-            storm: Arc::default(), src: None, token: Arc::new(()), depth: 0, age: 0, lifetime: 20, vel: [0.5, 0.0, 0.0], last: None, aim: None,
+            storm: Arc::default(), src: Some(src.clone()), token: Arc::new(()), invisible: false, depth: 0, age: 0, lifetime: 20, vel: [0.5, 0.0, 0.0], last: None, aim: None,
         };
         PENDING.lock().unwrap().push((bits(pos), init, 0));
         let mut p = ModParticle { position: pos, previous: pos, velocity: [0.0; 3], age: 0, lifetime: 100, size: 0.0, rgba: [0.0; 4], frame: 0, removed: false, state: [0.0; 4] };
         let provider = Provider(fx);
         provider.tick(&mut p);
         assert!(p.state[0] > 0.0 && p.lifetime == i32::MAX && p.position[0] > 1.0 && p.position[0] < 1.5 && !p.removed);
-        for _ in 0..9 {
+        lock(&src.st).hidden = true;
+        provider.tick(&mut p);
+        assert_eq!(p.rgba, [0.0; 4]);
+        lock(&src.st).hidden = false;
+        for _ in 0..8 {
             provider.tick(&mut p);
+            assert_eq!(p.rgba, [0.0; 4]);
         }
         // drawn after the tenth tick's age++: age 10 at 18 fps is frame 9
         assert_eq!(p.frame, 9);

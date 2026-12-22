@@ -452,6 +452,38 @@ mod tests {
     }
 
     #[test]
+    fn land_water_and_flight_match_the_species_seats_and_controls() {
+        let dry = Flat { water_below: -100 };
+        let lake = Flat { water_below: 70 };
+        let land = ground([0.5, 64.0, 0.5]);
+        let mut swim = ground([0.5, 66.0, 0.5]);
+        swim.in_water = true;
+        swim.under_water = true;
+        for (species, seats, target) in [
+            ("mudsdale", 1, Style::Land),
+            ("lapras", 1, Style::Liquid),
+            ("corviknight", 2, Style::Air),
+        ] {
+            let mut c = Controller::new(props(species, "").unwrap(), 0.0);
+            assert_eq!(c.props.seats, seats);
+            assert_eq!(c.props.locs.iter().flatten().count(), seats);
+            assert!(c.mount(&land, &dry, 1.0), "{species}");
+            assert_eq!(c.ctx.as_ref().unwrap().style, Style::Land);
+            let v = if target == Style::Liquid { c.veh(&swim, &lake) } else { c.veh(&land, &dry) };
+            c.age += 9;
+            assert!(c.tick_transition(&v, true, true, false));
+            assert_eq!(c.ctx.as_ref().unwrap().style, Style::Land);
+            c.age += 1;
+            assert!(c.tick_transition(&v, true, true, false));
+            assert_eq!(c.ctx.as_ref().unwrap().style, target);
+            c.age += 10;
+            let grounded = c.veh(&land, &dry);
+            assert!(c.tick_transition(&grounded, true, false, false));
+            assert_eq!(c.ctx.as_ref().unwrap().style, Style::Land);
+        }
+    }
+
+    #[test]
     fn swimmer_in_water() {
         let w = Flat { water_below: 70 };
         let sp = c_species_with(Style::Liquid);

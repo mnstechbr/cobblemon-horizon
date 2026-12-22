@@ -13,7 +13,7 @@
   "parent": "cobblemon:catching/full_party",
   "criteria": {
     "use_pasture": {
-      "trigger": "cobblemon:pasture_use"
+      "trigger": "minecraft:impossible"
     }
   },
   "sends_telemetry_event": false

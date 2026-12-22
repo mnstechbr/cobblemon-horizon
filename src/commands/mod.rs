@@ -2,9 +2,7 @@
 //! teach, giveallpokemon, spawnallpokemon, stopbattle, querylearnset, pctake, pcsearch, renamebox, freezepokemon,
 //! testpartyslot, testpcslot, teststore, boxcount, pokebox(all), healpokemon/pokeheal, changewallpaper,
 //! unlockpcboxwallpaper, cobblemonclicktext and `cobblemon info`. Same names, permission levels, arguments and lang
-//! keys. A test command that fails says nothing, as Cobblemon's return 0.
-//! shortcut: engine-blocked: run_mod_command has no result value, so a failed test still counts as a success for `execute store` and
-//! command blocks; upgrade when the hook can return the command's result.
+//! keys. Failed predicates report zero to command blocks and execute store.
 use std::sync::Mutex;
 
 use mod_api::text::{TextClick, TextHover, TextStyle};
@@ -102,16 +100,43 @@ pub fn register(out: &mut Vec<mod_api::Command>) {
     }
 }
 
-/// What a command ends with: a feedback line, and whether it succeeded (the testing commands' result: a failed
-/// test is left to the game, Flow::Continue).
+/// Optional feedback and the binary result of a handled command.
 struct Done(Option<Text>, bool);
+
+impl Done {
+    fn outcome(self) -> Result<Option<Text>, Text> {
+        if self.1 {
+            Ok(self.0)
+        } else {
+            // Failed predicates have no feedback of their own. The failure API requires a component.
+            Err(self.0.unwrap_or_else(|| Text::literal("")))
+        }
+    }
+}
+
+// shortcut: engine-blocked: run_native_command returns 1 for every successful listener.
+// Show the exact count to the invoking player via the normal command feedback channel.
+// Keep non-player automation silent and preserve the zero predicate in both cases.
+fn store_outcome(count: usize, player_source: bool) -> Done {
+    Done(player_source.then(|| lit(count)), count != 0)
+}
+
+#[test]
+fn store_counts_keep_zero_failure_and_report_multiple_matches_to_players() {
+    assert_eq!(store_outcome(0, true).outcome(), Err(lit(0)));
+    for count in [1, 2, 36] {
+        assert_eq!(store_outcome(count, true).outcome(), Ok(Some(lit(count))));
+        assert_eq!(store_outcome(count, false).outcome(), Ok(None));
+    }
+    assert_eq!(store_outcome(0, false).outcome(), Err(lit("")));
+}
 
 fn ok(t: Text) -> Done {
     Done(Some(t), true)
 }
 
 fn fail(t: Text) -> Done {
-    Done(Some(red(t)), true)
+    Done(Some(red(t)), false)
 }
 
 fn color(t: Text, c: &str) -> Text {
@@ -132,17 +157,76 @@ fn lit(s: impl ToString) -> Text {
     Text::literal(s.to_string())
 }
 
+/// Read literal and translated names from item component NBT, keeping nested siblings.
+/// The hover event carries the entire patch, even for other text component types.
+fn component_name(tag: &mod_api::Tag, depth: u8) -> Option<Text> {
+    use mod_api::Tag;
+    if depth >= 32 { return None; }
+    match tag {
+        Tag::String(s) => Some(lit(s.to_string_lossy())),
+        Tag::List(l) => {
+            let (first, rest) = l.split_first()?;
+            rest.iter().try_fold(component_name(first, depth + 1)?, |t, v| Some(t.append(component_name(v, depth + 1)?)))
+        }
+        Tag::Compound(c) => {
+            let s = |key: &str| match c.get(&key.into()) {
+                Some(Tag::String(v)) => Some(v.to_string_lossy().to_string()),
+                _ => None,
+            };
+            let mut text = if let Some(v) = s("text") {
+                lit(v)
+            } else {
+                let args = match c.get(&"with".into()) {
+                    Some(Tag::List(values)) => values.iter().map(|a| component_name(a, depth + 1)).collect::<Option<Vec<_>>>()?,
+                    _ => vec![],
+                };
+                tr(&s("translate")?, args)
+            };
+            if let Some(col) = s("color") { text = color(text, &col); }
+            if let Some(Tag::List(extra)) = c.get(&"extra".into()) {
+                for v in extra { text = text.append(component_name(v, depth + 1)?); }
+            }
+            Some(text)
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn item_name_supports_custom_nbt_and_limits_depth() {
+    use mod_api::{Compound, Tag};
+    let mut c = Compound::new();
+    c.insert("text".into(), Tag::String("Aurora".into()));
+    let name = Tag::Compound(c);
+    assert!(component_name(&name, 0).is_some());
+    assert!(component_name(&name, 32).is_none());
+}
+
 fn player_name(host: &dyn ServerHost, p: &PlayerRef) -> Text {
     lit(p.name(host).unwrap_or_default())
 }
 
 pub fn run(host: &mut dyn ServerHost, source: &CommandSource, cmd: &CommandInvocation) -> Flow {
-    // `success` is the command's result (Cobblemon's 1 or 0); a 0 is silent, never the game's own error.
-    let Done(line, _success) = dispatch(host, source, cmd);
-    if let Some(line) = line {
-        let _ = host.commands().feedback(line);
+    match dispatch(host, source, cmd).outcome() {
+        Ok(Some(line)) => { let _ = host.commands().feedback(line); }
+        Ok(None) => {}
+        Err(message) => {
+            // A command error must not turn into a successful result if its text exceeds host limits.
+            if host.mod_command_fail(message).is_err() {
+                let _ = host.mod_command_fail(Text::literal(""));
+            }
+        }
     }
+    // Both branches handled this command. Continue would let another listener run it.
     Flow::Cancel
+}
+
+#[test]
+fn command_outcomes_preserve_predicates_and_feedback() {
+    assert_eq!(Done(None, false).outcome(), Err(Text::literal("")));
+    assert_eq!(Done(None, true).outcome(), Ok(None));
+    assert_eq!(fail(lit("invalid slot")).outcome(), Err(red(lit("invalid slot"))));
+    assert_eq!(ok(lit("done")).outcome(), Ok(Some(lit("done"))));
 }
 
 /// What a clickable line runs (Cobblemon's textClickHandlers closures).
@@ -189,7 +273,7 @@ fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &CommandInvo
         _ => None,
     };
     let lits: Vec<&str> = cmd.literals.iter().map(String::as_str).collect();
-    let need_player = || Done(Some(red(lit("A player must run this."))), true);
+    let need_player = || fail(lit("A player must run this."));
     // Brigadier's integer(min, max) bounds, checked here: vanilla's argument.integer.low / .big.
     let bounded = |n: i32, min: i32, max: i32| -> Result<i32, Done> {
         if n < min {
@@ -240,14 +324,17 @@ fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &CommandInvo
             let slot = tryd!(party_slot(host, &target, int("slot").unwrap_or(0)));
             let id = stack.item().id(&*host).to_string();
             let name = player_name(&*host, &target);
-            // shortcut: the item's plain name (no custom-name components); upgrade if the command needs them.
-            let (ns, path) = id.split_once(':').unwrap_or(("minecraft", &id));
+            let patch = stack.components().map(|components| components.as_nbt().clone());
+            let label = patch.as_ref().and_then(|c| {
+                c.get(&"minecraft:custom_name".into()).or_else(|| c.get(&"minecraft:item_name".into()))
+            }).and_then(|v| component_name(v, 0)).unwrap_or_else(|| crate::items::item_name(&*host, &id));
             let mut hover = TextStyle::default();
-            hover.hover = Some(TextHover::Item { id: id.clone(), count: 1, components: None });
-            let display = tr("chat.square_brackets", vec![tr(&format!("item.{ns}.{path}"), vec![])]).with_style(hover);
-            edit(host, &target, slot, |p| {
-                p.set_held_item(id.clone(), false);
-                ok(tr("cobblemon.command.held_item", vec![name, p.name(), display]))
+            hover.hover = Some(TextHover::Item { id, count: 1, components: patch.map(mod_api::Tag::Compound) });
+            let display = tr("chat.square_brackets", vec![label]).with_style(hover);
+            edit_with_host(host, &target, slot, |p, h| {
+                p.hold_stack(h, Some(stack), false);
+                let species = tr(&format!("cobblemon.species.{}.name", p.species), vec![]);
+                ok(tr("cobblemon.command.held_item", vec![name, species, display]))
             })
         }
         ["takepokemon", ..] => {
@@ -319,10 +406,10 @@ fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &CommandInvo
             if l == "giveallpokemon" {
                 // getOverflowPC + PCStore.add straight, without the overflow messages.
                 let mons: Vec<Pokemon> = all.iter().filter_map(|(n, _)| Pokemon::new(n, 10)).collect();
-                crate::pc::with(&*host, me.uuid(), |pc| {
+                let Some(()) = crate::pc::try_with(&*host, me.uuid(), |pc| {
                     mons.into_iter().for_each(|p| _ = pc.add(p));
                     ((), true)
-                });
+                }) else { return fail(crate::pc::unavailable()) };
                 crate::pc::sync(host, me.uuid(), None);
             } else {
                 let (Some(pos), Some(level)) = (me.entity().position(&*host), me.entity().level(&*host)) else { return Done(None, true) };
@@ -370,14 +457,14 @@ fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &CommandInvo
             if crate::battle::wild::in_battle(target.uuid()) {
                 return fail(tr("cobblemon.pc.inbattle", vec![]));
             }
-            let taken = crate::pc::with(&*host, target.uuid(), |pc| {
+            let Some(taken) = crate::pc::try_with(&*host, target.uuid(), |pc| {
                 if b > pc.boxes.len() {
                     return (Err(pc.boxes.len()), false);
                 }
                 let p = pc.boxes[b - 1].slots[s - 1].take();
                 let changed = p.is_some();
                 (Ok(p), changed)
-            });
+            }) else { return fail(crate::pc::unavailable()) };
             let p = match taken {
                 Err(count) => return fail(tr("cobblemon.command.pctake.too_many_boxes", vec![lit(count)])),
                 Ok(None) => return fail(tr("cobblemon.command.pctake.no_pokemon", vec![lit(b), lit(s)])),
@@ -532,22 +619,26 @@ fn dispatch(host: &mut dyn ServerHost, source: &CommandSource, cmd: &CommandInvo
                 count += party::load(host, target.uuid()).iter().filter(|p| props.matches(p)).count();
             }
             if store != "party" {
-                count += crate::pc::with(&*host, target.uuid(), |pc| {
+                let Some(pc_count) = crate::pc::try_with(&*host, target.uuid(), |pc| {
                     (pc.boxes.iter().flat_map(|b| b.slots.iter().flatten()).filter(|p| props.matches(p)).count(), false)
-                });
+                }) else {
+                    return fail(crate::pc::unavailable());
+                };
+                count += pc_count;
             }
-            Done(None, count > 0)
+            store_outcome(count, matches!(source, CommandSource::Player { .. }))
         }
         ["boxcount", verb, ..] => {
             let Some(target) = player("player") else { return Done(None, false) };
             let name = player_name(&*host, &target);
             let uuid = target.uuid();
-            let count = || crate::pc::with(&*host, uuid, |pc| (pc.boxes.len(), false));
+            let Some(len) = crate::pc::try_with(&*host, uuid, |pc| (pc.boxes.len(), false)) else {
+                return fail(crate::pc::unavailable());
+            };
             if verb == "query" {
-                return ok(tr("cobblemon.command.boxcount", vec![name, lit(count())]));
+                return ok(tr("cobblemon.command.boxcount", vec![name, lit(len)]));
             }
             let amount = tryd!(bounded(int("amount").unwrap_or(0), 1, 1000)) as usize;
-            let len = count();
             match verb {
                 "add" => set_boxes(host, &target, len + amount),
                 "remove" if amount >= len => {
@@ -734,10 +825,14 @@ fn load_index(slots: &[Option<Pokemon>], s: usize) -> Option<usize> {
 
 /// Changes one party Pokémon and saves the party when `f` succeeds.
 fn edit(host: &mut dyn ServerHost, target: &PlayerRef, slot: usize, f: impl FnOnce(&mut Pokemon) -> Done) -> Done {
+    edit_with_host(host, target, slot, |p, _| f(p))
+}
+
+fn edit_with_host(host: &mut dyn ServerHost, target: &PlayerRef, slot: usize, f: impl FnOnce(&mut Pokemon, &dyn mod_api::Host) -> Done) -> Done {
     let mut team = party::load(host, target.uuid());
     let Some(p) = team.get_mut(slot) else { return fail(lit(format!("There is no Pokémon in slot {}", slot + 1))) };
     let before = p.clone();
-    let done = f(p);
+    let done = f(p, &*host);
     if team[slot] != before {
         party::save(host, target.uuid(), &team);
     }

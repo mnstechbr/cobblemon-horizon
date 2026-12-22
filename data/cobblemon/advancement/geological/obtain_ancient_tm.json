@@ -13,10 +13,7 @@
   "parent": "cobblemon:geological/obtain_tm",
   "criteria": {
     "learn_tm_alluringvoice": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:alluringvoice"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_alluringvoice": {
       "trigger": "minecraft:inventory_changed",
@@ -34,10 +31,7 @@
       }
     },
     "learn_tm_blastburn": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:blastburn"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_blastburn": {
       "trigger": "minecraft:inventory_changed",
@@ -55,10 +49,7 @@
       }
     },
     "learn_tm_bodypress": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:bodypress"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_bodypress": {
       "trigger": "minecraft:inventory_changed",
@@ -76,10 +67,7 @@
       }
     },
     "learn_tm_burningjealousy": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:burningjealousy"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_burningjealousy": {
       "trigger": "minecraft:inventory_changed",
@@ -97,10 +85,7 @@
       }
     },
     "learn_tm_dracometeor": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:dracometeor"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_dracometeor": {
       "trigger": "minecraft:inventory_changed",
@@ -118,10 +103,7 @@
       }
     },
     "learn_tm_focusblast": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:focusblast"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_focusblast": {
       "trigger": "minecraft:inventory_changed",
@@ -139,10 +121,7 @@
       }
     },
     "learn_tm_frenzyplant": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:frenzyplant"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_frenzyplant": {
       "trigger": "minecraft:inventory_changed",
@@ -160,10 +139,7 @@
       }
     },
     "learn_tm_grassyglide": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:grassyglide"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_grassyglide": {
       "trigger": "minecraft:inventory_changed",
@@ -181,10 +157,7 @@
       }
     },
     "learn_tm_hydrocannon": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:hydrocannon"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_hydrocannon": {
       "trigger": "minecraft:inventory_changed",
@@ -202,10 +175,7 @@
       }
     },
     "learn_tm_lashout": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:lashout"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_lashout": {
       "trigger": "minecraft:inventory_changed",
@@ -223,10 +193,7 @@
       }
     },
     "learn_tm_meteorbeam": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:meteorbeam"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_meteorbeam": {
       "trigger": "minecraft:inventory_changed",
@@ -244,10 +211,7 @@
       }
     },
     "learn_tm_mistyexplosion": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:mistyexplosion"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_mistyexplosion": {
       "trigger": "minecraft:inventory_changed",
@@ -265,10 +229,7 @@
       }
     },
     "learn_tm_poltergeist": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:poltergeist"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_poltergeist": {
       "trigger": "minecraft:inventory_changed",
@@ -286,10 +247,7 @@
       }
     },
     "learn_tm_psychicnoise": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:psychicnoise"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_psychicnoise": {
       "trigger": "minecraft:inventory_changed",
@@ -307,10 +265,7 @@
       }
     },
     "learn_tm_risingvoltage": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:risingvoltage"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_risingvoltage": {
       "trigger": "minecraft:inventory_changed",
@@ -328,10 +283,7 @@
       }
     },
     "learn_tm_scaleshot": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:scaleshot"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_scaleshot": {
       "trigger": "minecraft:inventory_changed",
@@ -349,10 +301,7 @@
       }
     },
     "learn_tm_scorchingsands": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:scorchingsands"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_scorchingsands": {
       "trigger": "minecraft:inventory_changed",
@@ -370,10 +319,7 @@
       }
     },
     "learn_tm_steelbeam": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:steelbeam"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_steelbeam": {
       "trigger": "minecraft:inventory_changed",
@@ -391,10 +337,7 @@
       }
     },
     "learn_tm_supercellslam": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:supercellslam"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_supercellslam": {
       "trigger": "minecraft:inventory_changed",
@@ -412,10 +355,7 @@
       }
     },
     "learn_tm_temperflare": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:temperflare"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_temperflare": {
       "trigger": "minecraft:inventory_changed",
@@ -433,10 +373,7 @@
       }
     },
     "learn_tm_terablast": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:terablast"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_terablast": {
       "trigger": "minecraft:inventory_changed",
@@ -454,10 +391,7 @@
       }
     },
     "learn_tm_tripleaxel": {
-      "trigger": "cobblemon:has_learn_specific_tm",
-      "conditions": {
-        "tm": "cobblemon:tripleaxel"
-      }
+      "trigger": "minecraft:impossible"
     },
     "gain_tm_tripleaxel": {
       "trigger": "minecraft:inventory_changed",

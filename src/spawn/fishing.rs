@@ -83,8 +83,7 @@ pub fn plan(host: &dyn Host, level: LevelRef, pos: [f64; 3], party_max: Option<u
         kind: 0,
         light: raw(p),
         sky: raw(up),
-        // shortcut: Level.canSeeSky stands in for canSeeSkyFromBelowWater, which also sees through water above.
-        see_sky: level.can_see_sky(host, p).unwrap_or(false),
+        see_sky: level.can_see_sky_from_below_water(host, p).unwrap_or(false),
         biome: level.biome_at(host, p).unwrap_or_default(),
         base: level.block(host, p)?,
         fluid: level.fluid_state(host, p).filter(|f| f.amount > 0).map(|f| f.fluid.id(host)),

@@ -400,7 +400,7 @@ fn uuid_of(ident: &str) -> &str {
     ident.split_once(": ").map_or("", |(_, u)| u)
 }
 
-/// `p2b: <uuid>` → slot 1.
+/// `p2b: <uuid>` â†’ slot 1.
 /// The entity of the Pokémon `ident` names: the player's sent-out one, else the NPC's in that slot.
 fn entity_at(f: &Fight, ident: &str) -> Option<u32> {
     if ident.starts_with("p1") { crate::party::sendout::entity_of(f.player, uuid_of(ident)) } else { f.foe_entity.get(slot_of(ident)).copied().flatten() }
@@ -472,7 +472,11 @@ fn on_msg(host: &mut dyn ServerHost, f: &mut Fight, m: Msg) {
             let id: String = mv.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
             if user.starts_with("p1") && !f.cloned { if let Some(m) = mon(f, &user) { crate::evolution::on_use_move(m, &id); } }
             let sp = mon(f, &user).map(|m| m.species.clone()).unwrap_or_default();
-            battle::effects::on_move(host, f.id, &id, &sp, (entity_at(f, &user), &user), (entity_at(f, &target), &target));
+            let spread = battle::protocol::spread_idents(from.as_deref(), |sid, slot| {
+                let side = match sid { "p1" => &f.active, "p2" => &f.foe_active, _ => return None };
+                side.get(slot).map(String::as_str)
+            });
+            battle::effects::on_move(host, f.id, &id, &sp, &user, &target, spread, |ident| entity_at(f, ident));
             let alive = mon(f, &target).is_some_and(|m| m.hp > 0);
             let lines = battle::wild::move_lines(&user, &mv, &target, alive, from.as_deref(), &mut |i| name_of(f, i));
             for v in lines {

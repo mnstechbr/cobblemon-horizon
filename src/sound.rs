@@ -119,6 +119,14 @@ pub fn entity_play(host: &dyn ClientHost, entity: u32, id: &str, source: SoundSo
     });
 }
 
+/// Reposition only an existing positional sound, without restarting its sample.
+pub fn entity_move(host: &dyn ClientHost, entity: u32, id: &str, at: [f64; 3]) {
+    let sound = with(|t| t.entities.get(&entity).and_then(|m| m.get(id)).map(|track| track.sound));
+    if let Some(sound) = sound {
+        let _ = sound.set_position(host, at);
+    }
+}
+
 pub fn entity_stop(host: &dyn ClientHost, entity: u32, id: &str) {
     with(|t| {
         if let Some(tracks) = t.entities.get_mut(&entity) {

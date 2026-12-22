@@ -1010,7 +1010,7 @@ struct HabitatBlock;
 impl BlockPart for HabitatBlock {
     /// getStateForPlacement: FACING is the placer's horizontal direction, opposite.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        let facing = ["north", "east", "south", "west"][(((ev.context.yaw / 90.0 + 0.5).floor() as i32) & 3) as usize];
+        let facing = ["north", "east", "south", "west"][(((crate::blocks::placement_yaw(ev.context.source) / 90.0 + 0.5).floor() as i32) & 3) as usize];
         Some(level.block_state_id(&format!("{BLOCK}[activated_style=false,cancels_regular_spawns=false,facing={facing}]")))
     }
 
@@ -1049,11 +1049,13 @@ fn open_payload(pos: [i32; 3], spawned: usize, phase: i32, settings: &Settings) 
 
 /// HabitatBlock.getDrops: the mimicked block's item instead of the habitat block (a creative breaker gets nothing,
 /// as vanilla already drops nothing for them).
-pub fn block_drops(_: &dyn LevelHost, ev: &mut BlockDropsEvent<'_>) {
+pub fn block_drops(host: &dyn LevelHost, ev: &mut BlockDropsEvent<'_>) {
+    // The world may already contain the replacement. Inspect the broken state.
+    if host.state_block(ev.state) != Some(BLOCK) {
+        return;
+    }
     let key = (ev.dimension.key().id().to_string(), [ev.pos.x, ev.pos.y, ev.pos.z]);
     let Some(item) = with(|m| m.get(&key).map(|b| b.mimic_item)) else { return };
-    // shortcut: engine-blocked: the state isn't checked here (LevelHost can't name a block state's block): only a position with a
-    // live habitat entry is touched; upgrade with state_block once BlockDropsEvent's host can name it.
     match item {
         Some(k) => {
             for d in ev.drops.iter_mut() {

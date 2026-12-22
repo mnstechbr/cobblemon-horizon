@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Each species' PokemonBehaviour (pokemon/ai/*.kt) with Cobblemon 1.8.4's defaults filled in, for the Pokémon brain
+"""Each species' PokemonBehaviour (pokemon/ai/*.kt) with Cobblemon 1.8.4's defaults filled in, for the PokÃ©mon brain
 (src/ai). Writes src/ai/data.rs: BEHAVIOUR = {species: {...}} with the short keys below.
 
   w canWalk, al avoidsLand, ws walkSpeed, sw canSwimInWater, aw avoidsWater, ss swimSpeed, bu canBreatheUnderwater,
-  ww canWalkOnWater, sl canSwimInLava, f canFly, fs flySpeedHorizontal, lk canLook,
+  ww canWalkOnWater, sl canSwimInLava, bl canBreatheUnderlava (absent if false), f canFly, fs flySpeedHorizontal, lk canLook,
+  wl canWalkOnLava, fi fireImmune (both absent if false),
   ds willDefendSelf, fl willFlee, do willDefendOwner, fm fightsMelee,
   r resting or null: {t times, l [lo, hi] light, d drowsyChance, u rouseChance, b willSleepOnBed, k canSeeSky|null,
     s skyLight|null, fl fluids, bl blocks, bi biomes},
@@ -20,6 +21,8 @@ from pathlib import Path
 
 MOD = Path(__file__).resolve().parents[1]
 SPECIES = MOD.parent / "java-original/common/src/main/resources/data/cobblemon/species"
+if not SPECIES.is_dir() and MOD.parent.name == "wt":
+    SPECIES = MOD.parent.parent / "java-original/common/src/main/resources/data/cobblemon/species"
 
 
 def num(v, default):
@@ -56,6 +59,12 @@ def behaviour(b):
         "ii": [[d.get("item"), d.get("pickupPriority", 0), d.get("fullnessValue", 0), d.get("returnItem"), d.get("onUseEffect")]
                for d in b.get("itemInteract", {}).get("desiredItems", []) if d.get("item")],
     }
+    if swim.get("canBreatheUnderlava", False):
+        out["bl"] = True
+    if swim.get("canWalkOnLava", False):
+        out["wl"] = True
+    if b.get("fireImmune", False):
+        out["fi"] = True
     if rest.get("canSleep", False):
         try:
             light = int_range(rest.get("light"), [0, 15])
@@ -100,7 +109,70 @@ def hates(sp):
     return out
 
 
+SURFACE_MAGIKARP = ("q.entity.is_pokemon && q.entity.species.identifier == 'cobblemon:magikarp' && "
+                    "q.entity.world.is_air(q.entity.x, q.entity.y + 1, q.entity.z)")
+
+
+def idle_targets(task):
+    """Specialize only the exact predicates supported by the world AI."""
+    out = {}
+    if task.get("type") not in ("add_tasks_to_activity", "cobblemon:add_tasks_to_activity") or task.get("activity") != "idle":
+        return out
+    for group in task.get("tasksByPriority", {}).values():
+        for t in group:
+            if t in ("point_to_spawn", "cobblemon:point_to_spawn"):
+                out["point_to_spawn"] = True
+            if isinstance(t, dict) and t.get("type") in ("target_entity", "cobblemon:target_entity") and t.get("entityCondition") == SURFACE_MAGIKARP:
+                out["target_magikarp"] = num(t.get("range"), 24)
+    return out
+
+
+def profiles(sp):
+    """FormPokemonBehaviour inherits each absent section, replacing whole sections when supplied."""
+    form = sp if "hitbox" in sp else (sp.get("forms") or [{}])[0]
+    base = sp.get("behaviour") or form.get("behaviour") or {}
+    tasks = {"ab": applied(sp)}
+    for task in sp.get("ai", []):
+        if isinstance(task, dict):
+            tasks.update(idle_targets(task))
+        if isinstance(task, dict) and task.get("type") == "cobblemon:set_variables":
+            values = task.get("variableValues", {})
+            if any(key.startswith("hover_wander_") for key in values):
+                lo = int(values.get("hover_wander_minimum_height", 0))
+                hi = int(values.get("hover_wander_maximum_height", 6))
+                assert 0 <= lo <= hi
+                tasks["hover"] = [lo, hi]
+    if hate := hates(sp):
+        tasks["he"] = hate
+    standard = {**behaviour(base), **tasks}
+    variants = {}
+    for f in sp.get("forms", []):
+        if not f.get("aspects") or not f.get("behaviour"):
+            continue
+        overrides = {k: v for k, v in f["behaviour"].items() if v is not None}
+        profile = {**behaviour({**base, **overrides}), **tasks}
+        if profile != standard:
+            variants["+".join(f["aspects"])] = profile
+    return standard, variants
+
+
 def selftest():
+    lava = behaviour({"fireImmune": True, "moving": {"swim": {"canWalkOnLava": True}}})
+    assert lava["fi"] and lava["wl"] and not lava["sl"]
+    target = {"type": "cobblemon:target_entity", "entityCondition": SURFACE_MAGIKARP}
+    task = {"type": "add_tasks_to_activity", "activity": "idle", "tasksByPriority": {"2": ["point_to_spawn"], "7": [target]}}
+    assert idle_targets(task) == {"point_to_spawn": True, "target_magikarp": 24}
+    assert not idle_targets({**task, "activity": "fight"})
+    target["range"] = 10
+    assert idle_targets(task)["target_magikarp"] == 10
+    target["entityCondition"] = "true"
+    assert idle_targets(task) == {"point_to_spawn": True}
+    base, forms = profiles({"hitbox": {}, "behaviour": {"moving": {"walk": {"canWalk": False}},
+        "resting": {"canSleep": True}}, "forms": [{"aspects": ["same"], "behaviour": {}},
+        {"aspects": ["regional", "mode"], "behaviour": {"moving": {"fly": {"canFly": True}}}}]})
+    assert set(forms) == {"regional+mode"}
+    alt = forms["regional+mode"]
+    assert not base["w"] and alt["w"] and alt["f"] and alt["r"] == base["r"]
     d = behaviour({})
     assert d["w"] and d["sw"] and not d["f"] and d["fl"] and not d["ds"] and d["ws"] == 0.35 and d["r"] is None and d["h"] is None
     assert int_range("0-4", None) == [0, 4] and int_range(-1, None) == [-1, -1] and int_range("4..8".replace("..", "-"), None) == [4, 8]
@@ -126,20 +198,28 @@ if __name__ == "__main__":
     selftest()
     if "--test" in sys.argv:
         sys.exit()
+    if not SPECIES.is_dir():
+        sys.exit("Missing Cobblemon source: " + str(SPECIES))
     known = {f.stem for f in (MOD / "data/cobblemon/horizon/entity_type").glob("*.json")}
-    out = {}
+    out, forms = {}, {}
     for f in sorted(SPECIES.glob("*/*.json")):
         if f.stem in known:
             sp = json.loads(f.read_text())
-            # shortcut: forms with a behaviour of their own use the species' (none of the ported forms differ in a way the brain reads).
-            form = sp if "hitbox" in sp else (sp.get("forms") or [{}])[0]
-            out[f.stem] = behaviour(sp.get("behaviour") or form.get("behaviour") or {})
-            out[f.stem]["ab"] = applied(sp)
-            if hates(sp):
-                out[f.stem]["he"] = hates(sp)
+            out[f.stem], variants = profiles(sp)
+            if variants:
+                forms[f.stem] = variants
+    assert out["combee"]["hover"] == [1, 3] and out["ninjask"]["hover"] == [2, 10]
+    assert [s for s, b in out.items() if b.get("point_to_spawn")] == ["nosepass"]
+    assert {s: b["target_magikarp"] for s, b in out.items() if "target_magikarp" in b} == {"pidgeotto": 24}
+    assert out and forms["articuno"]["galarian"]["w"] is False
+    assert out["vulpix"]["sl"] and not forms["vulpix"]["alolan"]["sl"]
+    assert {s for s, b in out.items() if b.get("bl")} == {"magcargo", "slugma", "centiskorch", "sizzlipede"}
+    assert forms["vulpix"]["alolan"]["ab"] == out["vulpix"]["ab"]
     text = json.dumps(out, separators=(",", ":"), sort_keys=True)
-    assert '"###' not in text
+    variants = json.dumps(forms, separators=(",", ":"), sort_keys=True)
+    assert '"###' not in text and '"###' not in variants
     path = MOD / "src/ai/data.rs"
     path.parent.mkdir(exist_ok=True)
-    path.write_text(f'//! Generated by tools/convert_behaviour.py.\npub const BEHAVIOUR: &str = r###"{text}"###;\n')
-    print(f"{len(out)} behaviours -> {path}")
+    path.write_text(f'//! Generated by tools/convert_behaviour.py.\npub const BEHAVIOUR: &str = r###"{text}"###;\n'
+                    f'pub const FORMS: &str = r###"{variants}"###;\n', encoding="utf8", newline="\n")
+    print(f"{len(out)} behaviours, {sum(map(len, forms.values()))} form overrides -> {path}")

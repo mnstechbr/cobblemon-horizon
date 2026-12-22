@@ -39,17 +39,6 @@ fn rel(p: [i32; 3], dy: i32) -> [i32; 3] {
     [p[0], p[1] + dy, p[2]]
 }
 
-fn dir(name: &str) -> [i32; 3] {
-    match name {
-        "down" => [0, -1, 0],
-        "up" => [0, 1, 0],
-        "north" => [0, 0, -1],
-        "south" => [0, 0, 1],
-        "west" => [-1, 0, 0],
-        _ => [1, 0, 0],
-    }
-}
-
 fn dir_name(d: Direction) -> &'static str {
     match d {
         Direction::Down => "down",
@@ -84,17 +73,11 @@ fn grow_into(level: &dyn LevelHost, state: BlockState) -> Option<BlockState> {
 }
 
 /// wisternCanSurvive: a root needs a solid face behind it, a hanging piece a wistensu above.
-/// shortcut: engine-blocked: isFaceSturdy is read as "a block that isn't air or replaceable" (LevelHost has no face support);
-/// upgrade when it does.
-fn can_survive(level: &dyn LevelHost, state: BlockState, pos: [i32; 3]) -> bool {
+fn can_survive(level: &dyn LevelHost, state: BlockState, pos: [i32; 3]) -> Option<bool> {
     if prop(level, state, "root").as_deref() == Some("true") {
-        let f = dir(&prop(level, state, "facing").unwrap_or_default());
-        let behind = [pos[0] - f[0], pos[1] - f[1], pos[2] - f[2]];
-        let solid = id_at(level, behind).is_some_and(|id| !is_air(&id));
-        let replaceable = level.block_state(behind).is_some_and(|s| level.block_in_tag(s.block(), "minecraft:replaceable") == Some(true));
-        solid && !replaceable
+        super::crops::backing_face(level, state, pos)
     } else {
-        wistensu_at(level, rel(pos, 1))
+        id_at(level, rel(pos, 1)).map(|id| is_wistensu(Some(&id)))
     }
 }
 
@@ -155,7 +138,7 @@ impl BlockPart for Wistensu {
     }
 
     fn can_survive(&self, level: &dyn LevelHost, ev: &mut CanSurviveEvent) -> Option<bool> {
-        Some(can_survive(level, ev.state, xyz(ev.pos)))
+        can_survive(level, ev.state, xyz(ev.pos))
     }
 
     /// wisternUpdateShape, then the head becomes a vine piece once something grows under it and a vine piece
@@ -163,7 +146,7 @@ impl BlockPart for Wistensu {
     /// template's GrowingPlantBlock.tick).
     fn update_shape(&self, level: &mut dyn LevelTicksHost, ev: &mut UpdateShapeEvent) -> Option<BlockState> {
         let pos = xyz(ev.pos);
-        if !can_survive(level, ev.state, pos) {
+        if can_survive(level, ev.state, pos) == Some(false) {
             level.schedule_block_tick(pos, ev.state.block(), 1);
         }
         let neighbour = is_wistensu(level.state_block(ev.neighbour));

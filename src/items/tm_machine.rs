@@ -59,6 +59,7 @@ pub(crate) fn register(r: &mut dyn Registrar) {
     super::hopper::register(r, &be, super::hopper::Rules { slots: SLOTS, max: 99, place: may_place, take: |slot, _| slot == RESULT });
     let all: Vec<usize> = (0..SLOTS).collect();
     r.block_container(&block, ModContainer {
+        facing: None,
         slots: SLOTS,
         faces: std::array::from_fn(|_| all.clone()),
         inputs: vec![BLANK, 2, 3, 4],
@@ -214,7 +215,7 @@ struct Machine;
 impl BlockPart for Machine {
     /// getStateForPlacement: facing the placer, empty, idle, shut, waterlogged in water.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
-        let facing = match ((ev.context.yaw / 90.0 + 0.5).floor() as i32) & 3 {
+        let facing = match ((crate::blocks::placement_yaw(ev.context.source) / 90.0 + 0.5).floor() as i32) & 3 {
             0 => "north",
             1 => "east",
             2 => "south",
@@ -393,9 +394,9 @@ impl BlockEntityPart for Machine {
             return None;
         }
         let (x, y) = (15.0, 144.0);
-        let mut slots = vec![Some([x + 37.0, y - 28.0]), Some([x + 90.0, y - 28.0])];
+        let mut slots = vec![crate::blocks::screen_slot([x + 37.0, y - 28.0]), crate::blocks::screen_slot([x + 90.0, y - 28.0])];
         for i in 0..3 {
-            slots.push(Some([x + 114.0 + 18.0 * i as f32, y - 28.0]));
+            slots.push(crate::blocks::screen_slot([x + 114.0 + 18.0 * i as f32, y - 28.0]));
         }
         Some(Screen {
             width: WIDTH,
@@ -407,6 +408,7 @@ impl BlockEntityPart for Machine {
             own_background: true,
             recipe_book: None,
             recipe_book_toggle: None,
+            ..Default::default()
         })
     }
 

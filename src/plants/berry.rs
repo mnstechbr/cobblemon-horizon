@@ -486,7 +486,10 @@ pub(crate) fn remove_mulch(host: &mut dyn ServerHost, level: LevelRef, pos: [i32
     e.mulch_duration = 0;
     store(host, level, pos, &e);
     level.play_sound(host, "cobblemon:block.mulch.remove", pos.map(|c| c as f64 + 0.5), SoundSource::Blocks, 0.6, 1.0);
-    // shortcut: engine-blocked: no spawnDestroyParticles: LevelRef::level_event 2001 needs vanilla's numeric Block.getId(state) and no host call gives it; upgrade when one does.
+    // BerryBlock.useWithoutItem uses the planted model for the debris, keeping the bush at its real age.
+    if let Some(planted) = with(&*host, state, "age", "0") {
+        let _ = level.block_break_effect(host, pos, planted);
+    }
     true
 }
 

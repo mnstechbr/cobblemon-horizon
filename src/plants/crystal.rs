@@ -6,15 +6,17 @@ use std::collections::{HashSet, VecDeque};
 
 use mod_api::{
     BlockPart, BlockPos, BlockState, BlockUpdateFlags, Direction, Flow, LevelHost, LevelWriteHost, RandomSource,
-    RandomTickEvent, Registrar, StateForPlacementEvent, TickBlockEvent,
+    RandomTickEvent, Registrar, StateForPlacementEvent,
 };
 
 use super::crops::id_at;
 use super::prop;
 
+mod generation;
+
 const COLOURS: [&str; 3] = ["", "sky_", "black_"];
 const GEMS: [&str; 18] = [
-    "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug",
+    "normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug",
     "rock", "ghost", "dragon", "dark", "steel", "fairy",
 ];
 const CORE: &str = "cobblemon:deepslate_crystal_core";
@@ -48,6 +50,7 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         let k = r.block_key(&format!("cobblemon:{c}tumblestone_cluster"));
         r.block_part(k, Budding(String::new()));
     }
+    generation::register(r);
     let k = r.block_key(CORE);
     r.block_part(k, Core);
     for g in GEMS {
@@ -143,13 +146,17 @@ fn cluster_of(gem_block: &str) -> Option<String> {
 /// getConnectedGemBlocks: `pos` and every type gem block joined to it face to face.
 /// shortcut: capped at 4096 blocks so a huge gem build can't stall the tick.
 fn connected(level: &dyn LevelHost, pos: [i32; 3]) -> Vec<[i32; 3]> {
+    connected_from(pos, |p| is_gem_block(level, p))
+}
+
+fn connected_from(pos: [i32; 3], mut is_gem: impl FnMut([i32; 3]) -> bool) -> Vec<[i32; 3]> {
     let mut out = vec![pos];
     let mut seen = HashSet::from([pos]);
     let mut queue = VecDeque::from([pos]);
     while let Some(cur) = queue.pop_front() {
         for (_, d) in DIRS {
             let n = add(cur, d);
-            if seen.insert(n) && is_gem_block(level, n) {
+            if seen.insert(n) && is_gem(n) {
                 out.push(n);
                 queue.push_back(n);
                 if out.len() >= 4096 {
@@ -184,20 +191,19 @@ fn connected_clusters(level: &dyn LevelHost, gems: &[[i32; 3]]) -> Vec<([i32; 3]
 
 /// decideClusterGrowthType: none 25%, full 50%, stunted 25%; no full ones on a gem mass past 16 blocks.
 fn decide_growth(level: &mut dyn LevelWriteHost, pos: [i32; 3]) -> &'static str {
-    let types: &[(&str, f64)] = if connected(level, pos).len() > MAX_CONNECTED {
-        &[("none", 0.25), ("stunted", 0.25)]
+    growth_type(connected(level, pos).len(), level.with_random(|r| r.next_double()).unwrap_or(0.0))
+}
+
+fn growth_type(size: usize, roll: f64) -> &'static str {
+    if size > MAX_CONNECTED {
+        if roll <= 0.5 { "none" } else { "stunted" }
+    } else if roll <= 0.25 {
+        "none"
+    } else if roll <= 0.75 {
+        "full"
     } else {
-        &[("none", 0.25), ("full", 0.5), ("stunted", 0.25)]
-    };
-    let total: f64 = types.iter().map(|t| t.1).sum();
-    let mut roll = level.with_random(|r| r.next_double()).unwrap_or(0.0) * total;
-    for &(t, c) in types {
-        roll -= c;
-        if roll <= 0.0 {
-            return t;
-        }
+        "stunted"
     }
-    "none"
 }
 
 /// addClustersToBlock: each open face of a gem block may (10%) sprout a cluster of its type.
@@ -245,9 +251,8 @@ fn advance(level: &mut dyn LevelWriteHost, pos: [i32; 3], state: BlockState) {
     }
 }
 
-/// growClusters: the clusters facing away from a gem block may (10%) advance; `force` (worldgen) advances every
-/// cluster beside it.
-fn grow_clusters(level: &mut dyn LevelWriteHost, pos: [i32; 3], force: bool) {
+/// growClusters: the clusters facing away from a gem block may (10%) advance on random ticks.
+fn grow_clusters(level: &mut dyn LevelWriteHost, pos: [i32; 3]) {
     for (name, d) in DIRS {
         let n = add(pos, d);
         let Some(s) = level.block_state(n) else { continue };
@@ -255,7 +260,7 @@ fn grow_clusters(level: &mut dyn LevelWriteHost, pos: [i32; 3], force: bool) {
             continue;
         }
         let roll = prop(level, s, "facing").as_deref() == Some(name) && rand_f(level) < GROWTH_CHANCE;
-        if roll || force {
+        if roll {
             advance(level, n, s);
         }
     }
@@ -279,25 +284,11 @@ impl BlockPart for Core {
             let (p, _) = clusters[rand_i(level, clusters.len() as i32) as usize];
             level.set_block_property(p, "growth_type", "full", 3);
         }
-        expand(level, pos, false);
-        Flow::Cancel
-    }
-
-    /// Only worldgen schedules the core (`world::type_gems` runs it at once): TypeGemFeature's
-    /// typeGemInitialExpansionCycles forced expansions.
-    fn tick_block(&self, level: &mut dyn LevelWriteHost, ev: &mut TickBlockEvent) -> Flow {
-        for _ in 0..INITIAL_EXPANSION_CYCLES {
-            expand(level, xyz(ev.pos), true);
+        for g in gems {
+            add_clusters(level, g);
+            grow_clusters(level, g);
         }
         Flow::Cancel
-    }
-}
-
-/// TypeGemCoreBlock.expand.
-fn expand(level: &mut dyn LevelWriteHost, pos: [i32; 3], force: bool) {
-    for g in connected(level, pos) {
-        add_clusters(level, g);
-        grow_clusters(level, g, force);
     }
 }
 
@@ -305,6 +296,20 @@ struct Cluster;
 
 #[mod_api::horizon_part]
 impl BlockPart for Cluster {
+    fn can_survive(&self, level: &dyn LevelHost, ev: &mut mod_api::CanSurviveEvent) -> Option<bool> {
+        super::crops::backing_face(level, ev.state, xyz(ev.pos))
+    }
+
+    fn update_shape(&self, level: &mut dyn mod_api::LevelTicksHost, ev: &mut mod_api::UpdateShapeEvent) -> Option<BlockState> {
+        let facing = prop(level, ev.state, "facing")?;
+        if dir_vec(dir_name(ev.direction)) == neg(dir_vec(&facing))
+            && super::crops::backing_face(level, ev.state, xyz(ev.pos)) == Some(false)
+        {
+            return level.block_state_id("minecraft:air");
+        }
+        None
+    }
+
     /// getStateForPlacement: facing the clicked face; it grows (full) only when placed on the crystal core.
     fn state_for_placement(&self, level: &dyn LevelHost, ev: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
         let face = dir_name(ev.context.face);

@@ -14,8 +14,7 @@
   "parent": "cobblemon:geological/obtain_ancient_tm",
   "criteria": {
     "register_all_tms": {
-      "trigger": "cobblemon:has_learn_all_tm",
-      "conditions": {}
+      "trigger": "minecraft:impossible"
     }
   },
   "requirements": [

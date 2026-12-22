@@ -1,13 +1,11 @@
 //! What Cobblemon's species dev commands change at runtime (ChangeScaleAndSize, ChangeWalkSpeed, ChangeEyeHeight,
 //! TransformModelPartCommand): kept here until the game restarts, as Kotlin keeps them on the loaded species and
 //! models. The renderer and the AI read them back.
-//! shortcut: engine-blocked: the overrides live in this process, so they reach the renderer of a single player game (Kotlin's
-//! TransformModelPartCommand is client-only too) but not a remote client; eye heights are stored and shown, but
-//! no API sets an entity's eye height, so they change nothing yet.
+//! Model transforms are local to the issuing client. Size and eye edits are shared with all viewers.
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use mod_api::ModelPart;
+use mod_api::{IPayloadContext, IPayloadHandler, ModelPart, PayloadBytes, PayloadHandleError, ServerHost};
 
 use crate::riding::props::{Props, Style};
 use serde_json::Value;
@@ -51,7 +49,7 @@ impl Transform {
 #[derive(Default)]
 struct State {
     sizes: HashMap<String, Size>,
-    walk: HashMap<String, (f64, &'static Value)>,
+    walk: HashMap<String, f64>,
     /// standing, flying, swimming.
     eyes: HashMap<String, [Option<f32>; 3]>,
     parts: HashMap<String, Vec<(String, Transform)>>,
@@ -68,6 +66,90 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     f(S.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_default())
 }
 
+pub const OVERRIDES: &str = "cobblemon:dev_overrides";
+
+// One species per packet, including on login. Only the server sends dimensions.
+// Use absolute values because the integrated server shares this state with its client.
+fn snapshot(s: &State, species: &str) -> Value {
+    let size = s.sizes.get(species).map(|v| [v.scale, v.width, v.height]);
+    let eyes = s.eyes.get(species).copied().unwrap_or_default();
+    serde_json::json!([species, size, eyes])
+}
+
+pub(super) fn broadcast(host: &mut dyn ServerHost, species: &str) {
+    let data = with(|s| snapshot(s, species));
+    for p in host.players().server_players() {
+        super::tools::send(host, p.uuid(), OVERRIDES, &data);
+    }
+}
+
+pub fn logged_in(host: &mut dyn ServerHost, player: u128) {
+    let edits = with(|s| {
+        s.sizes.keys().chain(s.eyes.keys().filter(|k| !s.sizes.contains_key(*k)))
+            .map(|k| snapshot(s, k)).collect::<Vec<_>>()
+    });
+    for data in edits {
+        super::tools::send(host, player, OVERRIDES, &data);
+    }
+}
+
+pub fn disconnect() {
+    with(|s| {
+        s.walk.clear();
+        s.sizes.clear();
+        s.eyes.clear();
+        s.parts.clear();
+    });
+}
+
+type Dimensions = (String, Option<[f32; 3]>, [Option<f32>; 3]);
+type PartEdit = (String, String, String, [f32; 3]);
+
+fn apply_packet(bytes: &[u8]) {
+    if let Ok((species, size, eyes)) = serde_json::from_slice::<Dimensions>(bytes) {
+        with(|s| {
+            if let Some([scale, width, height]) = size {
+                s.sizes.insert(species.clone(), Size { scale, width, height });
+            }
+            s.eyes.insert(species, eyes);
+        });
+    } else if let Ok((species, part, kind, values)) = serde_json::from_slice::<PartEdit>(bytes) {
+        if matches!(kind.as_str(), "position" | "rotation" | "scale") {
+            transform_part(&species, &part, &kind, values);
+        }
+    }
+}
+
+pub struct OverridesHandler;
+
+impl IPayloadHandler for OverridesHandler {
+    fn handle(&self, payload: PayloadBytes, _: &mut dyn IPayloadContext) -> Result<(), PayloadHandleError> {
+        apply_packet(&payload.0);
+        Ok(())
+    }
+}
+
+#[test]
+fn visual_edits_round_trip_to_viewers() {
+    let species = "dev_packet_test";
+    let size = Size { scale: 0.25, width: 1.2, height: 2.5 };
+    let mut server = State::default();
+    server.sizes.insert(species.into(), size);
+    server.eyes.insert(species.into(), [None, Some(0.5), Some(0.2)]);
+    let packet = snapshot(&server, species).to_string();
+    for _ in 0..2 {
+        apply_packet(packet.as_bytes());
+    }
+    assert_eq!(self::size(species), Some(size));
+    assert_eq!(eye_height(species, 0), None);
+    assert_eq!(eye_height(species, 1), Some(0.5));
+    assert_eq!(eye_height(species, 2), Some(0.2));
+    apply_packet(br#"["dev_packet_test","head","bogus",[1,2,3]]"#);
+    assert!(part_transforms(species).is_empty());
+    apply_packet(br#"["dev_packet_test","head","position",[1,2,3]]"#);
+    assert_eq!(part_transforms(species)[0].1.position, [1.0, 2.0, 3.0]);
+}
+
 pub fn set_size(species: &str, size: Size) {
     with(|s| s.sizes.insert(species.into(), size));
 }
@@ -78,22 +160,11 @@ pub fn size(species: &str) -> Option<Size> {
 }
 
 pub fn set_walk_speed(species: &str, speed: f64) {
-    with(|s| s.walk.retain(|k, _| k != species));
-    with(|s| s.walk.insert(format!("pending:{species}"), (speed, &Value::Null)));
+    with(|s| s.walk.insert(species.into(), speed));
 }
 
-/// The species' behaviour with /changewalkspeed's walk speed (`ws`); each new speed leaks one copy, only on use
-/// of the dev command.
-pub fn behaviour(species: &str, b: &'static Value) -> &'static Value {
-    with(|s| {
-        if let Some((speed, _)) = s.walk.remove(&format!("pending:{species}")) {
-            let mut v = b.clone();
-            v["ws"] = speed.into();
-            let leaked: &'static Value = Box::leak(Box::new(v));
-            s.walk.insert(species.into(), (speed, leaked));
-        }
-        s.walk.get(species).map_or(b, |w| w.1)
-    })
+pub fn walk_speed(species: &str) -> Option<f64> {
+    with(|s| s.walk.get(species).copied())
 }
 
 pub fn set_eye_height(species: &str, which: usize, height: f32) {
@@ -163,12 +234,11 @@ pub fn ride_overrides(key: &str, uuid: &str, mut p: Props) -> Props {
 #[cfg(test)]
 #[test]
 fn overrides() {
-    static B: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
-    let b = B.get_or_init(|| serde_json::json!({"ws": 0.35}));
-    assert_eq!(behaviour("devtest", b)["ws"], 0.35);
+    assert_eq!(walk_speed("devtest"), None);
     set_walk_speed("devtest", 0.8);
-    assert_eq!(behaviour("devtest", b)["ws"], 0.8);
-    assert_eq!(behaviour("devtest", b)["ws"], 0.8);
+    assert_eq!(walk_speed("devtest"), Some(0.8));
+    set_walk_speed("devtest", 0.6);
+    assert_eq!(walk_speed("devtest"), Some(0.6));
     transform_part("devtest", "head", "rotation", [1.0, 0.0, 0.0]);
     transform_part("devtest", "head", "scale", [2.0, 2.0, 2.0]);
     let t = part_transforms("devtest");

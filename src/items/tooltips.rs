@@ -1,10 +1,10 @@
 //! Cobblemon's item tooltips (client/tooltips): TooltipManager.generateTooltips over its generators in registration
 //! order (Cobblemon, RecipeSeasoningAbsorption, FishingBait, Seasoning, FishingRod, Aprijuice, TechnicalMachine).
 //! PokePuffTooltipGenerator is left out: its item (POKE_PUFF) is commented out in 1.8.4's CobblemonItems.
-//! shortcut: engine-blocked: TooltipManager's HIDE_ADDITIONAL_TOOLTIP check has no counterpart on this version's
-//! `tooltip_display` (Cobblemon's own note says it changes in 1.21.5); upgrade when Cobblemon picks one.
+//! In 26.3 tooltip_display replaces HIDE_ADDITIONAL_TOOLTIP. Respect both the whole-stack
+//! switch and the visibility of individual Cobblemon components without changing the stack.
 use mod_api::text::TextStyle;
-use mod_api::{ClientHost, Host, ItemStack, ItemTooltipEvent, Text};
+use mod_api::{ClientHost, Compound, Host, ItemStack, ItemTooltipEvent, Tag, Text};
 
 use crate::cooking::{self, BaitEffect, Cooked, Fits, Seasoning, FLAVOURS, RIDING_STATS};
 use crate::items::tm;
@@ -57,24 +57,83 @@ struct Stack<'a> {
     seasoning: Option<&'static Seasoning>,
 }
 
+const DISPLAY: &str = "minecraft:tooltip_display";
+
+fn display_override<'a>(patch: Option<&'a Compound>, default: Option<&'a Tag>) -> Option<&'a Compound> {
+    if patch.is_some_and(|p| p.contains_key(&"!minecraft:tooltip_display".into())) {
+        return None;
+    }
+    match patch.and_then(|p| p.get(&DISPLAY.into())).or(default) {
+        Some(Tag::Compound(c)) => Some(c),
+        _ => None,
+    }
+}
+
+fn hidden(display: Option<&Compound>, component: &str) -> bool {
+    let Some(d) = display else { return false };
+    if matches!(d.get(&"hide_tooltip".into()), Some(Tag::Byte(v)) if *v != 0) { return true; }
+    let Some(Tag::List(ids)) = d.get(&"hidden_components".into()) else { return false };
+    ids.iter().any(|id| matches!(id, Tag::String(s) if s.to_string_lossy() == component))
+}
+
+fn visible_food(c: &mut Cooked, display: Option<&Compound>) {
+    if display.is_none() { return; }
+    if hidden(display, "cobblemon:flavour") { c.flavours = None; }
+    if hidden(display, "cobblemon:food_colour") { c.colours.clear(); }
+    if hidden(display, "cobblemon:bait_effects") { c.bait.clear(); }
+    if hidden(display, "cobblemon:ingredient") { c.ingredients.clear(); }
+    if hidden(display, "cobblemon:food") { c.food = None; }
+    if hidden(display, "cobblemon:ride_boosts") { c.ride.clear(); }
+    if hidden(display, "cobblemon:mob_effects") { c.effects.clear(); }
+}
+
+#[test]
+fn tooltip_display_overrides_defaults_and_filters_only_hidden_fields() {
+    let mut all = Compound::new();
+    all.insert("hide_tooltip".into(), Tag::Byte(1));
+    let default = Tag::Compound(all);
+    assert!(hidden(display_override(None, Some(&default)), ""));
+    let mut display = Compound::new();
+    display.insert("hidden_components".into(), Tag::List(vec![Tag::String("cobblemon:flavour".into()), Tag::String("cobblemon:tm_move".into())]));
+    let mut patch = Compound::new();
+    patch.insert(DISPLAY.into(), Tag::Compound(display));
+    let show = display_override(Some(&patch), Some(&default));
+    assert!(hidden(show, "cobblemon:tm_move"));
+    assert!(!hidden(show, "cobblemon:bait"));
+    let mut c = Cooked { flavours: Some([2; 6]), food: Some((2, 0.5)), ..Default::default() };
+    visible_food(&mut c, show);
+    assert_eq!(c.flavours, None);
+    assert_eq!(c.food, Some((2, 0.5)));
+    patch.remove(&DISPLAY.into());
+    patch.insert("!minecraft:tooltip_display".into(), Tag::Compound(Compound::new()));
+    assert!(display_override(Some(&patch), Some(&default)).is_none());
+}
+
 /// TooltipManager.generateTooltips: standard lines, the category lines unless shift shows the additional ones,
 /// then the additional lines or "hold shift".
 pub fn item_tooltip(host: &dyn ClientHost, ev: &mut ItemTooltipEvent<'_>) {
     let stack: &ItemStack = ev.stack;
     let h: &dyn Host = host;
+    let patch = stack.components().map(|c| c.as_nbt());
+    let default = h.item_default_component(stack.item(), DISPLAY);
+    let display = display_override(patch, default.as_ref());
+    if hidden(display, "") { return; }
+    let show_rod = !hidden(display, "cobblemon:bait");
+    let show_tm = !hidden(display, "cobblemon:tm_move");
     let id = stack.item().id(h);
     let fits = cooking::host_fits(h);
-    let cooked = Cooked::of(stack);
-    let rod_bait = crate::fishing::rod_bait(stack);
+    let mut cooked = Cooked::of(stack);
+    if let Some(c) = &mut cooked { visible_food(c, display); }
+    let rod_bait = if show_rod { crate::fishing::rod_bait(stack) } else { None };
     let s = Stack { id: &id, fits: &fits, cooked: cooked.as_ref(), seasoning: cooking::seasoning(&fits, &id) };
 
     let mut standard = cobblemon_lines(host, stack, &id);
-    standard.extend(crate::fishing::rod_lines(stack));
+    if show_rod { standard.extend(crate::fishing::rod_lines(stack)); }
 
-    let mut category = absorption_lines(h, &s);
+    let mut category = if patch.is_some_and(cooking::crafted) { vec![] } else { absorption_lines(h, &s) };
     category.extend(bait_item_lines(&s));
     category.extend(seasoning_category(&s));
-    if id == tm::ITEM {
+    if show_tm && id == tm::ITEM {
         category.push(lang("item_class.technical_machine", "blue"));
     }
 
@@ -85,7 +144,7 @@ pub fn item_tooltip(host: &dyn ClientHost, ev: &mut ItemTooltipEvent<'_>) {
         additional.extend(seasoning_additional(&Stack { id: bait, fits: &fits, cooked: bait_cooked.as_ref(), seasoning: cooking::seasoning(&fits, bait) }));
     }
     additional.extend(aprijuice_lines(&s));
-    additional.extend(tm_lines(host, stack));
+    if show_tm { additional.extend(tm_lines(host, stack)); }
 
     let shift = host.is_key_down("key.keyboard.left.shift") || host.is_key_down("key.keyboard.right.shift");
     let mut lines = standard;
@@ -125,11 +184,6 @@ fn cobblemon_lines(host: &dyn ClientHost, stack: &ItemStack, id: &str) -> Vec<Te
 
 /// RecipeSeasoningAbsorptionTooltipGenerator: which seasoning data the cooking pot recipes making this item take.
 fn absorption_lines(host: &dyn Host, s: &Stack) -> Vec<Text> {
-    // shortcut: no CRAFTED component in the port, so cooking data on the stack stands for "came out of the pot"
-    // (a plain cooked result carries none); upgrade when the result slot marks its stacks.
-    if s.cooked.is_some() {
-        return vec![];
-    }
     let recipes = cooking::recipes(host);
     let uses = |p: &str| recipes.iter().any(|r| r.result == s.id && r.processors.iter().any(|x| x == p));
     let accepted: Vec<Text> = [

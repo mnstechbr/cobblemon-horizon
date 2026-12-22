@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use mod_api::{
-    ClientHost, Compound, DrawContext, GuiDraw, GuiEntity, GuiEntityLook, GuiEntityView, IPayloadContext, IPayloadHandler, PayloadBytes, PayloadHandleError, PayloadId,
+    ClientHost, DrawContext, GuiDraw, GuiEntity, GuiEntityLook, GuiEntityView, IPayloadContext, IPayloadHandler, PayloadBytes, PayloadHandleError, PayloadId,
     SoundPlay, Text,
 };
 use serde_json::Value;
