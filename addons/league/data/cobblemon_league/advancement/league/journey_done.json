@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:nether_star"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.journey_done"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.journey_done.desc"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/journey_half"
+}

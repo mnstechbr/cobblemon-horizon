@@ -13,32 +13,13 @@ fn indicator(rank: u8) -> &'static str {
     }
 }
 
-// Always retain each element once, even for an incomplete user-specified order.
-fn indicator_order(raw: &str) -> [usize; 6] {
-    let keys = ["ball", "shiny", "alpha", "gender", "size", "name"];
-    let mut order = [usize::MAX; 6];
-    let mut count = 0;
-    for key in raw.split(',').chain(keys) {
-        if let Some(index) = keys.iter().position(|k| key.trim().eq_ignore_ascii_case(k)) {
-            if !order.contains(&index) {
-                order[count] = index;
-                count += 1;
-                if count == order.len() {
-                    break;
-                }
-            }
-        }
-    }
-    order
-}
-
 #[test]
 fn badge_order_retains_unknown_name_slot_and_deduplicates() {
     assert_eq!(
-        indicator_order(" NAME, ball ,Ball,?,alpha"),
+        api::label_order(" NAME, ball ,Ball,?,alpha"),
         [5, 0, 2, 1, 3, 4]
     );
-    assert_eq!(indicator_order(""), [0, 1, 2, 3, 4, 5]);
+    assert_eq!(api::label_order(""), [0, 1, 2, 3, 4, 5]);
 }
 
 pub(super) fn badge(
@@ -82,7 +63,7 @@ pub(super) fn badge(
     let mut label = Text::literal("");
     let mut prefix = None;
     let mut first = true;
-    for index in indicator_order(&c.indicatorOrder) {
+    for index in api::label_order(&c.indicatorOrder) {
         let Some(piece) = pieces[index].take() else {
             continue;
         };

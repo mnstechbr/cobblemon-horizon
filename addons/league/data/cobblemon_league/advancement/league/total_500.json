@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:timer_ball"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.total_500"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.total_500.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/total_250"
+}

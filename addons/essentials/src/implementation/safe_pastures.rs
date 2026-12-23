@@ -21,6 +21,7 @@ fn protected_source(source: &str, c: &Config) -> bool {
 fn pasture_damage_list_can_be_disabled_without_losing_entries() {
     let mut c = Config::default();
     c.pastureAllowDamage = "minecraft:lava, custom:effect".into();
+    c.safePastures = false;
     assert!(!protected_source("minecraft:freeze", &c));
     c.safePastures = true;
     assert!(!protected_source("minecraft:lava", &c));

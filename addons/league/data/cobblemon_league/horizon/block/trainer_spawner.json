@@ -1,0 +1,24 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 3.0,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "powered": {
+      "type": "boolean"
+    },
+    "locked": {
+      "type": "boolean"
+    },
+    "inverted": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "powered": "false",
+    "locked": "false",
+    "inverted": "false"
+  },
+  "item": true
+}

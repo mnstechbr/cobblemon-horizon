@@ -326,11 +326,10 @@ pub fn tick(host: &mut dyn ServerHost, chunks: &[(BattleId, String)]) {
         b.spectators.retain(|s| host.player(*s).is_some());
         if b.over.is_none() && !b.captured && !still_on(host, b) {
             // PokemonBattle.checkFlee: the wild Pokémon is healed and the player told.
-            b.over = Some(false);
-            b.wild.heal();
-            let flee = tr("battle.flee", vec![]).with_style(super::ui::style(false, false, Some("yellow")));
-            tell(host, b.player, flee);
+            flee(host, b);
         }
+        let entities = vec![crate::party::sendout::entity_of(b.player, &b.active), Some(b.entity)];
+        if b.over.is_none() && b.timeline.moved(entities) { send_state(host, b); }
     }
     let (done, mut running): (Vec<_>, Vec<_>) = battles.into_iter().partition(|b| b.over.is_some());
     BATTLES.lock().unwrap().append(&mut running);
@@ -346,6 +345,13 @@ pub fn tick(host: &mut dyn ServerHost, chunks: &[(BattleId, String)]) {
         *t > 0
     });
     CLOSING.lock().unwrap().append(&mut closing);
+}
+
+fn flee(host: &mut dyn ServerHost, b: &mut Battle) {
+    b.over = Some(false);
+    b.wild.heal();
+    let text = tr("battle.flee", vec![]).with_style(super::ui::style(false, false, Some("yellow")));
+    tell(host, b.player, text);
 }
 
 /// PokemonBattle.checkFlee: the player is online and within the flee distance of a wild Pokémon that still exists.
@@ -539,6 +545,14 @@ fn action(host: &mut dyn ServerHost, player: u128, text: &str) {
     let mut battles = BATTLES.lock().unwrap();
     let Some(b) = battles.iter_mut().find(|b| b.player == player) else { return };
     // BattleGeneralActionSelection: Capture and Run minimise the GUI; PokemonBattle.checkFleeAttempt only explains.
+    let cfg = crate::config::get();
+    if text == "run" && cfg.battleExtras && cfg.battleInstantRun {
+        // The same end as walking out of the flee distance, on the player's own turn.
+        if b.must_choose && !b.capturing && b.over.is_none() && !b.wild_fainted {
+            flee(host, b);
+        }
+        return;
+    }
     if text == "run" || text == "capture" {
         drop(battles);
         let key = if text == "run" { "battle.run_prompt" } else { "battle.throw_pokeball_prompt" };
@@ -706,6 +720,7 @@ fn hp_change(host: &mut dyn ServerHost, b: &mut Battle, heal: bool, ident: &str,
         x.set_hp(&hp);
         if let Some(entry)=change {log(b,entry);}
     }
+    b.timeline.hp_event(heal, ident, from.as_deref());
     let v = hp_line(heal, ident, from.as_deref(), &mut |i| name_of(b, i));
     for v in v {
         log(b, v);
@@ -1313,6 +1328,7 @@ fn finish(host: &mut dyn ServerHost, mut b: Battle) {
         }
         if b.wild_fainted && m.hp > 0 && b.faced.contains(&m.uuid) { crate::evolution::on_defeat(p, &b.wild); }
     }
+    let before = party.clone();
     // A catch and a faint may never both pay XP.
     if b.capture_xp {
         super::rewards::capture_xp(Some(&*host), b.player, &mut party, &b.wild, Some(&b.faced), &crate::config::get());
@@ -1320,6 +1336,7 @@ fn finish(host: &mut dyn ServerHost, mut b: Battle) {
         let faced = |mine: &str, _: &str| b.faced.iter().any(|f| f == mine);
         super::rewards::award(Some(&*host), b.player, &mut party, &b.team, &[&b.wild], &faced, true, true);
     }
+    b.timeline.earned(b.player, &before, &party);
     party::save(host, b.player, &party);
     crate::spawn::callbacks::battle_ended(host, b.player, &b.faced);
     if won || b.captured { crate::advancements::on_battle_won(host, b.player, &b.wild, b.captured); }
@@ -1401,11 +1418,15 @@ fn send_state(host: &mut dyn ServerHost, b: &Battle) {
     use super::pvp::{mon_view, requests_view, team_view, SIDE_1, SIDE_2};
     let active = b.team.iter().find(|m| m.uuid == b.active).unwrap_or(&b.team[0]);
     // The wild side shows a percentage (not isHpFlat) and no actor name (isPvW).
-    let sides = json!([[mon_view(active, "p1a", &b.name, SIDE_1, true)], [mon_view(&b.wild, "p2a", "", SIDE_2, false)]]);
+    let mut sides = json!([[mon_view(active, "p1a", &b.name, SIDE_1, true)], [mon_view(&b.wild, "p2a", "", SIDE_2, false)]]);
+    if crate::config::get().battleExtras {
+        sides[0][0]["entity"] = json!(crate::party::sendout::entity_of(b.player, &active.uuid));
+        sides[1][0]["entity"] = json!(b.entity);
+    }
     let requests = if b.must_choose { requests_view(&b.request, "p1") } else { vec![] };
     let mut state = json!({
-        "active": true, "pvw": true, "spectating": false, "mustChoose": b.must_choose, "slots": 1, "actorsPerSide": 1,
-        "sides": sides, "requests": requests, "team": team_view(&b.team, &b.request, &[b.active.clone()]), "extras": b.timeline.view(), "log": b.log,
+        "active": true, "pvw": true, "teams": super::pvp::team_counts(&[("p1", &b.team)]), "spectating": false, "mustChoose": b.must_choose, "slots": 1, "actorsPerSide": 1,
+        "sides": sides, "requests": requests, "team": team_view(&b.team, &b.request, &[b.active.clone()]), "extras": b.timeline.view(), "xp": b.timeline.xp(b.player), "log": b.log,
     });
     if b.must_choose && !b.force_switch && !b.capturing && b.over.is_none() && crate::config::get().catchRateDisplay {
         let (odds,bonus)=crate::capture::comparison(host,b.player,b.entity,&b.wild,b.turn,active);
@@ -1438,6 +1459,7 @@ fn sanitize_spectator(state: &mut Value) {
         data.remove("bonus");
         data.remove("stock");
         data.remove("forcedPasses");
+        data.remove("xp");
     }
     state["spectating"] = json!(true);
     state["mustChoose"] = json!(false);

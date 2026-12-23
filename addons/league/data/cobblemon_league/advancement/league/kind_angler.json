@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:fishing_rod"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.kind_angler"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.kind_angler.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/total_1"
+}

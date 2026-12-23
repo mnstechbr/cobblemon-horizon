@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:coal"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.kind_cook"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.kind_cook.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/total_1"
+}

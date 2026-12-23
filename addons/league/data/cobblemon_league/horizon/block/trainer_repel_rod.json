@@ -1,0 +1,29 @@
+{
+  "template": "minecraft:torch",
+  "shapes": {
+    "default": [
+      [
+        0.4375,
+        0,
+        0.4375,
+        0.5625,
+        0.625,
+        0.5625
+      ]
+    ]
+  },
+  "properties": {
+    "hardness": 0.5,
+    "occludes": false,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "powered": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "powered": "false"
+  },
+  "item": true
+}

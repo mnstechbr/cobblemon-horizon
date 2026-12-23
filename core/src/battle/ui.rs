@@ -57,6 +57,25 @@ struct Client {
     log_scroll: f32,
     log_lines: usize,
     log_drag: (bool, bool),
+    /// Log lines not handed to the addon yet.
+    fresh: Vec<Value>,
+    /// The tile chosen with the controller or the arrow keys, and the pointer when it was; moving the pointer ends it.
+    focus: Option<(Button, [f32; 2])>,
+}
+
+/// What `new` adds to `old`, both the last lines of one growing log.
+fn added<'a>(old: &[Value], new: &'a [Value]) -> &'a [Value] {
+    let kept = (0..=old.len()).map(|i| old.len() - i).find(|&n| n <= new.len() && old[old.len() - n..] == new[..n]).unwrap_or(0);
+    &new[kept..]
+}
+
+#[test]
+fn growing_log_yields_each_line_once() {
+    let l = |s: &str| s.chars().map(|c| Value::from(c.to_string())).collect::<Vec<_>>();
+    assert_eq!(added(&l("abc"), &l("bcde")), l("de"));
+    assert_eq!(added(&l("abb"), &l("abb")), l(""));
+    assert_eq!(added(&l(""), &l("ab")), l("ab"));
+    assert_eq!(added(&l("ab"), &l("cd")), l("cd"));
 }
 
 /// BattleMessagePane.expanded (a companion field: kept across battles).
@@ -94,6 +113,12 @@ impl IPayloadHandler for StateHandler {
                 return;
             }
             c.preview = None;
+            let cfg = crate::config::get();
+            if v["extras"]["turn"].is_u64() && (cfg.battleLogChat || cfg.battleLogFile) {
+                let lines = |s: &Value| s["log"].as_array().cloned().unwrap_or_default();
+                c.fresh.extend_from_slice(added(&lines(&c.state), &lines(&v)));
+            }
+            super::extras::gained(&v["xp"]);
             c.state = v;
             sync_requests(c);
             ACTIVE.store(active(c), Ordering::Relaxed);
@@ -180,20 +205,23 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     if !battle_active() && TICKS.load(Ordering::Relaxed) % 12 == 0 && host.playing() && crate::config::settings().catchRateDisplay
         && !super::extras::hidden() && super::extras::held_ball(host).is_some() {
         if let Some(CrosshairTarget::Entity { entity, .. }) = host.crosshair_target() {
-            let mode=if host.is_key_down("key.keyboard.g") {" compare"}else{""};
+            let mode=if crate::battle_api::comparing(host) {" compare"}else{""};
             send(host, &format!("odds {}{mode}", entity.id()));
         }
     }
-    let (open, close, out) = with(|c| {
+    let (open, close, out, fresh, over) = with(|c| {
         let now = active(c);
         let open = now && !c.was_active;
         if open {
             new_pane(c);
+            if crate::config::settings().battleExtras && crate::config::get().battleLogExpanded { LOG_EXPANDED.store(true, Ordering::Relaxed); }
         }
+        let over = !now && c.was_active;
         let close = (!now && c.was_active) || std::mem::take(&mut c.close);
         c.was_active = now;
-        (open, close, std::mem::take(&mut c.outbox))
+        (open, close, std::mem::take(&mut c.outbox), std::mem::take(&mut c.fresh), over)
     });
+    if over || !fresh.is_empty() { super::extras::record(host, &fresh, over); }
     if open && host.playing() {
         host.mod_screen_open(MOD);
     }
@@ -212,7 +240,8 @@ fn allow_odds_toggle(playing: bool, battle_screen: bool, reserved: bool) -> bool
 /// PartySendBinding: sends out, recalls or starts a battle (the server decides by what is looked at: at another
 /// player it opens the interaction wheel); in a battle, toggles BattleGUI.
 pub fn input_key(host: &mut dyn ClientHost, ev: &mut InputKeyEvent<'_>) {
-    if matches!(ev.action, KeyAction::Press) && ev.key == "key.keyboard.k"
+    super::extras::input_key(host, ev);
+    if matches!(ev.action, KeyAction::Press) && host.mod_key(crate::battle_api::ADDON, crate::battle_api::TOGGLE_KEY).is_some_and(|(k, _)| k == ev.key)
         && crate::config::settings().catchRateDisplay {
         let debug = host.playing() && crate::config::get().enableDebugKeys
             && crate::commands::editor::DEBUG_KEYS.iter().any(|(id, _)| host.mod_key(MOD,id).is_some_and(|(k,_)| k == ev.key));
@@ -255,8 +284,36 @@ pub(crate) fn argb(rgb: u32, opacity: f32) -> u32 {
     (((opacity.clamp(0.0, 1.0) * 255.0) as u32) << 24) | (rgb & 0xFFFFFF)
 }
 
+/// Whether this battle uses the addon's look: the server enabled its extras and the player kept the option on.
+static SKIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A box with the grey metal bevel of the battle frame around a plain, readable `fill` colour.
+pub fn metal_box(d: &mut dyn DrawContext, [x, y, w, h]: [f32; 4], fill: u32) {
+    let edge = |rgb: u32| (fill & 0xff000000) | rgb;
+    // Strips that never overlap, so a see-through box keeps one tone per part.
+    for (area, rgb) in [
+        ([x - 1.0, y - 2.0, w + 2.0, 1.0], 0x272729),
+        ([x - 1.0, y + h + 1.0, w + 2.0, 1.0], 0x272729),
+        ([x - 2.0, y - 1.0, 1.0, h + 2.0], 0x272729),
+        ([x + w + 1.0, y - 1.0, 1.0, h + 2.0], 0x272729),
+        ([x - 1.0, y - 1.0, w + 2.0, 1.0], 0x89898a),
+        ([x - 1.0, y + h, w + 2.0, 1.0], 0x5e5e61),
+        ([x - 1.0, y, 1.0, h], 0x89898a),
+        ([x + w, y, 1.0, h], 0x5e5e61),
+    ] {
+        d.fill(area, edge(rgb));
+    }
+    d.fill([x, y, w, h], fill);
+}
+
 /// blitk of `textures/gui/<tex>.png`: `src` is [u, v, w, h] in texture pixels, drawn at `dst` [x, y, w, h].
 pub fn blit(d: &mut dyn DrawContext, tex: &str, src: [f32; 4], dst: [f32; 4], tint: u32) {
+    if SKIN.load(Ordering::Relaxed)
+        && crate::battle_api::extension().is_some_and(|e| e.skin.contains(&tex))
+        && d.sprite(&format!("{}:gui/{tex}", crate::battle_api::ADDON), src, dst, Some(tint))
+    {
+        return;
+    }
     if d.sprite(&format!("cobblemon:gui/{tex}"), src, dst, Some(tint)) {
         return;
     }
@@ -374,6 +431,7 @@ fn battle_tile_bounds(st:&Value,w:f32,left:bool,compact:bool,count:usize,i:usize
 
 /// The tiles of every active Pokémon, and the "choose an action" prompt while BattleGUI is closed.
 pub fn draw_overlay(host: &dyn ClientHost, d: &mut dyn DrawContext) {
+    super::extras::summary(host, d);
     let c = C.lock().unwrap();
     let Some(c) = c.as_ref() else { return };
     if !active(c) {
@@ -385,12 +443,15 @@ pub fn draw_overlay(host: &dyn ClientHost, d: &mut dyn DrawContext) {
         return;
     }
     let gui_open = host.mod_screen() == Some(MOD);
-    if !gui_open && c.state["odds"].is_array() && host.is_key_down("key.keyboard.g") {
+    if !gui_open && c.state["odds"].is_array() && crate::battle_api::comparing(host) {
         super::extras::panel(host, d, &c.state, None, true,false);
     }
-    let opacity = if gui_open { 1.0 } else { 0.5 };
-    let [w, h] = d.size();
     let st = &c.state;
+    SKIN.store(st["extras"]["turn"].is_u64() && crate::config::get().battleSkin, Ordering::Relaxed);
+    let standby = if st["extras"]["turn"].is_u64() { crate::config::get().battleStandbyOpacity as f32 / 100.0 } else { 0.5 };
+    let opacity = if gui_open { 1.0 } else { standby };
+    let mut bottoms = [0.0_f32; 2];
+    let [w, h] = d.size();
     let slots = st["slots"].as_u64().unwrap_or(1) as f32;
     let actors_per_side = st["actorsPerSide"].as_u64().unwrap_or(1) as f32;
     let per_side = st["sides"][0].as_array().map_or(1, Vec::len).max(st["sides"][1].as_array().map_or(1, Vec::len));
@@ -407,7 +468,9 @@ pub fn draw_overlay(host: &dyn ClientHost, d: &mut dyn DrawContext) {
             if m.is_null() {
                 continue;
             }
-            let [x,y,..]=battle_tile_bounds(st,w,left,compact,mons.len(),i,m);
+            let [x,y,_,tile_h]=battle_tile_bounds(st,w,left,compact,mons.len(),i,m);
+            bottoms[s] = bottoms[s].max(y + tile_h);
+            if opacity <= 0.0 { continue; }
             let pnx=m["pnx"].as_str().unwrap_or("p1a");
             // The actor's name over its first (left) or last (right) standing Pokémon, in battles with players.
             let sid = &pnx[..pnx.len().min(2)];
@@ -421,6 +484,7 @@ pub fn draw_overlay(host: &dyn ClientHost, d: &mut dyn DrawContext) {
             tile(host, d, m, [x, y], !left, compact, is_selected, actor, opacity);
         }
     }
+    if opacity > 0.0 && st["extras"]["turn"].is_u64() { super::extras::overlay(host, d, st, bottoms); }
     if c.state["mustChoose"] == true && !gui_open {
         let label = Text::translate("cobblemon.battle.ui.actions_label", vec![key_name(host)]);
         let width = width_of(host, &label);
@@ -750,11 +814,113 @@ fn switch_buttons(c: &Client, [w, h]: [f32; 2], can_back: bool) -> Vec<(Button, 
     out
 }
 
+/// The fighters whose entity is known, for the plates over them.
+pub(crate) fn fighters() -> Vec<(u32, Value)> {
+    let c = C.lock().unwrap();
+    let Some(st) = c.as_ref().filter(|c| active(c)).map(|c| &c.state).filter(|s| s["extras"]["turn"].is_u64()) else { return vec![] };
+    st["sides"].as_array().into_iter().flatten().filter_map(Value::as_array).flatten()
+        .filter(|m| hp_ratio(m) > 0.0)
+        .filter_map(|m| Some((u32::try_from(m["entity"].as_u64()?).ok()?, m.clone())))
+        .collect()
+}
+
+fn middle([x, y, w, h]: [f32; 4]) -> [f32; 2] {
+    [x + w / 2.0, y + h / 2.0]
+}
+
+/// Where the menus see the pointer: on the chosen tile until the real one moves.
+fn focus_point(c: &mut Client, mouse: [f32; 2]) -> [f32; 2] {
+    let Some((button, from)) = c.focus else { return mouse };
+    if from != mouse {
+        c.focus = None;
+        return mouse;
+    }
+    let tiles = buttons(c, c.size);
+    // A new menu starts on its first tile.
+    let Some(tile) = tiles.iter().find(|(b, _)| *b == button).or(tiles.first()) else { return mouse };
+    c.focus = Some((tile.0, mouse));
+    middle(tile.1)
+}
+
+/// The tile a step from `from` lands on: the nearest one that way, favouring the same row or column.
+fn neighbour(tiles: &[(Button, [f32; 4])], from: usize, dir: mod_api::ScreenDirection) -> usize {
+    use mod_api::ScreenDirection as D;
+    let [x, y] = middle(tiles[from].1);
+    let cost = |r: [f32; 4]| {
+        let [tx, ty] = middle(r);
+        let (ahead, aside) = match dir {
+            D::Up => (y - ty, tx - x),
+            D::Down => (ty - y, tx - x),
+            D::Left => (x - tx, ty - y),
+            D::Right => (tx - x, ty - y),
+            _ => return None,
+        };
+        (ahead > 1.0).then_some(ahead + aside.abs() * 2.0)
+    };
+    tiles.iter().enumerate().filter_map(|(i, t)| Some((i, cost(t.1)?))).min_by(|a, b| a.1.total_cmp(&b.1)).map_or(from, |t| t.0)
+}
+
+/// The arrow and Enter keys as menu actions: the engine sends a mod screen only a controller's.
+fn key_action(key: &str) -> Option<mod_api::ScreenAction> {
+    use mod_api::{ScreenAction as A, ScreenDirection as D};
+    Some(match key.strip_prefix("key.keyboard.").unwrap_or(key) {
+        "up" => A::Navigate(D::Up),
+        "down" => A::Navigate(D::Down),
+        "left" => A::Navigate(D::Left),
+        "right" => A::Navigate(D::Right),
+        "enter" | "keypad.enter" => A::Activate,
+        _ => return None,
+    })
+}
+
+/// A key pressed on BattleGUI; true when the menu used it.
+pub fn key(mouse: [f32; 2], key: &str) -> bool {
+    key_action(key).is_some_and(|a| step(mouse, a, false))
+}
+
+/// Controller steps through BattleGUI; true when the menu used the action.
+pub fn action(mouse: [f32; 2], input: &mod_api::ScreenActionInput) -> bool {
+    // Keys arrive through `key`: taking them here too would step twice.
+    input.source == mod_api::ScreenActionSource::Controller && step(mouse, input.action, true)
+}
+
+fn step(mouse: [f32; 2], action: mod_api::ScreenAction, controller: bool) -> bool {
+    use mod_api::ScreenAction as A;
+    let hit = with(|c| {
+        if !active(c) || !crate::config::settings().battleExtras || !crate::config::get().battleNavigation { return None; }
+        let tiles = buttons(c, c.size);
+        let at = c.focus.and_then(|(b, _)| tiles.iter().position(|t| t.0 == b));
+        match action {
+            A::Navigate(dir) if !tiles.is_empty() => {
+                c.focus = Some((tiles[at.map_or(0, |i| neighbour(&tiles, i, dir))].0, mouse));
+                Some(None)
+            }
+            A::Activate => Some(Some(middle(tiles[at?].1))),
+            // Escape keeps closing the screen; a controller's back button leaves the submenu first.
+            A::Back if controller => {
+                tiles.iter().find(|t| matches!(t.0, Button::Back | Button::Decline)).map(|t| Some(middle(t.1)))
+            }
+            A::Scroll { y, .. } => {
+                let (_, _, _, lh) = pane_rect(c.size);
+                c.log_scroll = (c.log_scroll - y * 5.0).clamp(0.0, pane_max(c.log_lines, lh));
+                Some(None)
+            }
+            _ => None,
+        }
+    });
+    match hit {
+        Some(Some(point)) => { click(point); true }
+        Some(None) => true,
+        None => false,
+    }
+}
+
 pub fn draw_gui(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
     let mut g = C.lock().unwrap();
     let Some(c) = g.as_mut().filter(|c| active(c)) else { return };
     let [w, h] = d.size();
     c.size = [w, h];
+    let mouse = focus_point(c, mouse);
     message_pane(host, d, c, [w, h]);
     let c = &*c;
     let prompt = if c.sel == Sel::Forfeit && current(c).is_some() { "forfeit_confirmation" } else { "hide_label" };
@@ -769,7 +935,7 @@ pub fn draw_gui(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2])
             let foes=st["sides"][1].as_array().map_or(&[][..],Vec::as_slice);
             let compact=foes.len()>1 || st["sides"][0].as_array().is_some_and(|v|v.len()>1);
             for (i,mon) in foes.iter().enumerate() {
-                let Some(pos)=mon["pnx"].as_str() else {continue};
+                if !mon["pnx"].is_string() {continue}
                 let rect=battle_tile_bounds(st,w,false,compact,foes.len(),i,mon);
                 if hp_ratio(mon)>0. && hovered(mouse,rect) {
                     let bottom = foes.iter().enumerate().filter(|(_, m)| !m.is_null())
@@ -777,7 +943,7 @@ pub fn draw_gui(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2])
                             let [_, y, _, height] = battle_tile_bounds(st, w, false, compact, foes.len(), j, m);
                             y + height
                         }).fold(0.0_f32, f32::max);
-                    super::extras::type_chart(host, d, mon, &st["extras"]["slots"][pos], rect, mouse, bottom);
+                    super::extras::type_chart(host, d, mon, st, rect, mouse, bottom);
                     break;
                 }
             }
@@ -785,17 +951,17 @@ pub fn draw_gui(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2])
         if let Some(r) = req.filter(|r| r["forceSwitch"] != true) {
             let over = tiles.iter().find(|(_, rect)| hovered(mouse, *rect)).map(|(b, _)| *b);
             let tile = match over {
-                Some(Button::Move(i)) if crate::config::get().moveInspector => {
+                Some(Button::Move(i)) if crate::config::get().moveInspector && crate::battle_api::details(host) => {
                     let mut tile=super::gimmick::tile(r, i, c.gimmick);
                     if tile.is_object(){ tile["attacker"]=r["pnx"].clone(); tile["stats"]=r["stats"].clone(); tile["ability"]=r["ability"].clone(); tile["item"]=r["item"].clone(); }
                     Some(tile)
                 },
                 _ => None,
             };
-            // Keep the idle HUD clear. Contextual details appear only on demand.
+            // Keep the screen clear. Details appear only while their key is held.
             let (log_x,log_y,_,log_h)=pane_rect([w,h]);
             let reading_log=hovered(mouse,[log_x,log_y,169.,log_h+9.]);
-            super::extras::panel(host, d, &c.state, tile.as_ref(), over == Some(Button::Catch),reading_log);
+            super::extras::panel(host, d, &c.state, tile.as_ref(), over == Some(Button::Catch) && crate::battle_api::details(host),reading_log);
         }
     }
     let underlay = |d: &mut dyn DrawContext| {
@@ -812,7 +978,7 @@ pub fn draw_gui(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2])
             if let Button::Pick(i) = button {
                 let data = &c.state["team"][*i]["preview"];
                 let width = (w/2.0 - 106.0).min(148.0);
-                if width < 52.0 || !hovered(mouse, *rect) || !data.is_object() { continue; }
+                if width < 52.0 || !hovered(mouse, *rect) || !data.is_object() || !crate::battle_api::details(host) { continue; }
                 let mut lines = vec![Text::translate("cobblemon.ui.stats.speed",vec![]).append(Text::literal(format!(" {}",data["speed"])))];
                 if let Some(id) = data["ability"].as_str().filter(|id| !id.is_empty()) {
                     lines.push(Text::translate(format!("cobblemon.ability.{id}"),vec![]));
@@ -830,7 +996,7 @@ pub fn draw_gui(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2])
                     if lines.is_empty(){continue;}
                     6.
                 }else{step};
-                d.fill([2.0, top, width+4.0, lines.len() as f32*step+4.0], 0xe6303032);
+                metal_box(d, [2.0, top, width+4.0, lines.len() as f32*step+4.0], 0xe6303032);
                 for (j,line) in lines.into_iter().enumerate() {
                     let scale = (width/width_of(host,&line).max(1.0)).min(step * 0.08);
                     text(d,line,4.0,top+2.0+j as f32*step,scale,1.0,true,None);
@@ -871,7 +1037,13 @@ pub fn draw_gui(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2])
                 let v = if hover || c.gimmick == Some(g) { super::gimmick::HEIGHT } else { 0.0 };
                 blit(d, &format!("battle/battle_gimmick_{g}"), [0.0, v, super::gimmick::WIDTH, super::gimmick::HEIGHT], r, 0xFFFFFFFF);
             }
-            Button::Pick(i) => switch_tile(host, d, &c.state["team"][i], r, hover, taken(c, i)),
+            Button::Pick(i) => {
+                switch_tile(host, d, &c.state["team"][i], r, hover, taken(c, i));
+                if let Some(color) = super::extras::switch_color(&c.state, &c.state["team"][i]) {
+                    let [x, y, tw, th] = r;
+                    for edge in [[x, y, tw, 1.0], [x, y + th - 1.0, tw, 1.0], [x, y, 1.0, th], [x + tw - 1.0, y, 1.0, th]] { d.fill(edge, color); }
+                }
+            }
             Button::Target(_) => {}
             Button::Back | Button::Unspectate => blit(d, "battle/battle_back", [0.0, if hover { 34.0 } else { 0.0 }, 58.0, 34.0], r, 0xFFFFFFFF),
             Button::Shift => blit(d, "battle/triple_battle_shift", [0.0, if hover { 34.0 } else { 0.0 }, 72.0, 34.0], r, 0xFFFFFFFF),
@@ -1147,6 +1319,11 @@ pub fn click(mouse: [f32; 2]) -> bool {
             }
             Button::Gimmick(g) => c.gimmick = super::gimmick::toggle(c.gimmick, g),
             Button::Switch => c.sel = Sel::Switch,
+            // Against a trainer NPC only: a duel between players always asks.
+            Button::Forfeit if c.state["npc"] == true && c.state["extras"]["turn"].is_u64() && crate::config::get().battleInstantForfeit => {
+                c.outbox.push("forfeit".into());
+                c.sent = true;
+            }
             Button::Forfeit => c.sel = Sel::Forfeit,
             Button::Decline => c.sel = Sel::General,
             Button::Back => match c.sel {
@@ -1235,6 +1412,25 @@ mod tests {
     }
 
     #[test]
+    fn steps_follow_the_menu_grid_and_stop_at_its_edges() {
+        use mod_api::ScreenDirection as D;
+        let r = |x: f32, y: f32| [x, y, 90.0, 26.0];
+        let tiles = [(Button::Fight, r(12.0, 200.0)), (Button::Switch, r(105.0, 200.0)), (Button::Catch, r(12.0, 229.0)), (Button::Run, r(105.0, 229.0))];
+        let go = |from, dir| neighbour(&tiles, from, dir);
+        assert_eq!((go(0, D::Right), go(0, D::Down), go(3, D::Up), go(3, D::Left)), (1, 2, 1, 2));
+        assert_eq!((go(0, D::Up), go(0, D::Left), go(3, D::Down), go(3, D::Right)), (0, 0, 3, 3));
+    }
+
+    #[test]
+    fn moving_the_pointer_ends_menu_focus() {
+        let mut c = Client { state: json!({ "spectating": true }), size: [400.0, 300.0], focus: Some((Button::Fight, [5.0, 5.0])), ..Default::default() };
+        assert_eq!(focus_point(&mut c, [5.0, 5.0]), [26.5, 276.5]);
+        assert_eq!(c.focus, Some((Button::Unspectate, [5.0, 5.0])));
+        assert_eq!(focus_point(&mut c, [6.0, 5.0]), [6.0, 5.0]);
+        assert_eq!(c.focus, None);
+    }
+
+    #[test]
     fn targets() {
         let full = [true, true, true];
         // Triples, left slot: "normal" reaches the ally beside it and the two foes across (getAdjacent).
@@ -1286,4 +1482,12 @@ mod tests {
         answer(&mut b, "move 1 +1".into());
         assert_eq!(b.outbox, vec!["choose forcepass, move 1 +1".to_owned()]);
     }
+}
+
+#[test]
+fn arrows_and_enter_drive_the_battle_menus() {
+    use mod_api::{ScreenAction as A, ScreenDirection as D};
+    assert!(matches!(key_action("key.keyboard.right"), Some(A::Navigate(D::Right))));
+    assert!(matches!(key_action("key.keyboard.enter"), Some(A::Activate)));
+    assert!(key_action("key.keyboard.r").is_none());
 }

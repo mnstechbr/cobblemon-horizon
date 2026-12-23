@@ -106,6 +106,7 @@ pub fn award(
             let snapshot = party.to_vec();
             let xp = experience(host, player, &snapshot, &snapshot[i], foe, share);
             if xp > 0 && wiped && exp {
+                let xp = crate::league_api::limited_xp(player, &party[i], xp);
                 party[i].add_exp(xp);
             }
             let gain = evs(&party[i], foe);

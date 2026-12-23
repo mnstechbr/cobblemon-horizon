@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:golden_apple"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.kind_veteran"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.kind_veteran.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/total_1"
+}

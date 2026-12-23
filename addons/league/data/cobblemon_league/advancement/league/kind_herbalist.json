@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:glass_bottle"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.kind_herbalist"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.kind_herbalist.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/total_1"
+}

@@ -1,0 +1,19 @@
+{
+  "values": [
+    "cobblemon_explorer:explorer_navigator_orange",
+    "cobblemon_explorer:explorer_navigator_magenta",
+    "cobblemon_explorer:explorer_navigator_light_blue",
+    "cobblemon_explorer:explorer_navigator_lime",
+    "cobblemon_explorer:explorer_navigator_gray",
+    "cobblemon_explorer:explorer_navigator_light_gray",
+    "cobblemon_explorer:explorer_navigator_cyan",
+    "cobblemon_explorer:explorer_navigator_purple",
+    "cobblemon_explorer:explorer_navigator_brown",
+    "cobblemon_explorer:explorer_navigator_black",
+    "cobblemon_explorer:explorer_navigator_blue",
+    "cobblemon_explorer:explorer_navigator_pink",
+    "cobblemon_explorer:explorer_navigator_red",
+    "cobblemon_explorer:explorer_navigator_white",
+    "cobblemon_explorer:explorer_navigator_yellow"
+  ]
+}

@@ -53,7 +53,8 @@ pub const SPAWN_AT_ALIAS: &str = "npcspawnat";
 pub const DELETE: &str = "npcdelete";
 pub const OPEN_DIALOGUE: &str = "opendialogue";
 const LEAGUE_COMMAND: &str = "cobbleleague";
-pub const COMMANDS: &[&str] = &[SPAWN, SPAWN_ALIAS, SPAWN_AT, SPAWN_AT_ALIAS, DELETE, OPEN_DIALOGUE, LEAGUE_COMMAND];
+const LEAGUE_ADMIN: &str = "cobbleleagueadmin";
+pub const COMMANDS: &[&str] = &[SPAWN, SPAWN_ALIAS, SPAWN_AT, SPAWN_AT_ALIAS, DELETE, OPEN_DIALOGUE, LEAGUE_COMMAND, LEAGUE_ADMIN];
 /// The wandering_trader template's height (the villager's); the class hitbox height scales it.
 const TEMPLATE_HEIGHT: f64 = 1.95;
 
@@ -655,6 +656,7 @@ pub fn can_battle(n: &Npc) -> bool {
 pub fn register_commands(commands: &mut Vec<mod_api::Command>) {
     if crate::addons::installed(crate::addons::LEAGUE) && provider().is_some() {
         commands.push(mod_api::Command::new(&format!("{LEAGUE_COMMAND} [view:word] [campaign:word]")));
+        commands.push(mod_api::Command::op(&format!("{LEAGUE_ADMIN} <action:word> <player:player> [value:text]"), 2));
     }
     for c in [SPAWN, SPAWN_ALIAS] {
         commands.push(mod_api::Command::op(&format!("{c} <class:word> [level:integer]"), 2));
@@ -682,6 +684,13 @@ pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &
             (Some(p), Some(api)) => (api.command)(host, p.uuid(), &arg_str("view"), &arg_str("campaign")),
             _ => red("Player only"),
         },
+        Some(LEAGUE_ADMIN) => {
+            let Some(CommandArgumentValue::Player(target)) = command.argument("player").cloned() else { return red("No player") };
+            match provider() {
+                Some(api) => (api.admin)(host, player.map(|p| p.uuid()), &arg_str("action"), target.uuid(), &arg_str("value")),
+                None => red("No league"),
+            }
+        }
         Some(OPEN_DIALOGUE) => {
             let Some(CommandArgumentValue::Player(target)) = command.argument("player").cloned() else { return red("No player") };
             let id = res(&arg_str("dialogue"));
@@ -761,6 +770,11 @@ pub fn entity_interact(side: HostSide, ev: &mut EntityInteractEvent<'_>) -> Opti
         Some("league") => {
             if let Some(api) = provider() { (api.challenge)(host, player.uuid(), entity); }
             return Some(InteractionResult::Success);
+        }
+        // The template is a trader: leaving its click unanswered opens the game's own trade screen.
+        Some("league_association") => {
+            let open = provider().is_some_and(|api| (api.association)(host, player.uuid(), entity));
+            return (!open).then_some(InteractionResult::Success);
         }
         Some("dialogue") => {
             let id = res(interaction["dialogue"].as_str().unwrap_or(""));

@@ -15,6 +15,14 @@ fn icon(d: &mut dyn DrawContext, i: usize, x: f32, y: f32, size: f32) {
 }
 
 fn chart_types(mon: &Value, slot: &Value) -> Vec<usize> {
+    kinds(mon, slot)
+        .into_iter()
+        .filter_map(|ty| TYPES.iter().position(|(kind, _)| *kind == ty))
+        .collect()
+}
+
+/// The types a Pokémon defends with: those the battle announced, else its form's.
+pub(super) fn kinds<'a>(mon: &Value, slot: &'a Value) -> Vec<&'a str> {
     let mut current: Vec<_> = slot["types"]
         .as_array()
         .into_iter()
@@ -35,9 +43,6 @@ fn chart_types(mon: &Value, slot: &Value) -> Vec<usize> {
         }
     }
     current
-        .into_iter()
-        .filter_map(|ty| TYPES.iter().position(|(kind, _)| *kind == ty))
-        .collect()
 }
 
 fn multiplier(attack: &str, defending: &[usize]) -> f64 {
@@ -97,7 +102,7 @@ pub(crate) fn draw(
     host: &dyn ClientHost,
     d: &mut dyn DrawContext,
     mon: &Value,
-    slot: &Value,
+    state: &Value,
     tile: [f32; 4],
     mouse: [f32; 2],
     bottom: f32,
@@ -105,6 +110,7 @@ pub(crate) fn draw(
     let Some([x, y, w, h]) = layout(d.size(), tile, mouse, bottom) else {
         return;
     };
+    let slot = &state["extras"]["slots"][mon["pnx"].as_str().unwrap_or("")];
     let types = chart_types(mon, slot);
     if types.is_empty() {
         return;
@@ -150,6 +156,11 @@ pub(crate) fn draw(
         if factor <= 1. {
             d.fill([cx, cy, size, size], 0xc22b2b2e);
         }
+    }
+    if let Some((line, color)) = super::speed::row(state, mon).filter(|_| y + h + 11. <= d.size()[1]) {
+        d.fill([x, y + h + 1., w, 10.], 0xff37373a);
+        let line = line.with_style(cobblemon::battle_api::ui::style(false, false, Some(color)));
+        centered(host, d, line, x, y + h + 3., w, 0.75);
     }
     let col = (w - 8.) / 2.;
     let left = x + 3.;

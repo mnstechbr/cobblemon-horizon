@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:gift",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:red_mint_seeds"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:blue_mint_seeds"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:green_mint_seeds"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:growth_mulch"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "title": "Cobblemon League",
+  "icon": "cobblemon_league:league_card",
+  "items": [
+    "cobblemon_league:league_card",
+    "cobblemon_league:trainer_repel_rod",
+    "cobblemon_league:trainer_spawner"
+  ]
+}

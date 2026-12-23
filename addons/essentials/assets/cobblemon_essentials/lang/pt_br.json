@@ -1,9 +1,9 @@
 {
-  "cobblemon.config.ui.addon_indicatorDistance": "Alcance das etiquetas (blocos)",
+  "cobblemon.config.ui.addon_indicatorDistance": "Alcance das etiquetas (blocos, 0 = sem limite)",
   "cobblemon.config.ui.addon_indicatorTargetOnly": "Mostrar etiqueta só ao mirar",
   "cobblemon.config.ui.addon_pastureUseExceptions": "Permitir os danos listados",
   "cobblemon.config.ui.addon_indicatorPartyBall": "Usar bola de captura da equipe",
-  "cobblemon.config.ui.addon_indicatorOrder": "Ordem dos elementos (separe por vírgula)",
+  "cobblemon.config.ui.addon_indicatorOrder": "Ordem dos elementos",
   "cobblemon.config.ui.category.addon_essentials": "Essentials",
   "cobblemon.config.ui.category.addon_essentials_detail": "Essentials · Ajustes",
   "cobblemon.config.ui.addon_captureBattlePercent": "XP em batalha (%)",
@@ -28,5 +28,13 @@
   "cobblemon.config.ui.addon_indicatorTraits": "Exibir características especiais",
   "cobblemon.config.ui.addon_captureTeamXp": "XP da equipe por captura",
   "cobblemon.config.ui.addon_safePastures": "Proteção no pasto",
-  "cobblemon.config.ui.addon_catchIndicator": "Indicador de captura"
+  "cobblemon.config.ui.addon_catchIndicator": "Indicador de captura",
+  "cobblemon.essentials.order.title": "Ordem dos elementos da etiqueta",
+  "cobblemon.essentials.order.edit": "Editar…",
+  "cobblemon.essentials.order.ball": "Estado de captura",
+  "cobblemon.essentials.order.shiny": "Marca de brilhante",
+  "cobblemon.essentials.order.alpha": "Características especiais",
+  "cobblemon.essentials.order.gender": "Gênero",
+  "cobblemon.essentials.order.size": "Tamanho",
+  "cobblemon.essentials.order.name": "Nome"
 }

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:gift",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:pomeg_berry"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:kelpsy_berry"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:qualot_berry"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:hondew_berry"
+        }
+      ]
+    }
+  ]
+}

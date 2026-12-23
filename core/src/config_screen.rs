@@ -24,7 +24,7 @@ pub(crate) const ESSENTIALS_DETAIL: &[Field] = &[
     Field { name: "captureBattleEvs", kind: Kind::Bool, category: "addon_essentials_detail", lang: "addon_captureBattleEvs", server: true },
     Field { name: "captureFieldEvs", kind: Kind::Bool, category: "addon_essentials_detail", lang: "addon_captureFieldEvs", server: true },
     Field { name: "pastureUseExceptions", kind: Kind::Bool, category: "addon_essentials_detail", lang: "addon_pastureUseExceptions", server: true },
-    Field { name: "indicatorDistance", kind: Kind::Int(Some((1, 64))), category: "addon_essentials_detail", lang: "addon_indicatorDistance", server: false },
+    Field { name: "indicatorDistance", kind: Kind::Int(Some((0, 64))), category: "addon_essentials_detail", lang: "addon_indicatorDistance", server: false },
     Field { name: "indicatorTargetOnly", kind: Kind::Bool, category: "addon_essentials_detail", lang: "addon_indicatorTargetOnly", server: false },
     Field { name: "pastureAllowDamage", kind: Kind::Str, category: "addon_essentials_detail", lang: "addon_pastureAllowDamage", server: true },
     Field { name: "indicatorNotify", kind: Kind::Bool, category: "addon_essentials_detail", lang: "addon_indicatorNotify", server: false },
@@ -43,11 +43,83 @@ pub(crate) const BATTLE_DETAIL: &[Field] = &[
     Field { name: "moveDamagePreview", kind: Kind::Bool, category: "addon_battle", lang: "addon_moveDamagePreview", server: false },
     Field { name: "switchDamagePreview", kind: Kind::Bool, category: "addon_battle", lang: "addon_switchDamagePreview", server: false },
     Field { name: "captureBreakdown", kind: Kind::Bool, category: "addon_battle", lang: "addon_captureBreakdown", server: false },
+    Field { name: "captureHideUnknown", kind: Kind::Bool, category: "addon_battle", lang: "addon_captureHideUnknown", server: false },
     Field { name: "captureComparisons", kind: Kind::Int(Some((1, 48))), category: "addon_battle", lang: "addon_captureComparisons", server: false },
     Field { name: "battlePanelOpacity", kind: Kind::Int(Some((20, 100))), category: "addon_battle", lang: "addon_battlePanelOpacity", server: false },
+    Field { name: "battlePopupSeconds", kind: Kind::Int(Some((0, 10))), category: "addon_battle", lang: "addon_battlePopupSeconds", server: false },
+    Field { name: "battlePlates", kind: Kind::Int(Some((0, 3))), category: "addon_battle", lang: "addon_battlePlates", server: false },
+    Field { name: "battlePlateBrightness", kind: Kind::Int(Some((20, 100))), category: "addon_battle", lang: "addon_battlePlateBrightness", server: false },
+    Field { name: "battleXpSummary", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleXpSummary", server: false },
+    Field { name: "battleNavigation", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleNavigation", server: false },
+    Field { name: "battleTeamCount", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleTeamCount", server: false },
+    Field { name: "battleSkin", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleSkin", server: false },
+    Field { name: "battleEffectIcons", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleEffectIcons", server: false },
+    Field { name: "battleGimmickTracker", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleGimmickTracker", server: false },
+    Field { name: "battleSpeedRange", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleSpeedRange", server: false },
+    Field { name: "battleSwitchHint", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleSwitchHint", server: false },
+    Field { name: "battleStandbyOpacity", kind: Kind::Int(Some((0, 100))), category: "addon_battle", lang: "addon_battleStandbyOpacity", server: false },
+    Field { name: "battleLogExpanded", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleLogExpanded", server: false },
+    Field { name: "battleLogChat", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleLogChat", server: false },
+    Field { name: "battleLogFile", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleLogFile", server: false },
+    Field { name: "battleInstantForfeit", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleInstantForfeit", server: false },
+    Field { name: "battleInstantRun", kind: Kind::Bool, category: "addon_battle", lang: "addon_battleInstantRun", server: true },
+    Field { name: "battleAnimationSpeed", kind: Kind::Int(Some((100, 400))), category: "addon_battle", lang: "addon_battleAnimationSpeed", server: true },
     Field { name: "captureAnchor", kind: Kind::Int(Some((0, 4))), category: "addon_battle", lang: "addon_captureAnchor", server: false },
     Field { name: "captureOffsetX", kind: Kind::Int(Some((-500, 500))), category: "addon_battle", lang: "addon_captureOffsetX", server: false },
     Field { name: "captureOffsetY", kind: Kind::Int(Some((-500, 500))), category: "addon_battle", lang: "addon_captureOffsetY", server: false },
+];
+
+pub(crate) const EXPLORER_DETAIL: &[Field] = &[
+    Field { name: "navHideUnknown", kind: Kind::Bool, category: "addon_explorer", lang: "addon_navHideUnknown", server: true },
+    Field { name: "navHideConditions", kind: Kind::Bool, category: "addon_explorer", lang: "addon_navHideConditions", server: true },
+    Field { name: "navHideNatural", kind: Kind::Bool, category: "addon_explorer", lang: "addon_navHideNatural", server: true },
+    Field { name: "navKnownHerd", kind: Kind::Int(Some((0, 100))), category: "addon_explorer", lang: "addon_navKnownHerd", server: true },
+    Field { name: "navRadarWidth", kind: Kind::Int(Some((8, 64))), category: "addon_explorer", lang: "addon_navRadarWidth", server: true },
+    Field { name: "navRadarHeight", kind: Kind::Int(Some((8, 64))), category: "addon_explorer", lang: "addon_navRadarHeight", server: true },
+    Field { name: "navFindWeights", kind: Kind::Str, category: "addon_explorer", lang: "addon_navFindWeights", server: true },
+    Field { name: "navSilhouettes", kind: Kind::Bool, category: "addon_explorer", lang: "addon_navSilhouettes", server: false },
+    Field { name: "navFilter", kind: Kind::Str, category: "addon_explorer", lang: "addon_navFilter", server: false },
+    Field { name: "navOverlay", kind: Kind::Bool, category: "addon_explorer", lang: "addon_navOverlay", server: false },
+    Field { name: "navOverlayShape", kind: Kind::Int(Some((0, 2))), category: "addon_explorer", lang: "addon_navOverlayShape", server: false },
+    Field { name: "navOverlayX", kind: Kind::Int(Some((0, 1000))), category: "addon_explorer", lang: "addon_navOverlayX", server: false },
+    Field { name: "navOverlayY", kind: Kind::Int(Some((0, 1000))), category: "addon_explorer", lang: "addon_navOverlayY", server: false },
+    Field { name: "navOverlayScale", kind: Kind::Int(Some((50, 200))), category: "addon_explorer", lang: "addon_navOverlayScale", server: false },
+    Field { name: "navRadarNames", kind: Kind::Bool, category: "addon_explorer", lang: "addon_navRadarNames", server: false },
+    Field { name: "navArrowOffset", kind: Kind::Int(Some((-200, 200))), category: "addon_explorer", lang: "addon_navArrowOffset", server: false },
+];
+
+pub(crate) const LEAGUE_DETAIL: &[Field] = &[
+    Field { name: "leagueLevelCap", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueLevelCap", server: true },
+    Field { name: "leagueInitialCap", kind: Kind::Int(Some((1, 100))), category: "addon_league", lang: "addon_leagueInitialCap", server: true },
+    Field { name: "leagueRelativeCap", kind: Kind::Int(Some((-100, 100))), category: "addon_league", lang: "addon_leagueRelativeCap", server: true },
+    Field { name: "leagueOverLeveling", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueOverLeveling", server: true },
+    Field { name: "leagueSpawnPercent", kind: Kind::Int(Some((0, 100))), category: "addon_league", lang: "addon_leagueSpawnPercent", server: true },
+    Field { name: "leagueSpawnMinPercent", kind: Kind::Int(Some((0, 100))), category: "addon_league", lang: "addon_leagueSpawnMinPercent", server: true },
+    Field { name: "leagueSpawnInterval", kind: Kind::Int(Some((20, 72000))), category: "addon_league", lang: "addon_leagueSpawnInterval", server: true },
+    Field { name: "leagueSpawnIntervalMax", kind: Kind::Int(Some((20, 72000))), category: "addon_league", lang: "addon_leagueSpawnIntervalMax", server: true },
+    Field { name: "leagueDespawnTicks", kind: Kind::Int(Some((200, 72000))), category: "addon_league", lang: "addon_leagueDespawnTicks", server: true },
+    Field { name: "leagueNeedsCard", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueNeedsCard", server: true },
+    Field { name: "leagueAssociation", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueAssociation", server: true },
+    Field { name: "leagueDistanceMin", kind: Kind::Int(Some((4, 128))), category: "addon_league", lang: "addon_leagueDistanceMin", server: true },
+    Field { name: "leagueDistanceMax", kind: Kind::Int(Some((8, 128))), category: "addon_league", lang: "addon_leagueDistanceMax", server: true },
+    Field { name: "leagueDistanceVertical", kind: Kind::Int(Some((2, 64))), category: "addon_league", lang: "addon_leagueDistanceVertical", server: true },
+    Field { name: "leagueUniqueRadius", kind: Kind::Int(Some((0, 4096))), category: "addon_league", lang: "addon_leagueUniqueRadius", server: true },
+    Field { name: "leagueMaxPerPlayer", kind: Kind::Int(Some((0, 64))), category: "addon_league", lang: "addon_leagueMaxPerPlayer", server: true },
+    Field { name: "leagueMaxTotal", kind: Kind::Int(Some((0, 512))), category: "addon_league", lang: "addon_leagueMaxTotal", server: true },
+    Field { name: "leagueLevelRange", kind: Kind::Int(Some((0, 100))), category: "addon_league", lang: "addon_leagueLevelRange", server: true },
+    Field { name: "leagueDimensions", kind: Kind::Str, category: "addon_league", lang: "addon_leagueDimensions", server: true },
+    Field { name: "leagueDimensionsBlocked", kind: Kind::Str, category: "addon_league", lang: "addon_leagueDimensionsBlocked", server: true },
+    Field { name: "leagueBiomes", kind: Kind::Str, category: "addon_league", lang: "addon_leagueBiomes", server: true },
+    Field { name: "leagueBiomesBlocked", kind: Kind::Str, category: "addon_league", lang: "addon_leagueBiomesBlocked", server: true },
+    Field { name: "leagueSight", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueSight", server: true },
+    Field { name: "leagueSightDistance", kind: Kind::Int(Some((2, 32))), category: "addon_league", lang: "addon_leagueSightDistance", server: true },
+    Field { name: "leagueSightTicks", kind: Kind::Int(Some((0, 1200))), category: "addon_league", lang: "addon_leagueSightTicks", server: true },
+    Field { name: "leagueSightLevels", kind: Kind::Int(Some((0, 100))), category: "addon_league", lang: "addon_leagueSightLevels", server: true },
+    Field { name: "leagueChatMessages", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueChatMessages", server: true },
+    Field { name: "leagueBubbles", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueBubbles", server: true },
+    Field { name: "leagueFreeroamLock", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueFreeroamLock", server: true },
+    Field { name: "leagueTypeColors", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueTypeColors", server: false },
+    Field { name: "leagueTypeSymbols", kind: Kind::Bool, category: "addon_league", lang: "addon_leagueTypeSymbols", server: false },
 ];
 
 pub(crate) const OPTIONAL: &[Field] = &[
@@ -102,6 +174,131 @@ struct State {
     dragging_bar: bool,
     ticks: u32,
     close: bool,
+    order: Option<Order>,
+}
+
+/// Label element order editor, over the list: drag a row or use its arrows.
+struct Order {
+    items: [usize; 6],
+    widgets: Widgets,
+    up: [WidgetId; 6],
+    down: [WidgetId; 6],
+    done: WidgetId,
+    dragging: Option<usize>,
+}
+
+const ORDER_ROW: f32 = 20.0;
+const ORDER_W: f32 = 200.0;
+
+impl Order {
+    fn new(raw: &str) -> Order {
+        let mut widgets = Widgets::new();
+        let mut button = |label: Text| widgets.add_button(Button::new([0.0; 4], label));
+        let up = std::array::from_fn(|_| button(Text::literal("↑")));
+        let down = std::array::from_fn(|_| button(Text::literal("↓")));
+        let done = button(Text::translate("gui.done", vec![]));
+        Order { items: crate::essentials_api::label_order(raw), widgets, up, down, done, dragging: None }
+    }
+
+    fn origin(size: [f32; 2]) -> [f32; 2] {
+        [((size[0] - ORDER_W) / 2.0).floor(), ((size[1] - ORDER_ROW * 6.0) / 2.0 - 4.0).floor().max(38.0)]
+    }
+
+    fn row_at(size: [f32; 2], mouse: [f32; 2]) -> Option<usize> {
+        let [x, y] = Order::origin(size);
+        let i = ((mouse[1] - y) / ORDER_ROW).floor();
+        (mouse[0] >= x && mouse[0] < x + ORDER_W && (0.0..6.0).contains(&i)).then_some(i as usize)
+    }
+
+    fn layout(&mut self, size: [f32; 2]) {
+        let [x, y] = Order::origin(size);
+        for i in 0..6 {
+            let top = y + i as f32 * ORDER_ROW + 1.0;
+            for (id, left, on) in [(self.up[i], x + ORDER_W - 40.0, i > 0), (self.down[i], x + ORDER_W - 20.0, i < 5)] {
+                if let Some(b) = self.widgets.button_mut(id) {
+                    b.rect = [left, top, 18.0, ORDER_ROW - 2.0];
+                    b.active = on;
+                }
+            }
+        }
+        if let Some(b) = self.widgets.button_mut(self.done) {
+            b.rect = [x, y + ORDER_ROW * 6.0 + 6.0, ORDER_W, 20.0];
+        }
+    }
+
+    /// Moves one row to another place, the rows between shifting by one.
+    fn shift(&mut self, from: usize, to: usize) {
+        if from < to { self.items[from..=to].rotate_left(1); } else { self.items[to..=from].rotate_right(1); }
+    }
+
+    fn text(&self) -> String {
+        self.items.map(|i| crate::essentials_api::LABEL_ELEMENTS[i]).join(",")
+    }
+
+    fn draw(&mut self, host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2], settings: &Value) {
+        let size = d.size();
+        self.layout(size);
+        let [x, y] = Order::origin(size);
+        let cx = (size[0] / 2.0).floor();
+        let mut centred = |d: &mut dyn DrawContext, t: Text, y: f32| {
+            let w = host.text_width(&t).unwrap_or(0) as f32;
+            text(d, t, cx - (w / 2.0).floor(), y, 1.0, 1.0, true, None);
+        };
+        centred(d, Text::translate("cobblemon.essentials.order.title", vec![]), y - 32.0);
+        let mut config = Config::from_json(settings);
+        config.indicatorOrder = self.text();
+        let aspects = ["shiny".to_owned(), "alpha".to_owned(), "female".to_owned()];
+        let name = Text::translate("cobblemon.species.eevee.name", vec![]);
+        if let Some((label, _)) = crate::essentials_api::hooks().and_then(|h| (h.badge)(2, &aspects, 1.0, name, false, &config)) {
+            let w = host.text_width(&label).unwrap_or(0) as f32;
+            d.fill([cx - (w / 2.0).floor() - 3.0, y - 18.0, w + 6.0, 12.0], 0x80000000);
+            centred(d, label, y - 16.0);
+        }
+        for (i, item) in self.items.iter().enumerate() {
+            let top = y + i as f32 * ORDER_ROW;
+            let held = self.dragging == Some(i);
+            d.fill([x, top + 1.0, ORDER_W, ORDER_ROW - 2.0], if held { 0xC0606070 } else { 0xA0202028 });
+            let key = format!("cobblemon.essentials.order.{}", crate::essentials_api::LABEL_ELEMENTS[*item]);
+            text(d, Text::translate(key, vec![]), x + 6.0, top + 6.0, 1.0, 1.0, true, None);
+        }
+        let _ = self.widgets.draw(d, host, mouse);
+    }
+
+    /// True once the editor is finished.
+    fn outcome(&mut self, o: Outcome) -> bool {
+        let Outcome::Pressed(id) = o else { return false };
+        if let Some(i) = self.up.iter().position(|b| *b == id).filter(|i| *i > 0) {
+            self.shift(i, i - 1);
+        } else if let Some(i) = self.down.iter().position(|b| *b == id).filter(|i| *i < 5) {
+            self.shift(i, i + 1);
+        }
+        id == self.done
+    }
+}
+
+#[test]
+fn label_order_editor_moves_rows_and_saves_every_element() {
+    let mut o = Order::new("name,ball");
+    assert_eq!(o.text(), "name,ball,shiny,alpha,gender,size");
+    o.shift(0, 5);
+    assert_eq!(o.text(), "ball,shiny,alpha,gender,size,name");
+    o.shift(4, 1);
+    assert_eq!(o.text(), "ball,size,shiny,alpha,gender,name");
+    let up = o.up;
+    assert!(!o.outcome(Outcome::Pressed(up[0])) && !o.outcome(Outcome::Pressed(up[5])));
+    assert_eq!(o.text(), "ball,size,shiny,alpha,name,gender");
+    assert!(o.outcome(Outcome::Pressed(o.done)));
+    let [x, y] = Order::origin([427.0, 240.0]);
+    assert_eq!(Order::row_at([427.0, 240.0], [x + 5.0, y + ORDER_ROW * 2.5]), Some(2));
+    assert_eq!(Order::row_at([427.0, 240.0], [x + 5.0, y - 1.0]), None);
+}
+
+/// Closes the editor and stores its order in the settings being edited.
+fn finish_order(host: &dyn ClientHost, s: &mut State) {
+    if let Some(o) = s.order.take() {
+        s.clone["indicatorOrder"] = json!(o.text());
+        filter(host, s);
+    }
 }
 
 static S: Mutex<Option<State>> = Mutex::new(None);
@@ -148,6 +345,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
             dragging_bar: false,
             ticks: 0,
             close: false,
+            order: None,
         };
         filter(&*host, &mut s);
         *S.lock().unwrap() = Some(s);
@@ -213,7 +411,7 @@ fn filter(host: &dyn ClientHost, s: &mut State) {
     let blank = text.trim().is_empty();
     s.rows.clear();
     s.list = Widgets::new();
-    let fields: Vec<&'static Field> = FIELDS.iter().chain(OPTIONAL).chain(BATTLE_DETAIL).chain(ESSENTIALS_DETAIL).filter(|f| crate::addons::visible(f.category) && !(s.hide_server && f.server)).collect();
+    let fields: Vec<&'static Field> = FIELDS.iter().chain(OPTIONAL).chain(BATTLE_DETAIL).chain(EXPLORER_DETAIL).chain(LEAGUE_DETAIL).chain(ESSENTIALS_DETAIL).filter(|f| crate::addons::visible(f.category) && !(s.hide_server && f.server)).collect();
     let mut i = 0;
     while i < fields.len() {
         let cat = fields[i].category;
@@ -227,6 +425,7 @@ fn filter(host: &dyn ClientHost, s: &mut State) {
         for f in shown_vars {
             let value = shown(host, f, &s.clone[f.name]);
             let widget = match f.kind {
+                _ if f.name == "indicatorOrder" => s.list.add_button(Button::new([0.0, 0.0, WIDGET_W, WIDGET_H], Text::translate("cobblemon.essentials.order.edit", vec![]))),
                 Kind::Bool | Kind::Enum(_) => s.list.add_button(Button::new([0.0, 0.0, WIDGET_W, WIDGET_H], Text::literal(value.clone()))),
                 _ => {
                     let mut t = TextField::new([0.0, 0.0, WIDGET_W, WIDGET_H], 250);
@@ -379,6 +578,11 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
     let cx = (w / 2.0).floor();
     host.apply_screen_blur();
     d.draw_menu_background([0.0, 0.0, w, h], true);
+    if let Some(mut o) = s.order.take() {
+        o.draw(host, d, mouse, &s.clone);
+        s.order = Some(o);
+        return;
+    }
     let l = list_rect(s);
     // renderListBackground and renderListSeparators.
     let mut quads = vec![];
@@ -427,6 +631,15 @@ fn bar_x(s: &State) -> f32 {
 pub fn click(host: &dyn ClientHost, mouse: [f32; 2], mods: u32) -> bool {
     let mut g = S.lock().unwrap();
     let Some(s) = g.as_mut() else { return false };
+    if let Some(o) = &mut s.order {
+        let pressed = o.widgets.mouse_pressed(host, mouse, 0, mods);
+        if matches!(pressed, Outcome::Pressed(_)) {
+            if o.outcome(pressed) { finish_order(host, s); }
+        } else {
+            o.dragging = Order::row_at(s.size, mouse);
+        }
+        return true;
+    }
     if in_list(s, mouse) {
         s.chrome.set_focus(host, None);
         if max_scroll(s) > 0.0 && mouse[0] >= bar_x(s) && mouse[0] < bar_x(s) + 6.0 {
@@ -446,6 +659,10 @@ pub fn click(host: &dyn ClientHost, mouse: [f32; 2], mods: u32) -> bool {
 pub fn release() {
     if let Some(s) = S.lock().unwrap().as_mut() {
         s.dragging_bar = false;
+        if let Some(o) = &mut s.order {
+            o.dragging = None;
+            o.widgets.mouse_released(0);
+        }
         s.list.mouse_released(0);
         s.chrome.mouse_released(0);
     }
@@ -454,6 +671,13 @@ pub fn release() {
 pub fn drag(host: &dyn ClientHost, mouse: [f32; 2], delta: [f32; 2]) -> bool {
     let mut g = S.lock().unwrap();
     let Some(s) = g.as_mut() else { return false };
+    if let Some(o) = &mut s.order {
+        if let (Some(from), Some(to)) = (o.dragging, Order::row_at(s.size, mouse)) && from != to {
+            o.shift(from, to);
+            o.dragging = Some(to);
+        }
+        return true;
+    }
     if s.dragging_bar {
         // AbstractScrollArea's drag: the content moves max/(height - scroller) per pixel.
         let l = list_rect(s);
@@ -469,7 +693,7 @@ pub fn drag(host: &dyn ClientHost, mouse: [f32; 2], delta: [f32; 2]) -> bool {
 pub fn scroll(mouse: [f32; 2], dy: f64) -> bool {
     let mut g = S.lock().unwrap();
     let Some(s) = g.as_mut() else { return false };
-    if in_list(s, mouse) {
+    if s.order.is_none() && in_list(s, mouse) {
         s.scroll = (s.scroll - dy as f32 * SLOT_H / 2.0).clamp(0.0, max_scroll(s));
     }
     true
@@ -478,6 +702,14 @@ pub fn scroll(mouse: [f32; 2], dy: f64) -> bool {
 pub fn key(host: &dyn ClientHost, key: &str, mods: u32) -> bool {
     let mut g = S.lock().unwrap();
     let Some(s) = g.as_mut() else { return false };
+    if let Some(o) = &mut s.order {
+        let done = if key == "key.keyboard.escape" { true } else {
+            let pressed = o.widgets.key_pressed(host, key, mods);
+            o.outcome(pressed)
+        };
+        if done { finish_order(host, s); }
+        return true;
+    }
     if key == "key.keyboard.escape" {
         return false;
     }
@@ -491,6 +723,7 @@ pub fn key(host: &dyn ClientHost, key: &str, mods: u32) -> bool {
 pub fn char_typed(host: &dyn ClientHost, ch: char) -> bool {
     let mut g = S.lock().unwrap();
     let Some(s) = g.as_mut() else { return false };
+    if s.order.is_some() { return true; }
     let o = s.chrome.char_typed(host, ch);
     chrome_outcome(host, s, o);
     let o = s.list.char_typed(host, ch);
@@ -539,6 +772,7 @@ fn list_outcome(host: &dyn ClientHost, s: &mut State, o: Outcome) {
     if s.rows[r].reset == Some(id) {
         // The reset button: the default value, shown again.
         s.clone[f.name] = s.default[f.name].clone();
+        if f.name == "indicatorOrder" { update_reset(s, r); return; }
         let v = shown(host, f, &s.clone[f.name]);
         set_display(s, r, &v);
         s.rows[r].last = v;
@@ -547,6 +781,9 @@ fn list_outcome(host: &dyn ClientHost, s: &mut State, o: Outcome) {
         if let Some(tf) = s.list.text_field_mut(id_of(s, r)) {
             tf.text_color = TEXT_COLOR;
         }
+    } else if f.name == "indicatorOrder" {
+        s.order = Some(Order::new(s.clone[f.name].as_str().unwrap_or("")));
+        return;
     } else if let Kind::Bool | Kind::Enum(_) = f.kind {
         s.clone[f.name] = match f.kind {
             Kind::Enum(values) => {

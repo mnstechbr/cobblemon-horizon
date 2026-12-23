@@ -12,6 +12,10 @@ pub(crate) struct Timeline {
     slots: BTreeMap<String, PublicSlot>,
     effects: BTreeMap<String, u32>,
     sides: BTreeMap<(u8, String), (u32, u32)>,
+    /// The last abilities announced: running number, position and ability id.
+    abilities: Vec<(u32, String, String)>,
+    /// Gimmicks each actor ("p1") has spent.
+    gimmicks: BTreeMap<String, Vec<&'static str>>,
 }
 
 const WEATHER: &[&str] = &["raindance", "sunnyday", "sandstorm", "snowscape", "hail"];
@@ -24,6 +28,28 @@ const TERRAIN: &[&str] = &[
 const ROOMS: &[&str] = &["trickroom", "magicroom", "wonderroom"];
 
 include!("extra_roll.rs");
+
+#[test]
+fn timeline_announces_abilities_and_spent_gimmicks() {
+    let mut t = Timeline::default();
+    t.event(&["-ability", "p1a: x", "Intimidate", "boost"]);
+    t.event(&["-weather", "Sandstorm", "[from] ability: Sand Stream", "[of] p2a: y"]);
+    t.event(&["-immune", "p2b: z", "[from] ability: Levitate"]);
+    t.event(&["-weather", "Sandstorm", "[upkeep]"]);
+    let seen: Vec<_> = t.abilities.iter().map(|a| (a.0, a.1.as_str(), a.2.as_str())).collect();
+    assert_eq!(seen, [(1, "p1a", "intimidate"), (2, "p2a", "sandstream"), (3, "p2b", "levitate")]);
+    t.event(&["-damage", "p1a: x", "", "[from] ability: Rough Skin", "[of] p2a: y"]);
+    t.event(&["-heal", "p2a: y", "", "[from] ability: Water Absorb", "[of] p1a: x"]);
+    t.event(&["-damage", "p1a: x", "", "[from] item: Life Orb"]);
+    let seen: Vec<_> = t.abilities.iter().skip(2).map(|a| (a.1.as_str(), a.2.as_str())).collect();
+    assert_eq!(seen, [("p2a", "roughskin"), ("p2a", "waterabsorb")]);
+    t.event(&["-terastallize", "p2a: y", "Water"]);
+    t.event(&["-start", "p1a: x", "Dynamax"]);
+    t.event(&["-start", "p1a: x", "confusion"]);
+    t.event(&["-mega", "p1a: x", "Charizard", "Charizardite X"]);
+    assert_eq!(t.gimmicks["p1"], ["max", "mega"]);
+    assert_eq!(t.gimmicks["p2"], ["terastal"]);
+}
 
 #[derive(Default, Clone, Debug)]
 struct PublicSlot {
@@ -246,7 +272,46 @@ impl Timeline {
         slots
     }
 
+    fn announce(&mut self, parts: &[&str]) {
+        let (Some(&event), Some(&who)) = (parts.first(), parts.get(1)) else { return };
+        // The ability's holder: `[of]` where the line is about someone it acted on, else the line's own Pokémon.
+        let owner = parts
+            .iter()
+            .find_map(|p| p.strip_prefix("[of] "))
+            .filter(|_| matches!(event, "-weather" | "-item" | "-fieldstart" | "-damage" | "-status"))
+            .unwrap_or(who);
+        let found = if event == "-ability" {
+            parts.get(2).map(|a| (who, *a))
+        } else {
+            parts.iter().find_map(|p| p.strip_prefix("[from] ability:")).map(|a| (owner, a))
+        };
+        if let Some((pos, name)) = found.and_then(|(who, name)| Some((slot(who)?, name))) {
+            let id = super::wild::effect(name.trim()).1;
+            if !id.is_empty() && id.len() <= 32 && id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                let next = self.abilities.last().map_or(1, |a| a.0 + 1);
+                self.abilities.push((next, pos.to_owned(), id));
+                let extra = self.abilities.len().saturating_sub(4);
+                self.abilities.drain(..extra);
+            }
+        }
+        let used = match event {
+            "-mega" => "mega",
+            "-burst" => "ultra",
+            "-zpower" => "zmove",
+            "-terastallize" => "terastal",
+            "-start" if parts.get(2).is_some_and(|e| super::wild::effect(e).1 == "dynamax") => "max",
+            _ => return,
+        };
+        if let Some(pos) = slot(who) {
+            let list = self.gimmicks.entry(pos[..2].to_owned()).or_default();
+            if !list.contains(&used) {
+                list.push(used);
+            }
+        }
+    }
+
     pub(crate) fn event(&mut self, parts: &[&str]) {
+        self.announce(parts);
         self.public_event(parts);
         let [event, raw, ..] = parts else { return };
         if matches!(*event, "-sidestart" | "-sideend") {
@@ -316,7 +381,7 @@ impl Timeline {
                 json!([side, id, self.turn.saturating_sub(*start) + 1, layers])
             })
             .collect();
-        json!({"turn": self.turn, "effects": self.elapsed(), "sides": sides, "slots":self.public_view()})
+        json!({"turn": self.turn, "effects": self.elapsed(), "sides": sides, "slots":self.public_view(), "abilities": self.abilities, "gimmicks": self.gimmicks})
     }
 }
 
@@ -339,6 +404,81 @@ pub(super) fn held_ball(host: &dyn ClientHost) -> Option<&'static str> {
     cobblemon::battle_api::ball::BALLS.iter().copied().find(|b| *b == id)
 }
 
+/// Keys that place the catch panel outside battles. All can be rebound in Controls.
+const PANEL_KEYS: [(&str, &str); 6] = [
+    ("catch_left", "key.keyboard.keypad.4"),
+    ("catch_right", "key.keyboard.keypad.6"),
+    ("catch_up", "key.keyboard.keypad.8"),
+    ("catch_down", "key.keyboard.keypad.2"),
+    ("catch_anchor", "key.keyboard.keypad.5"),
+    ("catch_reset", "key.keyboard.keypad.0"),
+];
+
+pub(super) fn register_keys(r: &mut dyn mod_api::Registrar) {
+    use cobblemon::battle_api::{COMPARE_KEY, TOGGLE_KEY};
+    for (id, key) in [(TOGGLE_KEY, "key.keyboard.k"), (COMPARE_KEY, "key.keyboard.g")]
+        .into_iter()
+        .chain(PANEL_KEYS)
+    {
+        r.register_key_mapping(
+            mod_api::KeyRegistration::new(id, key).label(&format!("key.cobblemon_battle_plus.{id}")),
+        );
+    }
+}
+
+/// The new anchor and offsets after one of `PANEL_KEYS`.
+fn place(id: &str, anchor: i32, [x, y]: [i32; 2]) -> (i32, [i32; 2]) {
+    const STEP: i32 = 5;
+    let moved = |dx: i32, dy: i32| (anchor, [(x + dx).clamp(-500, 500), (y + dy).clamp(-500, 500)]);
+    match id {
+        "catch_left" => moved(-STEP, 0),
+        "catch_right" => moved(STEP, 0),
+        "catch_up" => moved(0, -STEP),
+        "catch_down" => moved(0, STEP),
+        "catch_anchor" => ((anchor + 1) % 5, [0, 0]),
+        _ => (0, [0, 0]),
+    }
+}
+
+#[test]
+fn panel_keys_move_cycle_and_reset() {
+    assert_eq!(place("catch_left", 2, [0, 7]), (2, [-5, 7]));
+    assert_eq!(place("catch_down", 2, [0, 498]), (2, [0, 500]));
+    assert_eq!(place("catch_anchor", 4, [9, 9]), (0, [0, 0]));
+    assert_eq!(place("catch_reset", 3, [9, 9]), (0, [0, 0]));
+}
+
+pub(super) fn input_key(host: &mut dyn ClientHost, ev: &mut mod_api::InputKeyEvent<'_>) {
+    use cobblemon::battle_api::{ADDON, config};
+    if matches!(ev.action, mod_api::KeyAction::Release)
+        || !host.playing()
+        || hidden()
+        || !config::get().catchRateDisplay
+        || held_ball(host).is_none()
+    {
+        return;
+    }
+    let pressed = PANEL_KEYS
+        .iter()
+        .find(|(id, _)| host.mod_key(ADDON, id).is_some_and(|(k, _)| k == ev.key));
+    if let Some((id, _)) = pressed {
+        config::update(host.config_files(), |c| {
+            let (anchor, [x, y]) = place(id, c.captureAnchor, [c.captureOffsetX, c.captureOffsetY]);
+            (c.captureAnchor, c.captureOffsetX, c.captureOffsetY) = (anchor, x, y);
+        });
+    }
+}
+
+fn unknown_label(ball: &str) -> Text {
+    label(
+        "ball",
+        vec![
+            Text::translate(format!("item.cobblemon.{ball}"), vec![]),
+            Text::literal("???"),
+        ],
+    )
+}
+
 fn ball_label(ball: &str, p: f64) -> Text {
     label(
         "ball",
@@ -348,6 +488,8 @@ fn ball_label(ball: &str, p: f64) -> Text {
         ],
     )
 }
+
+use cobblemon::battle_api::ui::metal_box;
 
 fn panel_background() -> u32 {
     let opacity = cobblemon::battle_api::config::get().battlePanelOpacity.clamp(20, 100) as u32;
@@ -418,9 +560,14 @@ pub(super) fn draw_field(host: &dyn ClientHost, d: &mut dyn DrawContext, v: &Val
         return;
     };
     let [w, h] = d.size();
-    let mut lines = vec![ball_label(ball, p)];
     let cfg = cobblemon::battle_api::config::get();
-    if host.is_key_down("key.keyboard.g") {
+    let unknown = cfg.captureHideUnknown && !cobblemon::battle_api::entity_known(entity.id());
+    let mut lines = if unknown {
+        vec![unknown_label(ball), label("unknown", vec![])]
+    } else {
+        vec![ball_label(ball, p)]
+    };
+    if !unknown && cobblemon::battle_api::comparing(host) {
         if let Some(info) = bonus_text(&v["bonus"]) {
             lines.push(info);
             if let Some(reason) = ball_condition(ball) {
@@ -459,7 +606,7 @@ pub(super) fn draw_field(host: &dyn ClientHost, d: &mut dyn DrawContext, v: &Val
         cfg.captureAnchor,
         [cfg.captureOffsetX, cfg.captureOffsetY],
     );
-    d.fill([x - 3., y, width + 6., height], panel_background());
+    metal_box(d, [x - 3., y, width + 6., height], panel_background());
     for (i, (text, measure)) in lines.into_iter().zip(measures).enumerate() {
         let scale = (width / measure).min(0.8);
         super::ui::text(
@@ -787,6 +934,11 @@ fn slot_info(state: &Value, rows: &mut Vec<Text>) {
 
 mod chart;
 mod damage;
+mod overlay;
+mod plate;
+pub(super) use plate::{gained, plate, summary};
+mod speed;
+pub(super) use overlay::{SKIN, overlay, overlay_reset, switch_color};
 pub(super) use chart::draw as type_chart;
 pub(super) use damage::switches;
 
@@ -873,10 +1025,17 @@ pub(super) fn panel(
     let mut rows = Vec::new();
     if let Some(tile) = tile {
         inspect(host, state, tile, width, &mut rows);
-    } else if !hidden() && (capture || host.is_key_down("key.keyboard.g")) {
+    } else if !hidden() && (capture || cobblemon::battle_api::comparing(host)) {
         if let Some(odds) = state["odds"].as_array() {
             let held = held_ball(host);
-            if let Some(ball) = held {
+            let unknown = cobblemon::battle_api::config::get().captureHideUnknown
+                && state["sides"][1][0]["species"]
+                    .as_str()
+                    .is_some_and(|s| !cobblemon::battle_api::species_known(s));
+            if unknown {
+                rows.extend(held.map(unknown_label));
+                rows.push(label("unknown", vec![]));
+            } else if let Some(ball) = held {
                 if let Some((_, p)) = ranked(odds, &[ball]).first() {
                     rows.push(ball_label(ball, *p));
                     if let Some(info) = cobblemon::battle_api::ball::BALLS
@@ -892,7 +1051,7 @@ pub(super) fn panel(
                 }
             }
             let best = inventory_comparison(&state["stock"], odds, held);
-            if !best.is_empty() {
+            if !unknown && !best.is_empty() {
                 rows.push(label("odds", vec![]));
                 rows.extend(
                     best.into_iter()
@@ -924,7 +1083,7 @@ pub(super) fn panel(
         .max()
         .map_or(width, |n| width.min(n as f32 * step * 0.08 + 1.));
     let height = rows.len() as f32 * step + 6.0;
-    d.fill([6.0, y, width + 8.0, height], panel_background());
+    metal_box(d, [6.0, y, width + 8.0, height], panel_background());
     if max > 0 {
         let thumb = height * count as f32 / (max + count) as f32;
         d.fill(

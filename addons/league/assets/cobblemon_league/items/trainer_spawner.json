@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "cobblemon_league:block/trainer_spawner"
+  }
+}

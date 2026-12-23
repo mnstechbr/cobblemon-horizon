@@ -3,9 +3,28 @@ use cobblemon::league_api::{self as api, BattleOptions, Provider};
 use mod_api::{ServerHost, Text};
 use serde_json::Value;
 
+mod admin;
+mod association;
+pub(crate) mod blocks;
 mod league;
 mod league_card;
 mod local_teams;
+mod loot;
+mod prizes;
+mod roaming;
+mod speech;
+mod world;
+
+pub(crate) use association::traded;
+pub(crate) fn stop(host: &mut dyn ServerHost) {
+    blocks::stop(host);
+    world::stop();
+    association::stop();
+    league::stop();
+}
+fn roamer(marker: Option<&Value>) -> Option<roaming::Roamer> {
+    roaming::get(marker?["roaming"].as_str()?)
+}
 
 fn custom_team(class: &str, interaction: Option<&Value>) -> Option<local_teams::Team> {
     local_teams::get(league::index_of(class, interaction)?)
@@ -36,14 +55,24 @@ fn command(host: &mut dyn ServerHost, player: u128, view: &str, campaign: &str) 
 pub(super) fn install() {
     api::install(Provider {
         classes: league::register,
-        load: local_teams::load_league,
-        tick: league::tick,
+        load: |files| {
+            local_teams::load_league(files);
+            roaming::load(files);
+        },
+        tick: world::tick,
         command,
         spawn_level,
         challenge: league::challenge,
         victory: league::victory,
-        party: |class, marker| custom_team(class, marker).map(|team| team.build()),
+        defeat: league::defeat,
+        level_cap: league::experience_cap,
+        association: association::open,
+        admin: admin::run,
+        party: |class, marker| roamer(marker).map(|r| r.build()).or_else(|| custom_team(class, marker).map(|team| team.build())),
         options: |class, marker| {
+            if let Some(r) = roamer(marker) {
+                return Some(BattleOptions { skill: Some(i64::from(1 + r.level / 22).min(5)), max_items: None, bag: None });
+            }
             custom_team(class, marker).map(|team| BattleOptions {
                 skill: team.skill,
                 max_items: team.max_items,

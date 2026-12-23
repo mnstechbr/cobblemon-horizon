@@ -12,4 +12,11 @@ impl Hooks for Mod {
         implementation::install();
         cobblemon::addons::activate(cobblemon::addons::EXPLORER);
     }
+    fn loot_table_load(
+        &self,
+        _: &dyn mod_api::DataLoadContext,
+        ev: &mut mod_api::LootTableLoadEvent<'_>,
+    ) {
+        implementation::loot::load(ev);
+    }
 }

@@ -618,8 +618,18 @@ impl Hooks for Mod {
         mod_api::Flow::Continue
     }
 
+    fn screen_action_pre(&self, host: &dyn ClientHost, ev: &mut mod_api::ScreenActionPreEvent<'_>) -> mod_api::Flow {
+        if host.mod_screen() == Some("cobblemon") && battle::ui::battle_active() && !battle_covered() && battle::ui::action(ev.screen.mouse, ev.input) {
+            return mod_api::Flow::Cancel;
+        }
+        mod_api::Flow::Continue
+    }
+
     fn screen_key_pressed_pre(&self, host: &dyn ClientHost, ev: &mut mod_api::ScreenKeyPressedPreEvent<'_>) -> mod_api::Flow {
         if ev.screen.menu == Some("cobblemon:tm_machine") && items::tm_machine::key(host, ev.key, ev.modifiers) { return mod_api::Flow::Cancel; }
+        if host.mod_screen() == Some("cobblemon") && battle::ui::battle_active() && !battle_covered() && battle::ui::key(ev.screen.mouse, ev.key) {
+            return mod_api::Flow::Cancel;
+        }
         if host.mod_screen() == Some("cobblemon") && (bug_report::key(host, ev.key, ev.modifiers) || config_screen::key(host, ev.key, ev.modifiers) || riding::debug_client::key(host, ev.key, ev.modifiers) || commands::editor::key(host, ev.key, ev.modifiers) || spawn::habitat_client::key(ev.key) || npc::client::key(ev.key) || party::client::key(ev.key) || pokedex::client::key(host, ev.key) || pc::client::is_open() && pc::client::key(host, ev.key, ev.modifiers)) {
             return mod_api::Flow::Cancel;
         }
@@ -722,4 +732,12 @@ impl Hooks for Mod {
             }
         }
     }
+}
+
+/// Whether another of the mod's screens is up in BattleGUI's place (the order screen_render_post draws them in).
+fn battle_covered() -> bool {
+    bug_report::is_open() || config_screen::is_open() || riding::debug_client::is_open() || commands::editor::is_open()
+        || spawn::habitat_client::is_open() || npc::client::is_open() || trade::client::open() || starter::client::open()
+        || pokedex::client::is_open() || items::client::open() || pc::client::is_open() || party::client::summary_open()
+        || battle::request_ui::open()
 }

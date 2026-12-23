@@ -1,0 +1,14 @@
+Cobblemon Explorer for Horizon
+Copyright (c) 2026 Jean Vitor and MNS Tech. Licensed under MPL-2.0 (see LICENSE).
+
+Unofficial. Not made or endorsed by the authors named below. The Rust code was
+written for this package. It ships no file taken from the Java add-ons: no
+Java code, textures, models, sounds or language files. The item art is
+AI-generated: made for this package with OpenAI image generation (ChatGPT/Codex)
+and reduced to 16x16 sprites by the same tool.
+
+Cobblemon, by The Cobblemon Team: https://gitlab.com/cable-mc/cobblemon
+
+Features modelled on Cobblemon PokeNav (CobbleNav), by MeAlam and gatekeep, MPL-2.0:
+https://github.com/MeAlam1/cobblenav
+The crafting recipes follow the ones of CobbleNav 2.5.0.

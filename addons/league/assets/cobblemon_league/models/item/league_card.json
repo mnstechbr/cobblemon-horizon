@@ -1,7 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "cobblemon:item/held_items/red_card",
-    "layer1": "minecraft:item/paper"
+    "layer0": "cobblemon_league:item/league_card"
   }
 }

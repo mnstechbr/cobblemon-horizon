@@ -1216,6 +1216,11 @@ pub fn run_command(host: &mut dyn ServerHost, source: &mod_api::CommandSource, c
 /// One zone snapshot for both the command and the optional Pokédex view.
 /// The weights are conditional on the bucket, not absolute per-tick chances.
 pub(crate) fn local_weights(host: &dyn ServerHost, level: mod_api::LevelRef, pos: [f64; 3], buckets: &[&str]) -> Vec<Vec<(String, f64)>> {
+    local_details(host, level, pos, buckets).into_iter().map(|rows| rows.into_iter().map(|(n, w, _)| (n, w)).collect()).collect()
+}
+
+/// local_weights with the details that gave each name its weight.
+pub(crate) fn local_details(host: &dyn ServerHost, level: mod_api::LevelRef, pos: [f64; 3], buckets: &[&str]) -> Vec<Vec<(String, f64, Vec<Value>)>> {
     let base = [(pos[0] - ZONE() as f64 / 2.0).ceil() as i32, (pos[1] - ZONE_HEIGHT() as f64 / 2.0).ceil() as i32, (pos[2] - ZONE() as f64 / 2.0).ceil() as i32];
     let size = [ZONE(), ZONE_HEIGHT(), ZONE()];
     let infl = influence::detect(&*host, level, [base[0] + ZONE() / 2, base[1] + ZONE_HEIGHT() / 2, base[2] + ZONE() / 2], size, Spawner::Player);
@@ -1227,7 +1232,7 @@ pub(crate) fn local_weights(host: &dyn ServerHost, level: mod_api::LevelRef, pos
         let opts = options(&mut cx, &z, &spots, bucket, &pool, &infl, Spawner::Player, &|_| 1.0);
         // getTotalWeights: each detail's best weight times its type's share of the present types' weight.
         let present: f64 = TYPES.iter().filter(|t| opts.iter().any(|o| pool[o.0].d["p"].as_str() == Some(t))).map(|t| best_config::type_weight(t)).sum();
-        let mut named: Vec<(String, f64)> = vec![];
+        let mut named: Vec<(String, f64, Vec<Value>)> = vec![];
         for o in &opts {
             // getName: the species' name; a herd's is its id; an empty detail has no displayName and id "", so Cobblemon
             // lists it as ": n%".
@@ -1239,8 +1244,8 @@ pub(crate) fn local_weights(host: &dyn ServerHost, level: mod_api::LevelRef, pos
             };
             let w = best(o) * best_config::type_weight(d["p"].as_str().unwrap_or("")) / present;
             match named.iter_mut().find(|n| n.0 == name) {
-                Some(n) => n.1 += w,
-                None => named.push((name, w)),
+                Some(n) => { n.1 += w; n.2.push(d.clone()) }
+                None => named.push((name, w, vec![d.clone()])),
             }
         }
         named

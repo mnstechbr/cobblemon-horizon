@@ -27,6 +27,24 @@ pub struct Callbacks {
     pub icon: fn(&mut dyn ClientHost, &str) -> Option<RenderTypeRef>,
 }
 
+pub const LABEL_ELEMENTS: [&str; 6] = ["ball", "shiny", "alpha", "gender", "size", "name"];
+
+/// Always retain each element once, even for an incomplete user-specified order.
+pub fn label_order(raw: &str) -> [usize; 6] {
+    let mut order = [usize::MAX; 6];
+    let mut count = 0;
+    for key in raw.split(',').chain(LABEL_ELEMENTS) {
+        if let Some(index) = LABEL_ELEMENTS.iter().position(|k| key.trim().eq_ignore_ascii_case(k)) {
+            if !order.contains(&index) {
+                order[count] = index;
+                count += 1;
+                if count == order.len() { break; }
+            }
+        }
+    }
+    order
+}
+
 static HOOKS: OnceLock<Callbacks> = OnceLock::new();
 
 pub fn register(callbacks: Callbacks) {

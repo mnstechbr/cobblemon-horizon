@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:great_ball"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.total_10"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.total_10.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/total_1"
+}

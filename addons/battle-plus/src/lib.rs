@@ -8,8 +8,8 @@ struct Mod;
 
 #[mod_api::horizon_mod]
 impl Hooks for Mod {
-    fn register(&self, _r: &mut dyn mod_api::Registrar, _cx: &RegistrationContext) {
-        implementation::install();
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &RegistrationContext) {
+        implementation::install(r);
         cobblemon::addons::activate(cobblemon::addons::BATTLE);
     }
 }

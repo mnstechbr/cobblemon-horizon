@@ -158,6 +158,8 @@ struct Client {
     tms: Vec<String>,
     gui: Option<Gui>,
     tracker: Option<Box<dyn super::habitat::Panel>>,
+    /// The held finder's overlay.
+    overlay: Option<Box<dyn super::habitat::Panel>>,
     close_device: bool,
     device: bool,
 }
@@ -175,6 +177,11 @@ fn with<R>(f: impl FnOnce(&mut Client) -> R) -> R {
 }
 
 pub struct SyncHandler;
+
+/// Unknown while the records are busy or not synced: treated as met, so nothing flickers.
+pub fn encountered(species: &str) -> bool {
+    C.try_lock().ok().and_then(|c| c.as_ref().map(|c| super::species_knowledge(&c.records, species) > 0)).unwrap_or(true)
+}
 
 /// Only the viewing client's Pokédex determines the badge. Rendering can
 /// re-enter while the GUI owns the records, so skip the badge on contention.
@@ -205,11 +212,19 @@ impl IPayloadHandler for SyncHandler {
                         if let Some(track) = &mut c.tracker {
                             track.mirror_scan(panel.as_ref(), request, report);
                         }
+                        if let Some(over) = &mut c.overlay {
+                            over.mirror_scan(panel.as_ref(), request, report);
+                        }
                         return;
                     }
                 }
                 if let Some(track) = &mut c.tracker {
                     track.receive(request, report);
+                    if let Some(over) = &mut c.overlay {
+                        over.mirror_scan(track.as_ref(), request, report);
+                    }
+                } else if let Some(over) = &mut c.overlay {
+                    over.receive(request, report);
                 }
             });
             return Ok(());
@@ -267,13 +282,15 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         with(|c| c.gui = None);
         if host.mod_screen() == Some(MOD) {host.mod_screen_close(MOD);}
     }
+    let overlay = super::habitat::overlay(host);
     let pending = with(|c| {
+        if !overlay { c.overlay = None; } else if c.overlay.is_none() { c.overlay = super::habitat::panel("radar", "red"); }
         if c.tracker.as_ref().is_some_and(|t| !t.active()) {c.tracker=None;}
         if let Some(panel)=c.gui.as_mut().and_then(|g|g.habitat.as_mut()) {
             if let Some(request)=panel.pending(){return Some(request)}
             if panel.radar_panel(){return None}
         }
-        c.tracker.as_mut()?.pending()
+        match &mut c.tracker { Some(track) => track.pending(), None => c.overlay.as_mut()?.pending() }
     });
     if let Some(payload) = pending {
         let _ = host.send_payload_to_server(&mod_api::PayloadId(super::scan::SCAN.into()), PayloadBytes(payload));
@@ -468,7 +485,7 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
         g.size = size;
         Some((first, g.dirty))
     });
-    if with(|c| c.gui.as_ref().and_then(|g| g.habitat.as_ref()).is_some_and(|panel| { panel.draw(host, d, &c.records); true })) {
+    if with(|c| { let records = &c.records; c.gui.as_mut().and_then(|g| g.habitat.as_mut()).is_some_and(|panel| { panel.draw(host, d, records); true }) }) {
         return;
     }
     match dirty {
@@ -896,7 +913,11 @@ fn stats_tab(d: &mut dyn DrawContext, stats: [u32; 6], x: f32, y: f32) {
 // ---- input -----------------------------------------------------------------------------------------------------
 
 pub fn click(host: &dyn ClientHost, mouse: [f32; 2]) -> bool {
-    if with(|c| c.gui.as_ref().is_some_and(|g| g.habitat.is_some())) { return true; }
+    if with(|c| {
+        let Some(panel) = c.gui.as_mut().and_then(|g| g.habitat.as_mut()) else { return false };
+        if panel.click(host, mouse) == super::habitat::Reply::Track { track(c); }
+        true
+    }) { return true; }
     with(|c| {
         let records = c.records.clone();
         let tms = c.tms.clone();
@@ -1051,20 +1072,29 @@ pub fn drag(delta: [f32; 2]) -> bool {
     })
 }
 
+/// Hands the open panel over as the tracker, or stops tracking what it already tracked.
+fn track(c: &mut Client) {
+    let Some(g) = &mut c.gui else { return };
+    if g.habitat.as_mut().is_some_and(|p| p.track(c.tracker.as_deref())) {
+        c.tracker = g.habitat.take().filter(|p| p.active());
+        c.close_device = true;
+    }
+}
+
 /// Backspace edits the search, Escape leaves it; true when the key was taken.
 pub fn key(host: &dyn ClientHost, key: &str) -> bool {
     with(|c| {
         let Some(g) = &mut c.gui else { return false };
         if let Some(panel) = &mut g.habitat {
+            match panel.key(host, key) {
+                super::habitat::Reply::Used => return true,
+                super::habitat::Reply::Track => { track(c); return true; }
+                super::habitat::Reply::Ignored => {}
+            }
             match key {
                 "key.keyboard.escape" if c.device => c.close_device = true,
                 "key.keyboard.escape" => g.habitat = None,
-                "key.keyboard.enter" | "key.keyboard.keypad.enter" => {
-                    if panel.track(c.tracker.as_deref()) {
-                        c.tracker=g.habitat.take().filter(|p|p.active());
-                        c.close_device=true;
-                    }
-                }
+                "key.keyboard.enter" | "key.keyboard.keypad.enter" => track(c),
                 "key.keyboard.n" => panel.next(),
                 "key.keyboard.up" => panel.step(false),
                 "key.keyboard.down" => panel.step(true),
@@ -1100,6 +1130,10 @@ pub fn key(host: &dyn ClientHost, key: &str) -> bool {
 pub fn char_typed(host: &dyn ClientHost, ch: char) -> bool {
     with(|c| {
         let Some(g) = &mut c.gui else { return false };
+        if let Some(panel) = &mut g.habitat {
+            if !ch.is_control() { panel.typed(ch); }
+            return true;
+        }
         if !g.focused || ch.is_control() {
             return false;
         }
@@ -1116,6 +1150,9 @@ pub(super) fn draw_tracker(host: &dyn ClientHost, d: &mut dyn DrawContext) {
     with(|c| {
         if let Some(panel) = &c.tracker {
             let _ = panel.guide(host, d);
+        }
+        if let Some(panel) = c.overlay.as_ref().filter(|_| c.gui.is_none()) {
+            panel.overlay(host, d, &c.records);
         }
     });
 }

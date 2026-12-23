@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "explorer_navigator",
+  "ingredients": [
+    "#cobblemon_explorer:navigator",
+    "minecraft:light_gray_dye"
+  ],
+  "result": {
+    "id": "cobblemon_explorer:explorer_navigator_light_gray",
+    "count": 1
+  }
+}

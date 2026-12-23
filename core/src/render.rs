@@ -1763,6 +1763,31 @@ struct View {
     target: Option<(u32, f64)>,
     range2: f64,
     nearby: Option<Arc<HashMap<u32, (f64, Option<mod_api::RenderTypeRef>)>>>,
+    /// Battle plates by entity: the squared distance and the fighter's battle view.
+    plates: Option<Arc<HashMap<u32, (f64, Value)>>>,
+    white: Option<mod_api::RenderTypeRef>,
+}
+
+/// A white pixel, tinted into the plates' bars.
+fn white_pixel(host: &mut dyn ClientHost) -> Option<mod_api::RenderTypeRef> {
+    static CACHE: Mutex<Option<mod_api::RenderTypeRef>> = Mutex::new(None);
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if cache.is_none() {
+        let id = mod_api::Identifier::parse("cobblemon:plate_pixel").ok()?;
+        host.create_dynamic_texture(&id, 1, 1, &[255; 4]).ok()?;
+        *cache = Some(host.render_assets().entity_translucent(&id));
+    }
+    *cache
+}
+
+fn battle_plates(eye: [f64; 3]) -> HashMap<u32, (f64, Value)> {
+    if !crate::config::settings().battleExtras || crate::config::get().battlePlates == 0 { return HashMap::new(); }
+    let fighters = crate::battle::ui::fighters();
+    ents(|m| fighters.into_iter().filter_map(|(id, mon)| {
+        let (p, _) = m.get(&id)?.last_pos?;
+        let d2 = (0..3).map(|i| (p[i] - eye[i]).powi(2)).sum::<f64>();
+        (d2 <= 4096.0).then_some((id, (d2, mon)))
+    }).collect())
 }
 
 static VIEW: Mutex<Option<View>> = Mutex::new(None);
@@ -1771,9 +1796,18 @@ pub(crate) fn indicator_ball(style: i32) -> &'static str {
     crate::essentials_api::hooks().map_or("poke_ball", |api| (api.style)(style))
 }
 
+pub(crate) fn species_of(entity: u32) -> Option<String> {
+    ents(|m| m.get(&entity).map(|e| e.species.to_string()))
+}
+
+/// The label distance in blocks as a squared range; 0 has no limit.
+fn label_range2(distance: i32) -> f64 {
+    if distance <= 0 { f64::INFINITY } else { (distance.min(64) as f64).powi(2) }
+}
+
 fn plate_range(enabled: bool, aimed_only: bool, distance: i32, aimed: bool, d2: f64) -> bool {
     (aimed || (enabled && !aimed_only))
-        && d2 <= if enabled { (distance.clamp(1, 64) as f64).powi(2) } else { 4096.0 }
+        && d2 <= if enabled { label_range2(distance) } else { 4096.0 }
 }
 
 #[test]
@@ -1784,6 +1818,7 @@ fn catch_plate_range_keeps_default_target_behavior_and_includes_boundary() {
     assert!(!plate_range(true, false, 5, true, 25.01));
     assert!(plate_range(true, false, 5, false, 25.0));
     assert!(!plate_range(true, false, 5, false, f64::NAN));
+    assert!(plate_range(true, false, 0, false, 1.0e6));
 }
 
 fn label_ball(host: &mut dyn ClientHost, target: u32) -> Option<mod_api::RenderTypeRef> {
@@ -2139,7 +2174,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         let challenge = (status.as_ref().is_some_and(challenge_allowed) && !crate::battle::ui::battle_active())
             .then(|| Text::translate("cobblemon.challenge_label", vec![crate::battle::ui::key_name(&*host)]));
         let cfg = crate::config::get();
-        let range2 = if cfg.catchIndicator { (cfg.indicatorDistance as f64).powi(2) } else { 4096.0 };
+        let range2 = if cfg.catchIndicator { label_range2(cfg.indicatorDistance) } else { 4096.0 };
         // Extra plates never become interaction targets. Use the most recent
         // entity tick for candidate positions, then recheck server visibility.
         let nearby = if let Some(api) = crate::essentials_api::hooks()
@@ -2163,10 +2198,12 @@ pub fn client_tick(host: &mut dyn ClientHost) {
             }
             Some(Arc::new(labels))
         } else { None };
-        let backdrop = (status.as_ref().and(target).is_some() || nearby.as_ref().is_some_and(|m| !m.is_empty()))
+        let plates = battle_plates(eye);
+        let white = (!plates.is_empty()).then(|| white_pixel(host)).flatten();
+        let backdrop = (!plates.is_empty() || status.as_ref().and(target).is_some() || nearby.as_ref().is_some_and(|m| !m.is_empty()))
             .then(|| label_background(host)).flatten();
         let ball = status.as_ref().and(target).and_then(|(id, _)| label_ball(host, id));
-        View { yaw: cam.yaw, pitch: cam.pitch, target, challenge, backdrop, ball, nearby, range2 }
+        View { yaw: cam.yaw, pitch: cam.pitch, target, challenge, backdrop, ball, nearby, range2, plates: (!plates.is_empty()).then(|| Arc::new(plates)), white }
     });
     *VIEW.lock().unwrap_or_else(|e| e.into_inner()) = view;
 }
@@ -2770,6 +2807,7 @@ impl EntityRenderer for Pokemon {
 
         let view = VIEW.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|v| {
             if gui.is_some() || place.is_some() { return None; }
+            if let Some((d2, _)) = v.plates.as_ref().filter(|_| v.white.is_some()).and_then(|p| p.get(&e.id)) { return Some((v.clone(), *d2)); }
             if let Some((_, d2)) = v.target.filter(|t| t.0 == e.id && t.1 <= v.range2) {
                 return Some((v.clone(), d2));
             }
@@ -2780,6 +2818,16 @@ impl EntityRenderer for Pokemon {
             if d2.is_finite() {
                 if l.is_some_and(|l| l.death_time > 0.0) { return Ok(()); }
                 let height = l.map_or(0.85, |l| l.scale * 0.85);
+                if let (Some((_, mon)), Some(white)) = (v.plates.as_ref().and_then(|p| p.get(&e.id)), v.white) {
+                    draw.push();
+                    face_camera(draw, &v, d2, height);
+                    let light = draw.light();
+                    draw.set_light(crate::FULL_BRIGHT);
+                    let result = crate::battle::extras::plate(draw, mon, v.backdrop, white);
+                    draw.set_light(light);
+                    draw.pop();
+                    return result;
+                }
                 let (mark, intrinsic) = ents(|map| map.get(&e.id).and_then(|s| s.info.as_ref()).map(|i| (i.mark.clone(), i.intrinsic))).unwrap_or_default();
                 self.name_tag(draw, v, d2, height, level, &mark, &aspects, intrinsic)?;
             }
@@ -2793,10 +2841,6 @@ impl Pokemon {
     /// shortcut: engine-blocked: BlockEntityDrawContext::text has no see-through pass.
     /// The battle hint uses the upstream default showChallengeLabel=true.
     fn name_tag(&self, draw: &mut dyn BlockEntityDrawContext, v: View, d2: f64, height: f32, level: i32, mark: &str, aspects: &[String], intrinsic: f32) -> Result<(), String> {
-        let remap = |x: f32, a: f32, b: f32| (x - a) / (b - a);
-        let scale = remap(d2.sqrt() as f32, -16.0, 96.0).clamp(0.65, 1.5);
-        let t = remap(scale, 0.65, 1.5);
-        let (size, off) = (0.5 + 0.5 * t, t);
         // PokemonEntity.getTitledName: the active mark's title around the name.
         let name = Text::translate(format!("cobblemon.species.{}.name", self.species), vec![]);
         // ServerSettings.displayEntityNameLabel / displayEntityLevelLabel.
@@ -2818,11 +2862,7 @@ impl Pokemon {
             label = label.append(Text::translate("cobblemon.label.lv", vec![Text::literal(level.to_string())]));
         }
         draw.push();
-        draw.translate([0.0, height + 0.5, 0.0]);
-        draw.rotate_about([0.0, 1.0, 0.0], 180.0 - v.yaw, [0.0; 3]);
-        draw.rotate_about([1.0, 0.0, 0.0], -v.pitch, [0.0; 3]);
-        draw.translate([0.0, off / 2.0, -(scale + off)]);
-        draw.scale([0.025 * size, -0.025 * size, size]);
+        face_camera(draw, &v, d2, height);
         let light = draw.light();
         draw.set_light(crate::FULL_BRIGHT);
         let mut line = |text: &Text, y| -> Result<(), String> {
@@ -2846,6 +2886,19 @@ impl Pokemon {
         draw.pop();
         result
     }
+}
+
+/// The label's pose over the head: facing the camera, in font pixels, larger further away.
+fn face_camera(draw: &mut dyn BlockEntityDrawContext, v: &View, d2: f64, height: f32) {
+    let remap = |x: f32, a: f32, b: f32| (x - a) / (b - a);
+    let scale = remap(d2.sqrt() as f32, -16.0, 96.0).clamp(0.65, 1.5);
+    let t = remap(scale, 0.65, 1.5);
+    let (size, off) = (0.5 + 0.5 * t, t);
+    draw.translate([0.0, height + 0.5, 0.0]);
+    draw.rotate_about([0.0, 1.0, 0.0], 180.0 - v.yaw, [0.0; 3]);
+    draw.rotate_about([1.0, 0.0, 0.0], -v.pitch, [0.0; 3]);
+    draw.translate([0.0, off / 2.0, -(scale + off)]);
+    draw.scale([0.025 * size, -0.025 * size, size]);
 }
 
 /// A Pokémon drawn away from its entity (PokemonOnShoulderRenderer's FloatingState, shoulder.rs): `species` with

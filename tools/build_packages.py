@@ -22,7 +22,7 @@ def build(folder, expected_id, output, stage):
     if manifest.get("dependencies", {}) != deps:
         raise ValueError(f"Unexpected dependency in {folder}")
     names = list(FILES)
-    names.extend(n for n in ["LICENSE-ASSETS", "icon.png"] if (folder / n).is_file())
+    names.extend(n for n in ["LICENSE-ASSETS", "NOTICE", "icon.png"] if (folder / n).is_file())
     for tree in ("src", "data", "assets"):
         for f in (folder / tree).rglob("*"):
             if not f.is_file():
@@ -46,7 +46,7 @@ def build(folder, expected_id, output, stage):
             info.external_attr = 0o644 << 16
             info.compress_type = ZIP_STORED if name.endswith((".png", ".ogg")) else ZIP_DEFLATED
             data = (folder / name).read_bytes()
-            if name.endswith((".rs", ".toml", ".json", ".lock", ".mcmeta", ".ini", "/license")) or name.startswith("LICENSE"):
+            if name.endswith((".rs", ".toml", ".json", ".lock", ".mcmeta", ".ini", "/license")) or name.startswith(("LICENSE", "NOTICE")):
                 data = data.replace(b"\r\n", b"\n")
             z.writestr(info, data)
     if temp.stat().st_size > LIMIT:

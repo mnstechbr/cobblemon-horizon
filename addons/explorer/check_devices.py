@@ -1,5 +1,7 @@
 """Offline integrity check for all Explorer devices, run from any directory."""
+import itertools
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -9,6 +11,19 @@ CORE = BASE / ("core" if (BASE / "core").exists() else "mod")
 
 def read(path):
     return json.loads((ROOT / path).read_text(encoding="utf-8-sig"))
+
+
+def expand(ingredient):
+    if not ingredient.startswith("#cobblemon_explorer:"):
+        return [ingredient]
+    values = read(f"data/cobblemon_explorer/tags/item/{ingredient.split(':')[1]}.json")["values"]
+    return [item for value in values for item in expand(value)]
+
+
+NEW_COLORS = ("orange", "magenta", "light_blue", "lime", "gray", "light_gray", "cyan", "purple", "brown")
+SPECIAL = ("gholdengo", "netherite", "wanderer", "old")
+# Found or given, never crafted.
+UNCRAFTED = {f"explorer_navigator_{name}" for name in ("netherite", "wanderer", "old")}
 
 
 def check_crafting():
@@ -31,9 +46,11 @@ def check_crafting():
             grids[grid] = result["id"]
         else:
             assert recipe["type"] == "minecraft:crafting_shapeless", path
-            mix = tuple(sorted(recipe["ingredients"]))
-            assert mix not in mixes, path
-            mixes[mix] = result["id"]
+            options = [expand(i) for i in recipe["ingredients"]]
+            for mix in itertools.product(*options):
+                mix = tuple(sorted(mix))
+                assert mix not in mixes, path
+                mixes[mix] = result["id"]
 
     nav = "cobblemon_explorer:explorer_navigator"
     finder = "cobblemon_explorer:explorer_finder"
@@ -58,36 +75,50 @@ def check_crafting():
             assert output == device + "_" + color
             if device == nav:
                 assert mixes[(output,)] == nav
-    assert len(grids) == 9 and len(mixes) == 18
-    print("9 ingredient grids, 12 dye mixes and 6 resets verified offline")
+    for color in NEW_COLORS:
+        assert mixes[tuple(sorted([nav, f"minecraft:{color}_dye"]))] == f"{nav}_{color}"
+        assert mixes[(f"{nav}_{color}",)] == nav
+        assert (f"{nav}_gholdengo",) not in mixes
+    keys.update(P="#cobblemon_explorer:navigator", G="cobblemon:ghost_gem", O=nav + "_old", Z="cobblemon:relic_coin")
+    assert craft("ZZZZPZZGZ") == nav + "_gholdengo"
+    assert craft(" D COC R ") == nav
+    print(f"{len(grids)} ingredient grids and {len(mixes)} mixes verified offline")
 
 
 def check():
     check_crafting()
-    labels = [read(f"assets/cobblemon_explorer/lang/{lang}.json") for lang in ("en_us", "pt_br")]
+    labels = [read(f"assets/cobblemon_explorer/lang/{lang}.json") for lang in ("en_us", "pt_br", "es_es", "ru_ru", "uk_ua")]
+    assert all(set(lang) == set(labels[0]) for lang in labels)
     items = list((ROOT / "data/cobblemon_explorer/horizon/item").glob("explorer_*.json"))
-    assert len(items) == 15, len(items)
+    assert len(items) == 28, len(items)
+    tab = read("data/cobblemon_explorer/horizon/creative_tab/cobblemon_explorer.json")["items"]
+    assert sorted(tab) == sorted("cobblemon_explorer:" + item.stem for item in items)
     for item in items:
         key = item.stem
         assert read(item)["template"] == "minecraft:paper"
         assert all(lang["item.cobblemon_explorer." + key].strip() for lang in labels), key
+        assert read(f"assets/cobblemon_explorer/items/{key}.json")["model"]["model"] == "cobblemon_explorer:item/" + key
+        texture = read(f"assets/cobblemon_explorer/models/item/{key}.json")["textures"]["layer0"]
+        assert texture == "cobblemon_explorer:item/" + key
+        art = (ROOT / f"assets/cobblemon_explorer/textures/item/{key}.png").read_bytes()
+        assert art[:8] == b"\x89PNG\r\n\x1a\n" and art[16:24] == b"\0\0\0\x10\0\0\0\x10", key
+        if key in UNCRAFTED:
+            continue
         recipe = read(f"data/cobblemon_explorer/recipe/{key}.json")
         assert recipe["result"] == {"id": "cobblemon_explorer:" + key, "count": 1}
         if "pattern" in recipe:
             assert set("".join(recipe["pattern"]).replace(" ", "")) == set(recipe["key"])
             materials = recipe["key"].values()
         else:
-            base, color = key.rsplit("_", 1)
+            kind, color = re.fullmatch("explorer_(navigator|finder)_(.+)", key).groups()
+            base = "#cobblemon_explorer:navigator" if kind == "navigator" else "cobblemon_explorer:explorer_finder"
             materials = recipe["ingredients"]
-            assert materials == ["cobblemon_explorer:" + base, "minecraft:" + color + "_dye"]
+            assert materials == [base, "minecraft:" + color + "_dye"]
         for ingredient in materials:
             if ingredient.startswith("cobblemon:"):
                 name = ingredient.split(":")[1]
                 assert any((CORE / f"data/cobblemon/horizon/{kind}/{name}.json").is_file()
                            for kind in ("item", "block")), ingredient
-        assert read(f"assets/cobblemon_explorer/items/{key}.json")["model"]["model"] == "cobblemon_explorer:item/" + key
-        texture = read(f"assets/cobblemon_explorer/models/item/{key}.json")["textures"]["layer0"]
-        assert (CORE / "assets/cobblemon/textures" / (texture.split(":")[1] + ".png")).is_file()
     print(f"{len(items)} devices verified")
 
 

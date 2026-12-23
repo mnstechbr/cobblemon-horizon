@@ -3,7 +3,7 @@ use crate::explorer_api::{self as api, Device};
 use mod_api::ServerHost;
 use serde_json::Value;
 
-pub(super) use api::{Panel, enabled};
+pub(super) use api::{Panel, Reply, enabled};
 
 pub(super) fn panel(mode: &'static str, color: &str) -> Option<Box<dyn Panel>> {
     let addon = api::service()?;
@@ -14,7 +14,12 @@ pub(super) fn variant(item: &str) -> Option<Device> {
     (api::service()?.device)(item)
 }
 
-pub(super) fn survey(host: &dyn ServerHost, player: u128, mode: &str) -> Option<Value> {
+/// Whether the overlay's own scan should run now.
+pub(super) fn overlay(host: &dyn mod_api::ClientHost) -> bool {
+    enabled() && api::service().is_some_and(|addon| (addon.overlay)(host))
+}
+
+pub(super) fn survey(host: &mut dyn ServerHost, player: u128, mode: &str) -> Option<Value> {
     let addon = api::service()?;
     if !crate::config::get().localHabitat {
         return None;

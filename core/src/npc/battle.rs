@@ -356,6 +356,8 @@ pub fn tick(host: &mut dyn ServerHost) {
         if f.over.is_none() && (host.player(f.player).is_none() || host.entity(f.npc).is_none()) {
             f.over = Some(false);
         }
+        let entities = f.active.iter().map(|u| crate::party::sendout::entity_of(f.player, u)).chain(f.foe_entity.iter().copied()).collect();
+        if f.over.is_none() && f.timeline.moved(entities) { send_state(host, f); }
     }
     let (done, mut running): (Vec<_>, Vec<_>) = fights.into_iter().partition(|f| f.over.is_some());
     FIGHTS.lock().unwrap().append(&mut running);
@@ -495,6 +497,7 @@ fn on_msg(host: &mut dyn ServerHost, f: &mut Fight, m: Msg) {
                 x.set_hp(&hp);
                 if let Some(entry) = entry { log(f, entry); }
             }
+            f.timeline.hp_event(heal, &ident, from.as_deref());
             let v = battle::wild::hp_line(heal, &ident, from.as_deref(), &mut |i| name_of(f, i));
             for v in v {
                 log(f, v);
@@ -809,7 +812,9 @@ fn finish(host: &mut dyn ServerHost, mut f: Fight) {
     let wiped = f.foe.iter().all(|m| m.hp == 0);
     let faced = |mine: &str, foe: &str| f.faced.contains(&(mine.to_owned(), foe.to_owned()));
     if !f.cloned {
+        let before = mons.clone();
         battle::rewards::award(Some(&*host), f.player, &mut mons, &f.team, &fainted, &faced, wiped, true);
+        f.timeline.earned(f.player, &before, &mons);
         party::save(host, f.player, &mons);
     }
     if f.over == Some(true) {
@@ -859,6 +864,9 @@ fn finish(host: &mut dyn ServerHost, mut f: Fight) {
     if won && !f.cloned && !lost && crate::config::get().trainerLeague {
         if let Some(api) = super::provider() { (api.victory)(host, f.player, f.npc); }
     }
+    if lost && !won && crate::config::get().trainerLeague {
+        if let Some(api) = super::provider() { (api.defeat)(host, f.player, f.npc); }
+    }
     end_script(host, &f, won, lost);
 }
 
@@ -897,11 +905,15 @@ fn send_state(host: &mut dyn ServerHost, f: &Fight) {
         };
         active.iter().enumerate().map(view).collect()
     };
-    let sides = json!([side(&f.active, &f.team, "p1", &f.name, SIDE_1, true), side(&f.foe_active, &f.foe, "p2", &f.npc_name, SIDE_2, false)]);
+    let mut sides = json!([side(&f.active, &f.team, "p1", &f.name, SIDE_1, true), side(&f.foe_active, &f.foe, "p2", &f.npc_name, SIDE_2, false)]);
+    if crate::config::get().battleExtras {
+        for (i, u) in f.active.iter().enumerate().filter(|(i, _)| sides[0][*i].is_object()).collect::<Vec<_>>() { sides[0][i]["entity"] = json!(crate::party::sendout::entity_of(f.player, u)); }
+        for (i, e) in f.foe_entity.iter().enumerate() { if sides[1][i].is_object() { sides[1][i]["entity"] = json!(e); } }
+    }
     let requests = if f.must_choose { requests_view(&f.request, "p1") } else { vec![] };
     let state = json!({
-        "active": true, "pvw": false, "spectating": false, "mustChoose": f.must_choose, "forcedPasses": f.expecting.len(), "slots": f.kind.slots_per_actor(), "actorsPerSide": 1,
-        "sides": sides, "requests": requests, "team": team_view(&f.team, &f.request, &f.active), "extras": f.timeline.view(), "log": f.log,
+        "active": true, "pvw": false, "npc": true, "teams": battle::pvp::team_counts(&[("p1", &f.team), ("p2", &f.foe)]), "spectating": false, "mustChoose": f.must_choose, "forcedPasses": f.expecting.len(), "slots": f.kind.slots_per_actor(), "actorsPerSide": 1,
+        "sides": sides, "requests": requests, "team": team_view(&f.team, &f.request, &f.active), "extras": f.timeline.view(), "xp": f.timeline.xp(f.player), "log": f.log,
     });
     send_to(host, f.player, state.clone());
     battle::wild::send_spectators(host, &f.spectators, state);

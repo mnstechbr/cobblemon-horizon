@@ -267,6 +267,16 @@ pub fn hold(id: super::BattleId, hold: u32, total: u32) {
     }
 }
 
+/// A wait at `speed` percent; nothing that waited stops waiting.
+fn quicker(ticks: u32, speed: i32) -> u32 {
+    (ticks * 100).div_ceil(speed.clamp(100, 400) as u32)
+}
+
+#[test]
+fn battle_speed_shortens_every_wait_but_keeps_order_gaps() {
+    assert_eq!((quicker(26, 100), quicker(26, 200), quicker(66, 400), quicker(1, 400), quicker(0, 400)), (26, 13, 17, 1, 0));
+}
+
 /// Queue this tick's chunks and give back the instructions due now, in order.
 pub fn pace(chunks: Vec<(super::BattleId, String)>) -> Vec<(super::BattleId, String)> {
     let mut all = PACE.lock().unwrap();
@@ -293,6 +303,8 @@ pub fn pace(chunks: Vec<(super::BattleId, String)>) -> Vec<(super::BattleId, Str
         }
     }
     let captured = CAPTURED.lock().unwrap().clone();
+    let cfg = crate::config::get();
+    let speed = if cfg.battleExtras { cfg.battleAnimationSpeed } else { 100 };
     let mut out = vec![];
     for (id, p) in all.iter_mut() {
         p.wait = p.wait.saturating_sub(1);
@@ -308,15 +320,15 @@ pub fn pace(chunks: Vec<(super::BattleId, String)>) -> Vec<(super::BattleId, Str
             // WinInstruction waits 2 s before the battle ends (none after a capture); here before its line.
             if (k == "win" || k == "tie") && !p.win_waited && !captured.contains(id) {
                 p.win_waited = true;
-                p.wait = 40;
+                p.wait = quicker(40, speed);
                 break;
             }
             let u = p.queue.pop_front().unwrap();
             let line = unit_line(&u).to_owned();
-            p.wait = wait_after(&line, p.last_switch);
+            p.wait = quicker(wait_after(&line, p.last_switch), speed);
             p.last_switch = matches!(kind(&line), "switch" | "drag");
             if kind(&line) == "move" {
-                p.move_left = 66;
+                p.move_left = quicker(66, speed);
             }
             out.push((*id, u));
         }

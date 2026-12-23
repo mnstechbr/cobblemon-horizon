@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon_league:league_card"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.journey_first"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.journey_first.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/root"
+}

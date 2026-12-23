@@ -9,6 +9,113 @@ pub(super) fn tr(key: &str, args: Vec<Text>) -> Text {
     Text::translate(format!("cobblemon.league.{key}"), args)
 }
 const KEY: &str = "cobblemon_league_route_1";
+pub(super) const CARD: &str = "cobblemon_league:league_card";
+pub(super) const ROAMING: &str = "cobblemon:league_wanderer";
+pub(super) const ENVOY: &str = "cobblemon:league_association";
+/// Operator overrides kept with the player.
+pub(super) const CAP_KEY: &str = "cobblemon_league_cap";
+pub(super) const LUCK_KEY: &str = "cobblemon_league_luck";
+const FREEROAM_KEY: &str = "cobblemon_league_freeroam";
+const FREEROAM: &str = "freeroam";
+const BUILT_IN: &str = "league";
+
+/// Level caps by player, readable while experience is being given out.
+static CAPS: std::sync::RwLock<Option<std::collections::HashMap<u128, u32>>> = std::sync::RwLock::new(None);
+pub(super) fn cap_of(player: u128) -> Option<u32> {
+    CAPS.read().ok()?.as_ref()?.get(&player).copied()
+}
+/// None when the cap is off or experience may pass it.
+pub(super) fn experience_cap(player: u128) -> Option<u32> {
+    let c = api::settings();
+    (c.leagueLevelCap && !c.leagueOverLeveling).then(|| cap_of(player)).flatten()
+}
+pub(super) fn refresh(player: u128, data: &Compound) {
+    let c = api::settings();
+    let mut caps = CAPS.write().unwrap();
+    let caps = caps.get_or_insert_with(Default::default);
+    if c.leagueLevelCap {
+        caps.insert(player, cap(data, c.leagueInitialCap, c.leagueRelativeCap));
+    } else {
+        caps.remove(&player);
+    }
+}
+pub(super) fn refresh_all(host: &dyn ServerHost) {
+    for p in host.players().server_players() {
+        if let Some(data) = p.persistent_data(host) {
+            refresh(p.uuid(), &data);
+        }
+    }
+}
+pub(super) fn stop() {
+    *CAPS.write().unwrap() = None;
+}
+/// The strongest Pokémon of the next league trainer, never under the initial cap.
+fn cap(data: &Compound, initial: i32, relative: i32) -> u32 {
+    if let Some(Tag::Int(n)) = data.get(&CAP_KEY.into()) {
+        return (*n).clamp(1, 100) as u32;
+    }
+    match progress(data) {
+        Some(next) if next < end(next) && !freeroam(data) => (level(next) as i32 + relative).max(initial).clamp(1, 100) as u32,
+        _ => 100,
+    }
+}
+pub(super) fn freeroam(data: &Compound) -> bool {
+    matches!(data.get(&FREEROAM_KEY.into()), Some(Tag::Int(1)))
+}
+/// The league trainer this player is looking for.
+pub(super) fn wanted(data: &Compound) -> Option<usize> {
+    progress(data).filter(|n| *n < end(*n) && !freeroam(data))
+}
+/// Ready to choose a journey: none started, all done, or roaming freely.
+pub(super) fn choosing(data: &Compound) -> bool {
+    freeroam(data) || progress(data).is_some_and(|n| n == base(n) || n >= end(n))
+}
+pub(super) fn series(data: &Compound) -> String {
+    if freeroam(data) {
+        return FREEROAM.into();
+    }
+    let routes = super::local_teams::routes();
+    if routes.is_empty() { BUILT_IN.into() } else { routes[selected(data, &routes)].id.clone() }
+}
+pub(super) fn position(data: &Compound) -> String {
+    progress(data).map_or("?".into(), |n| format!("{}/{}", n - base(n), end(n) - base(n)))
+}
+pub(super) fn luck_of(data: &Compound) -> f64 {
+    luck(data, &super::local_teams::routes())
+}
+pub(super) fn set_progress(data: &mut Compound, n: usize) -> bool {
+    let slot = progress(data).unwrap_or(0);
+    if n > end(slot) - base(slot) {
+        return false;
+    }
+    data.insert(key(slot).as_str().into(), Tag::Int(n as i32));
+    true
+}
+/// One route finished opens freeroam.
+fn may_freeroam(data: &Compound, routes: &[Route]) -> bool {
+    !api::settings().leagueFreeroamLock || luck(data, routes) > 0.0 && any_finished(data, routes)
+}
+fn any_finished(data: &Compound, routes: &[Route]) -> bool {
+    read_progress(data, KEY, ROUTE.len()) == Some(ROUTE.len()) || routes.iter().any(|r| read_progress(data, &campaign_key(&r.id), r.len) == Some(r.len))
+}
+/// What the envoy can open for this player: id and title, without the current one.
+pub(super) fn journeys(data: &Compound) -> Vec<(String, String)> {
+    let routes = super::local_teams::routes();
+    let current = series(data);
+    let mut all: Vec<String> = if routes.is_empty() { vec![BUILT_IN.into()] } else { (0..routes.len()).filter(|&i| unlocked(data, &routes, i)).map(|i| routes[i].id.clone()).collect() };
+    if may_freeroam(data, &routes) {
+        all.push(FREEROAM.into());
+    }
+    all.retain(|id| *id != current);
+    all.into_iter().map(|id| (id.clone(), format!("» {id}"))).collect()
+}
+pub(super) fn force_journey(host: &mut dyn ServerHost, player: u128, id: &str) -> Text {
+    change_journey(host, player, id, true)
+}
+/// The name a league trainer's rest is stored under.
+pub(super) fn rest_key(index: usize) -> String {
+    format!("{}#{}", key(index), index % STRIDE)
+}
 
 struct Trainer {
     class: &'static str,
@@ -176,6 +283,9 @@ fn choose(data: &mut Compound, routes: &[Route], id: &str) -> Result<(), Text> {
     Ok(())
 }
 pub(super) fn select_journey(host: &mut dyn ServerHost, player: u128, id: &str) -> Text {
+    change_journey(host, player, id, false)
+}
+fn change_journey(host: &mut dyn ServerHost, player: u128, id: &str, force: bool) -> Text {
     if !api::enabled() {
         return tr("disabled", vec![]);
     }
@@ -186,12 +296,13 @@ pub(super) fn select_journey(host: &mut dyn ServerHost, player: u128, id: &str) 
         return tr("save_error", vec![]);
     };
     let routes = super::local_teams::routes();
-    if routes.is_empty() {
-        return tr("default", vec![]);
-    }
     if id.is_empty() {
-        let active = selected(&data, &routes);
+        let roaming = freeroam(&data);
+        let active = if roaming { usize::MAX } else { selected(&data, &routes) };
         let mut list = Text::literal("/cobbleleague journey <id>");
+        if routes.is_empty() {
+            list = list.append(Text::literal(format!(" · {}{BUILT_IN} {}", if roaming { "" } else { "▶ " }, position(&data))));
+        }
         for (i, r) in routes.iter().enumerate() {
             let done = read_progress(&data, &campaign_key(&r.id), r.len)
                 .map_or("?".to_string(), |n| n.to_string());
@@ -205,20 +316,46 @@ pub(super) fn select_journey(host: &mut dyn ServerHost, player: u128, id: &str) 
             }
             list = list.append(Text::literal(format!("{} {done}/{}", r.id, r.len)));
         }
-        return list;
+        list = list.append(Text::literal(if roaming { " · ▶ " } else { " · " }));
+        if !may_freeroam(&data, &routes) {
+            list = list.append(tr("journey_locked", vec![])).append(Text::literal(" "));
+        }
+        return list.append(Text::literal(FREEROAM));
     }
     if api::in_battle(player) || api::player_in_dialogue(player) {
         return tr("interaction", vec![]);
     }
-    if let Err(message) = choose(&mut data, &routes, id) {
-        return message;
+    if id == FREEROAM {
+        if !force && !may_freeroam(&data, &routes) {
+            return tr("freeroam_locked", vec![]);
+        }
+        data.insert(FREEROAM_KEY.into(), Tag::Int(1));
+    } else {
+        if routes.is_empty() {
+            if id != BUILT_IN {
+                return tr("unknown", vec![]);
+            }
+        } else if force {
+            if !routes.iter().any(|r| r.id == id) {
+                return tr("unknown", vec![]);
+            }
+            data.insert(SELECTION.into(), Tag::String(id.into()));
+        } else if let Err(message) = choose(&mut data, &routes, id) {
+            return message;
+        }
+        data.remove(&FREEROAM_KEY.into());
     }
-    if p.set_persistent_data(host, data).is_err() {
+    if p.set_persistent_data(host, data.clone()).is_err() {
         return tr("save_error", vec![]);
+    }
+    refresh(player, &data);
+    if id == FREEROAM {
+        super::prizes::grant(host, player, "freeroam");
+        return tr("freeroam", vec![]);
     }
     status(host, player)
 }
-fn name(index: usize) -> String {
+pub(super) fn name(index: usize) -> String {
     super::local_teams::get(index)
         .and_then(|t| t.name)
         .unwrap_or_else(|| ROUTE[index % ROUTE.len()].name.to_string())
@@ -242,6 +379,21 @@ pub(super) fn level(index: usize) -> u32 {
 }
 
 pub(super) fn register(classes: &mut std::collections::HashMap<String, Value>) {
+    // The wanderer's marker names its team; the envoy never battles.
+    let looks = classes.get("cobblemon:standard").map(|c| c["variations"].clone()).unwrap_or(Value::Null);
+    for (class, name, kind) in [(ROAMING, "Trainer", "league"), (ENVOY, "cobblemon.league.envoy", "league_association")] {
+        let mut c = json!({
+            "resourceIdentifier": "cobblemon:standard", "names": [name], "interaction": {"type":kind}, "skill": 3,
+            "canDespawn":false, "autoHealParty":true, "hideName":false, "hitbox":{"width":0.6, "height":1.8, "eyeHeight":1.62}, "modelScale":0.9375
+        });
+        if class == ROAMING {
+            c["party"] = json!({"type":"simple", "pokemon":["pidgey"]});
+        }
+        if !looks.is_null() {
+            c["variations"] = looks.clone();
+        }
+        classes.insert(class.into(), c);
+    }
     // Keep saved trainer identities readable even when the world option is later disabled.
     for (index, trainer) in ROUTE.iter().enumerate() {
         classes.insert(
@@ -320,6 +472,9 @@ pub(super) fn status(host: &dyn ServerHost, player: u128) -> Text {
         return tr("save_error", vec![]);
     };
     let mut info = report(next);
+    if let Some(cap) = cap_of(player) {
+        info = info.append(Text::literal(" ")).append(tr("level_cap", vec![Text::literal(cap.to_string())]));
+    }
     if let Some((dim, pos)) = location(host, player) {
         if let Some((_, _, _, target, _)) = trainers(host)
             .into_iter()
@@ -348,47 +503,97 @@ fn mode(next: usize, opponent: usize) -> Match {
     }
 }
 
+/// Why this party can't battle now, as the trainer's own line.
+fn unfit(host: &mut dyn ServerHost, player: u128) -> Option<&'static str> {
+    let team = api::load(host, player);
+    if !team.iter().any(|m| m.hp > 0) {
+        return Some("missing_pokemon");
+    }
+    let cap = cap_of(player)?;
+    team.iter().any(|m| m.level > cap).then_some("over_level_cap")
+}
+
 pub(super) fn challenge(host: &mut dyn ServerHost, player: u128, npc: u32) {
+    use super::{speech::say, world};
     let Some(p) = host.player(player) else { return };
     if !api::enabled() {
         let _ = p.tell(host, tr("disabled", vec![]));
         return;
     }
-    let Some(index) =
-        api::identity(host, npc).and_then(|(class, marker)| index_of(&class, marker.as_ref()))
-    else {
-        let _ = p.tell(host, tr("other", vec![]));
+    if api::npc_in_battle(npc) {
+        say(host, npc, player, "trainer_busy");
         return;
-    };
-    let Some(next) = p.persistent_data(host).and_then(|data| progress(&data)) else {
+    }
+    if api::in_battle(player) {
+        say(host, npc, player, "player_busy");
+        return;
+    }
+    let Some(data) = p.persistent_data(&*host).filter(|d| progress(d).is_some()) else {
         let _ = p.tell(host, tr("save_error", vec![]));
         return;
     };
-    if api::npc_in_battle(npc) {
-        let _ = p.tell(host, tr("busy", vec![]));
+    refresh(player, &data);
+    let who = api::identity(host, npc);
+    if let Some(r) = who.as_ref().and_then(|(_, m)| super::roaming::get(m.as_ref()?["roaming"].as_str()?)) {
+        let record = super::roaming::Record::read(&data);
+        if !r.required.iter().all(|any| any.iter().any(|k| record.defeats(k) > 0)) {
+            say(host, npc, player, "missing_required");
+            return;
+        }
+        if world::resting(player, &r.key) {
+            say(host, npc, player, "on_cooldown");
+            return;
+        }
+        if let Some(why) = unfit(host, player) {
+            say(host, npc, player, why);
+            return;
+        }
+        let practice = !record.allows(&r);
+        if practice {
+            let _ = p.tell(host, tr("practice", vec![]));
+        }
+        say(host, npc, player, "start");
+        api::start(host, player, npc, r.format, practice);
         return;
     }
+    let Some(index) = who.and_then(|(class, marker)| index_of(&class, marker.as_ref())) else {
+        let _ = p.tell(host, tr("other", vec![]));
+        return;
+    };
+    let next = progress(&data).unwrap_or(0);
     if base(next) != base(index) {
         let _ = p.tell(host, tr("select_first", vec![]));
         return;
     }
     let practice = match mode(next, index) {
+        // Freeroam leaves the journey where it stopped.
+        _ if freeroam(&data) => true,
         Match::Locked => {
+            say(host, npc, player, "missing_required");
             let _ = p.tell(host, report(next));
             return;
         }
         Match::First => false,
-        Match::Practice => {
-            let _ = p.tell(host, tr("practice", vec![]));
-            true
-        }
+        Match::Practice => true,
     };
+    if world::resting(player, &rest_key(index)) {
+        say(host, npc, player, "on_cooldown");
+        return;
+    }
+    if let Some(why) = unfit(host, player) {
+        say(host, npc, player, why);
+        return;
+    }
     if let Some(cap) = super::local_teams::get(index).and_then(|t| t.max_level) {
         if api::load(host, player).iter().any(|m| m.level > cap) {
             let _ = p.tell(host, tr("cap", vec![Text::literal(cap.to_string())]));
             return;
         }
     }
+    if practice {
+        let _ = p.tell(host, tr("practice", vec![]));
+    }
+    say(host, npc, player, "start");
     api::start(host, player, npc, format_for(index), practice);
 }
 
@@ -407,6 +612,9 @@ fn advance(data: &mut Compound, opponent: usize) -> bool {
 // completed series by difficulty. A local route has only one completion flag.
 fn luck(data: &Compound, routes: &[Route]) -> f64 {
     let mut points = usize::from(read_progress(data, KEY, ROUTE.len()) == Some(ROUTE.len()));
+    if let Some(Tag::Int(extra @ 1..)) = data.get(&LUCK_KEY.into()) {
+        points += *extra as usize;
+    }
     for r in routes {
         if read_progress(data, &campaign_key(&r.id), r.len) == Some(r.len) {
             points += match r.id.as_str() {
@@ -562,11 +770,15 @@ fn doubles_share_medicine_stock_and_skip_fainted_targets() {
 
 /// Called only after a decisive win, never on an abort, draw, defeat or practice match.
 pub(super) fn victory(host: &mut dyn ServerHost, player: u128, npc: u32) {
-    let Some(index) =
-        api::identity(host, npc).and_then(|(class, marker)| index_of(&class, marker.as_ref()))
-    else {
+    let who = api::identity(host, npc);
+    if let Some(r) = who.as_ref().and_then(|(_, m)| super::roaming::get(m.as_ref()?["roaming"].as_str()?)) {
+        return super::prizes::roamer_beaten(host, player, npc, &r);
+    }
+    let Some(index) = who.and_then(|(class, marker)| index_of(&class, marker.as_ref())) else {
         return;
     };
+    super::speech::say(host, npc, player, "beaten");
+    super::world::rest(player, rest_key(index), 240);
     let Some(p) = host.player(player) else { return };
     let saved = p.persistent_data(host).and_then(|data| {
         record_win(data, index, |updated| {
@@ -574,7 +786,14 @@ pub(super) fn victory(host: &mut dyn ServerHost, player: u128, npc: u32) {
         })
     });
     let msg = if let Some(chance) = saved {
+        if let Some(data) = p.persistent_data(host) {
+            refresh(player, &data);
+        }
+        super::prizes::stage_beaten(host, player, index - base(index) + 1, end(index) - base(index));
         let mut message = report(index + 1);
+        for line in super::loot::give(host, player, index % super::roaming::KINDS.len(), level(index), chance, None) {
+            message = message.append(Text::literal(" ")).append(line);
+        }
         let bonus = bonus_ball(chance, index + 1 == end(index), api::rand(1_000_000))
             .map(|id| (id.to_string(), 1));
         let reward = super::local_teams::get(index).and_then(|team| team.reward);
@@ -608,14 +827,41 @@ pub(super) fn victory(host: &mut dyn ServerHost, player: u128, npc: u32) {
     let _ = p.tell(host, msg);
 }
 
-type Position = [f64; 3];
-type Encounter = (u32, usize, String, Position, bool);
+/// Called when the player's whole team fell, in practice too.
+pub(super) fn defeat(host: &mut dyn ServerHost, player: u128, npc: u32) {
+    let who = api::identity(host, npc);
+    let roamer = who.as_ref().and_then(|(_, m)| super::roaming::get(m.as_ref()?["roaming"].as_str()?));
+    let index = who.and_then(|(class, marker)| index_of(&class, marker.as_ref()));
+    if roamer.is_none() && index.is_none() {
+        return;
+    }
+    super::speech::say(host, npc, player, "won");
+    if let Some(r) = roamer {
+        super::world::rest(player, r.key.clone(), r.cooldown);
+        let Some(p) = host.player(player) else { return };
+        let Some(mut data) = p.persistent_data(&*host) else { return };
+        let mut record = super::roaming::Record::read(&data);
+        // Practice against someone already beaten doesn't count.
+        if record.allows(&r) {
+            record.add(&r.key, false);
+            record.write(&mut data);
+            if p.set_persistent_data(host, data).is_err() {
+                let _ = p.tell(host, tr("save_error", vec![]));
+            }
+        }
+    } else if let Some(i) = index {
+        super::world::rest(player, rest_key(i), 240);
+    }
+}
 
-fn distance(a: Position, b: Position) -> f64 {
+pub(super) type Position = [f64; 3];
+pub(super) type Encounter = (u32, usize, String, Position, bool);
+
+pub(super) fn distance(a: Position, b: Position) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
 }
 
-fn location(host: &dyn ServerHost, player: u128) -> Option<(String, Position)> {
+pub(super) fn location(host: &dyn ServerHost, player: u128) -> Option<(String, Position)> {
     let p = host.player(player)?;
     Some((
         p.level(host)?.dimension().id(host)?.to_string(),
@@ -625,7 +871,7 @@ fn location(host: &dyn ServerHost, player: u128) -> Option<(String, Position)> {
 
 // Read the NPC cache without calling the engine while holding its lock. The interaction
 // marker persists across chunk reloads. Operator-placed trainers have no marker.
-fn trainers(host: &dyn ServerHost) -> Vec<Encounter> {
+pub(super) fn trainers(host: &dyn ServerHost) -> Vec<Encounter> {
     api::identities()
         .into_iter()
         .filter_map(|(id, class, marker)| {
@@ -649,92 +895,8 @@ fn trainers(host: &dyn ServerHost) -> Vec<Encounter> {
         .collect()
 }
 
-// During the campaign a player can finish in any biome. After the final victory,
-// local geography selects a practice opponent from the same route.
-fn opponent(next: usize, biome: &str) -> Option<usize> {
-    if next < end(next) {
-        return Some(next);
-    }
-    if let Some((_, len)) = super::local_teams::campaign(next) {
-        return Some(
-            base(next)
-                + biome
-                    .bytes()
-                    .fold(0usize, |a, b| (a * 31 + b as usize) % len),
-        );
-    }
-    let id = if biome.contains("snow") || biome.contains("frozen") {
-        "neve"
-    } else if biome.contains("river") || biome.contains("ocean") || biome.contains("beach") {
-        "nilo"
-    } else if biome.contains("forest") || biome.contains("jungle") {
-        "olivia"
-    } else if biome.contains("desert") || biome.contains("badlands") {
-        "terra"
-    } else if biome.contains("peak") || biome.contains("wind") {
-        "vento"
-    } else {
-        "aurora"
-    };
-    stage(&format!("cobblemon:league_{id}"))
-}
-
-fn room(encounters: &[Encounter], dim: &str, pos: Position, index: usize) -> bool {
-    let nearby = encounters
-        .iter()
-        .filter(|(_, _, d, at, _)| d == dim && distance(pos, *at) <= 64.0);
-    let mut count = 0;
-    for (_, i, _, _, visitor) in nearby {
-        if *i == index {
-            return false;
-        }
-        if *visitor {
-            count += 1;
-        }
-    }
-    count < 4
-}
-
-fn visit(host: &mut dyn ServerHost, player: u128, encounters: &[Encounter]) -> Option<Encounter> {
-    let p = host.player(player)?;
-    if p.is_spectator(host)? || !p.entity().is_alive(host)? || api::in_battle(player) {
-        return None;
-    }
-    let (dim, pos) = location(host, player)?;
-    if dim != "minecraft:overworld" || api::dimension_blocked(&dim) {
-        return None;
-    }
-    let level = p.level(host)?;
-    if !api::rule(host, level, api::DO_POKEMON_SPAWNING, true) {
-        return None;
-    }
-    let base = pos.map(|n| n.floor() as i32);
-    let next = progress(&p.persistent_data(host)?)?;
-    let index = opponent(next, &level.biome_at(host, base).unwrap_or_default())?;
-    if !room(encounters, &dim, pos, index) {
-        return None;
-    }
-    let dir = [[1, 0], [-1, 0], [0, 1], [0, -1]][api::rand(4) as usize];
-    let at = api::find_floor(host, level, base, dir)?;
-    let [x, y, z] = at;
-    let [a, b, c] = at.map(|n| n.floor() as i32);
-    if (pos[1] - y).abs() > 4.0 || !level.can_spawn_entities_in_chunk(host, [a >> 4, c >> 4])? {
-        return None;
-    }
-    for h in [b, b + 1] {
-        if !host
-            .block_states()
-            .is_air(level.block_state(host, [a, h, c])?)?
-        {
-            return None;
-        }
-    }
-    if !level
-        .entities_in(host, [x - 0.5, y, z - 0.5], [x + 0.5, y + 2.0, z + 0.5])?
-        .is_empty()
-    {
-        return None;
-    }
+/// Places a league trainer and tells the player where.
+pub(super) fn put(host: &mut dyn ServerHost, player: u128, level: mod_api::LevelRef, dim: &str, at: Position, index: usize) -> Option<Encounter> {
     let trainer = &ROUTE[index % ROUTE.len()];
     let e = level.spawn_mob(host, api::KIND, at, mod_api::SpawnReason::MobSummoned)?;
     let mut marker = json!({"type":"league","visitor":true});
@@ -743,26 +905,12 @@ fn visit(host: &mut dyn ServerHost, player: u128, encounters: &[Encounter]) -> O
         marker["campaign"] = json!(campaign);
     }
     let label = super::local_teams::campaign(index).map(|_| name(index));
-    api::initialize(
-        host,
-        e.id(),
-        trainer.class,
-        self::level(index),
-        marker,
-        label,
-    );
-    let _ = p.tell(
-        host,
-        tr(
-            "spawn",
-            vec![
-                Text::literal(name(index)),
-                Text::literal(self::level(index).to_string()),
-                Text::literal(format!("{a} {b} {c}")),
-            ],
-        ),
-    );
-    Some((e.id(), index, dim, at, true))
+    api::initialize(host, e.id(), trainer.class, self::level(index), marker, label);
+    if let Some(p) = host.player(player) {
+        let place = at.map(|v| (v.floor() as i32).to_string()).join(" ");
+        let _ = p.tell(host, tr("spawn", vec![Text::literal(name(index)), Text::literal(self::level(index).to_string()), Text::literal(place)]));
+    }
+    Some((e.id(), index, dim.to_string(), at, true))
 }
 
 fn follow_target(
@@ -777,7 +925,7 @@ fn follow_target(
         .min_by(|a, b| distance(a.1, at).total_cmp(&distance(b.1, at)))?;
     (distance(*target, at) > 2.5).then_some(*target)
 }
-fn approach(host: &mut dyn ServerHost) {
+pub(super) fn approach(host: &mut dyn ServerHost) {
     let targets = host
         .players()
         .server_players()
@@ -834,65 +982,6 @@ fn league_card_tempts_only_the_next_nearby_visitor() {
     }
 }
 
-pub(super) fn tick(host: &mut dyn ServerHost) {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    static CHECK: AtomicU32 = AtomicU32::new(0);
-    let tick = CHECK.fetch_add(1, Ordering::Relaxed);
-    if tick % 20 == 0 && api::enabled() {
-        approach(host)
-    }
-    if tick % 600 != 0 {
-        return;
-    }
-    let enabled = api::enabled();
-    let mut encounters = trainers(host);
-    if !enabled && encounters.is_empty() {
-        return;
-    }
-    let players = host.players().server_players();
-    let locations: Vec<_> = players
-        .iter()
-        .filter_map(|p| {
-            let (dim, pos) = location(host, p.uuid())?;
-            let next = progress(&p.persistent_data(host)?)?;
-            let target = if next < end(next) {
-                next
-            } else {
-                let biome = p
-                    .level(host)?
-                    .biome_at(host, pos.map(|v| v.floor() as i32))
-                    .unwrap_or_default();
-                opponent(next, &biome)?
-            };
-            Some((dim, pos, target))
-        })
-        .collect();
-    encounters.retain(|(id, i, d, at, visitor)| {
-        if !visitor
-            || api::npc_in_battle(*id)
-            || (enabled
-                && *i < end(*i)
-                && locations
-                    .iter()
-                    .any(|(dim, pos, next)| d == dim && distance(*pos, *at) <= 64.0 && *i == *next))
-        {
-            return true;
-        }
-        if let Some(e) = host.entity(*id) {
-            e.discard(host);
-        }
-        api::remove_visitor(*id);
-        false
-    });
-    if enabled && api::spawning_enabled() {
-        for p in players {
-            if let Some(e) = visit(host, p.uuid(), &encounters) {
-                encounters.push(e);
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -918,36 +1007,24 @@ mod tests {
     }
 
     #[test]
-    fn league_locations_do_not_block_progress_or_duplicate_placed_trainers() {
-        for biome in [
-            "minecraft:desert",
-            "minecraft:frozen_ocean",
-            "minecraft:forest",
-            "minecraft:plains",
-        ] {
-            assert_eq!(opponent(0, biome), Some(0));
-            assert_eq!(opponent(3, biome), Some(3));
-            assert_eq!(
-                mode(ROUTE.len(), opponent(ROUTE.len(), biome).unwrap()),
-                Match::Practice
-            );
-        }
-        assert_eq!(
-            opponent(ROUTE.len(), "minecraft:frozen_ocean"),
-            stage("cobblemon:league_neve")
-        );
-        assert_ne!(
-            opponent(ROUTE.len(), "minecraft:desert"),
-            opponent(ROUTE.len(), "minecraft:forest")
-        );
-        let mut trainers = vec![(1, 0, "world".to_string(), [0.0; 3], false)];
-        assert!(!room(&trainers, "world", [64.0, 0.0, 0.0], 0));
-        assert!(room(&trainers, "other", [0.0; 3], 0));
-        assert!(room(&trainers, "world", [0.0; 3], 1));
-        for i in 1..=4 {
-            trainers.push((i + 1, i as usize, "world".to_string(), [0.0; 3], true));
-        }
-        assert!(!room(&trainers, "world", [0.0; 3], 5));
+    fn level_cap_follows_the_next_trainer_and_freeroam() {
+        let mut data = Compound::new();
+        assert_eq!(cap(&data, 15, 0), 15);
+        data.insert(KEY.into(), Tag::Int(3));
+        assert_eq!((cap(&data, 15, 0), cap(&data, 15, 5), cap(&data, 60, 0)), (32, 37, 60));
+        assert_eq!(wanted(&data), Some(3));
+        assert!(!choosing(&data) && !any_finished(&data, &[]));
+        data.insert(FREEROAM_KEY.into(), Tag::Int(1));
+        assert_eq!((cap(&data, 15, 0), wanted(&data), series(&data)), (100, None, "freeroam".into()));
+        assert_eq!(journeys(&data)[0].0, "league");
+        data.insert(CAP_KEY.into(), Tag::Int(44));
+        assert_eq!(cap(&data, 15, 0), 44);
+        data.remove(&CAP_KEY.into());
+        data.remove(&FREEROAM_KEY.into());
+        assert!(set_progress(&mut data, ROUTE.len()) && !set_progress(&mut data, ROUTE.len() + 1));
+        assert_eq!((cap(&data, 15, 0), wanted(&data)), (100, None));
+        assert!(choosing(&data) && any_finished(&data, &[]));
+        assert_eq!(journeys(&data), vec![("freeroam".to_string(), "» freeroam".to_string())]);
     }
 
     #[test]
@@ -1055,6 +1132,24 @@ pub(super) fn open_card(host: &mut dyn ServerHost, player: u128) -> Option<Text>
     let mut card = json!({"leagueCard":true,"id":"league_card","init":true,
  "title":super::local_teams::campaign(next).map(|(id,_)|id),
  "done":next%STRIDE,"total":total-base(next)});
+    let data = p.persistent_data(host).unwrap_or_default();
+    let record = super::roaming::Record::read(&data);
+    card["journey"] = json!(series(&data));
+    card["builtIn"] = json!(super::roaming::extras().is_none_or(|e| e.built_in));
+    card["levelCap"] = json!(cap_of(player));
+    card["luck"] = json!(luck_of(&data));
+    card["beaten"] = record.keys().into_iter().map(|(k, n)| match k.parse::<usize>() {
+        Ok(i) => json!([i, n]),
+        Err(_) => super::roaming::get(k).map_or(Value::Null, |r| json!([r.name, n, r.level, r.kind])),
+    }).filter(|v| !v.is_null()).collect();
+    // A window of the journey around the next trainer; those ahead stay unnamed.
+    let local = next - base(next);
+    let first = local.saturating_sub(48);
+    card["pathStart"] = json!(first);
+    card["path"] = (first..(first + 96).min(total - base(next))).map(|i| {
+        let index = base(next) + i;
+        json!([if i < local { name(index) } else { String::new() }, level(index)])
+    }).collect();
     if next > base(next) {
         card["last"] = json!(name(next - 1));
     }
@@ -1080,6 +1175,9 @@ pub(super) fn open_card(host: &mut dyn ServerHost, player: u128) -> Option<Text>
             card["reward"] = json!(t.reward);
         }
     }
+    if freeroam(&data) {
+        card.as_object_mut().map(|c| c.remove("opponent"));
+    }
     // Share only nearby loaded trainers from this campaign and dimension.
     if let Some((dim, pos)) = location(host, player) {
         let mut nearby = trainers(host)
@@ -1094,7 +1192,7 @@ pub(super) fn open_card(host: &mut dyn ServerHost, player: u128) -> Option<Text>
             card["xyz"] = json!(format!("XYZ  {x}   {y}   {z}"));
         }
         card["markers"]=Value::Array(nearby.into_iter().take(64).map(|(_,i,_,at,_)|
-            json!({"stage":i%STRIDE,"label":name(i),"dx":at[0]-pos[0],"dz":at[2]-pos[2],"xyz":at.map(|v|v.floor() as i32)})).collect());
+            json!({"stage":i%STRIDE,"label":name(i),"dx":at[0]-pos[0],"dz":at[2]-pos[2],"xyz":at.map(|v|v.floor() as i32)})).chain(super::world::markers(host, &dim, pos, &record).into_iter().take(64)).collect());
     }
     if p.send_payload(
         host,

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:gift",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:sweet_heart"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:whipped_dream"
+        }
+      ]
+    }
+  ]
+}

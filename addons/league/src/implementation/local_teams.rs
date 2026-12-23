@@ -284,7 +284,7 @@ fn parse(bytes: &[u8]) -> Result<Roster, &'static str> {
 }
 
 // Accept only the limited property vocabulary emitted by the offline converter.
-fn member_level(line: &str) -> Option<u32> {
+pub(super) fn member_level(line: &str) -> Option<u32> {
     if line.len() > 1024 {
         return None;
     }

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "cobblemon_league:block/trainer_spawner_top",
+    "side": "cobblemon_league:block/trainer_spawner_side",
+    "bottom": "cobblemon_league:block/trainer_spawner_bottom"
+  }
+}

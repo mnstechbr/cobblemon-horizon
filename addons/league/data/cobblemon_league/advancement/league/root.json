@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon_league:league_card"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.root"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.root.desc"
+    },
+    "frame": "task",
+    "background": "minecraft:gui/advancements/backgrounds/stone",
+    "announce_to_chat": false,
+    "show_toast": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "cobblemon_league:league_card"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

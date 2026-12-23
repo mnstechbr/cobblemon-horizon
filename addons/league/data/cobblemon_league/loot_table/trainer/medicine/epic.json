@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:gift",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:max_potion"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:ether"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:superb_remedy"
+        }
+      ]
+    }
+  ]
+}

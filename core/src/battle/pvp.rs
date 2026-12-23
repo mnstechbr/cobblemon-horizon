@@ -472,6 +472,8 @@ pub fn tick(host: &mut dyn ServerHost, chunks: &[(BattleId, String)]) {
     // Spectators who went offline stop watching.
     for b in &mut battles {
         b.spectators.retain(|s| host.player(*s).is_some());
+        let entities = b.actors.iter().flat_map(|a| a.active.iter().map(|u| crate::party::sendout::entity_of(a.player, u))).collect();
+        if b.over.is_none() && b.timeline.moved(entities) { send_all(host, b); }
     }
     let (done, mut running): (Vec<_>, Vec<_>) = battles.into_iter().partition(|b| b.over.is_some());
     BATTLES.lock().unwrap().append(&mut running);
@@ -523,6 +525,7 @@ fn on_msg(host: &mut dyn ServerHost, b: &mut Battle, m: Msg) {
                 x.set_hp(&hp);
                 if let Some(entry)=change {b.log(entry);}
             }
+            b.timeline.hp_event(heal, &ident, from.as_deref());
             let v = hp_line(heal, &ident, from.as_deref(), &mut |i| b.name_of(i));
             for v in v {
                 b.log(v);
@@ -732,6 +735,7 @@ fn finish(host: &mut dyn ServerHost, mut b: Battle) {
                 }
             }
         }
+        let before = stored.clone();
         for a in &b.actors {
             let fainted: Vec<&Pokemon> = a.team.iter().filter(|m| m.hp == 0).collect();
             let wiped = a.team.iter().all(|m| m.hp == 0);
@@ -747,7 +751,8 @@ fn finish(host: &mut dyn ServerHost, mut b: Battle) {
                 super::rewards::award(Some(&*host), o.player, &mut stored[i], &o.team, &fainted, &faced, wiped, crate::config::get().allowExperienceFromPvP);
             }
         }
-        for (a, s) in b.actors.iter().zip(&stored) {
+        for (a, (s, old)) in b.actors.iter().zip(stored.iter().zip(&before)) {
+            b.timeline.earned(a.player, old, s);
             party::save(host, a.player, s);
             party::sync(host, a.player, s);
         }
@@ -836,6 +841,12 @@ pub(crate) fn team_view(team: &[Pokemon], request: &Value, active: &[String]) ->
         .collect()
 }
 
+/// Pokémon able to fight and team size per actor, as the standard battle announces them.
+pub(crate) fn team_counts(teams: &[(&str, &[Pokemon])]) -> Value {
+    if !crate::config::get().battleExtras { return Value::Null; }
+    teams.iter().map(|(sid, team)| ((*sid).to_owned(), json!([team.iter().filter(|m| m.hp > 0).count(), team.len()]))).collect::<serde_json::Map<_, _>>().into()
+}
+
 /// The state `viewer` sees: their side first (side 1 for spectators), hues as ActiveClientBattlePokemon.getHue.
 fn state_for(b: &Battle, viewer: u128) -> Value {
     let me = b.actors.iter().find(|a| a.player == viewer);
@@ -854,7 +865,11 @@ fn state_for(b: &Battle, viewer: u128) -> Value {
                 };
                 a.active.iter().enumerate().map(move |(i, u)| {
                     let pnx = format!("{}{}", a.sid, (b'a' + i as u8) as char);
-                    a.team.iter().find(|m| &m.uuid == u).map_or(Value::Null, |m| mon_view(m, &pnx, &a.name, hue, a.player == viewer))
+                    a.team.iter().find(|m| &m.uuid == u).map_or(Value::Null, |m| {
+                        let mut v = mon_view(m, &pnx, &a.name, hue, a.player == viewer);
+                        if crate::config::get().battleExtras { v["entity"] = json!(crate::party::sendout::entity_of(a.player, u)); }
+                        v
+                    })
                 })
             })
             .collect()
@@ -865,10 +880,10 @@ fn state_for(b: &Battle, viewer: u128) -> Value {
         None => (vec![], vec![]),
     };
     json!({
-        "active": true, "pvw": false, "spectating": me.is_none(), "mustChoose": me.is_some_and(|a| a.must_choose),
+        "active": true, "pvw": false, "teams": team_counts(&b.actors.iter().map(|a| (a.sid.as_str(), &a.team[..])).collect::<Vec<_>>()), "spectating": me.is_none(), "mustChoose": me.is_some_and(|a| a.must_choose),
         "slots": b.format.kind.slots_per_actor(), "actorsPerSide": b.format.kind.actors_per_side(),
         "sides": [side(persp), side(1 - persp)], "requests": requests, "team": team,
-        "extras": b.timeline.view(), "log": b.log.iter().map(|(v, own)| match own { Some((p, o)) if p.contains(&viewer) => o, _ => v }).collect::<Vec<_>>(),
+        "extras": b.timeline.view(), "xp": b.timeline.xp(viewer), "log": b.log.iter().map(|(v, own)| match own { Some((p, o)) if p.contains(&viewer) => o, _ => v }).collect::<Vec<_>>(),
     })
 }
 

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:gift",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:dawn_stone"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:dusk_stone"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:shiny_stone"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:link_cable"
+        }
+      ]
+    }
+  ]
+}

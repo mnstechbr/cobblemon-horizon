@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "cobblemon_league:block/trainer_repel_rod"
+    },
+    "powered=true": {
+      "model": "cobblemon_league:block/trainer_repel_rod_off"
+    }
+  }
+}

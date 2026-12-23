@@ -2,14 +2,14 @@
 
 Cada pasta contém um mod nativo com manifesto, dependência e código próprios. Instale o Core `1.8.4-horizon.20261220.1` e apenas os pacotes desejados na Nightly `c666da0`. O Core funciona sozinho. Nenhum addon depende de outro addon. Use o mesmo conjunto no cliente e no servidor.
 
-Abra `/cobblemonconfig`. As oito opções começam desligadas. Em multiplayer, o administrador configura as opções do servidor em `config/cobblemon/main.json` e usa `/cobblemonconfig reload`. As opções do cliente são individuais. Preserve os outros campos do arquivo.
+Abra `/cobblemonconfig`. As oito opções começam ligadas assim que o pacote é instalado e podem ser desligadas ali. Em multiplayer, o administrador configura as opções do servidor em `config/cobblemon/main.json` e usa `/cobblemonconfig reload`. As opções do cliente são individuais. Preserve os outros campos do arquivo.
 
 | Módulo | Servidor | Cliente | Responsabilidade |
 |---|---|---|---|
 | [Essentials](essentials/) | `captureTeamXp`, `safePastures` | `catchIndicator` | Recompensa de captura, proteção e identificação |
 | [Battle+](battle-plus/) | `battleExtras`, `catchRateDisplay` | `moveInspector` | Informações na tela de batalha |
 | [Explorer](explorer/) | `localHabitat` | — | Pokédex, três aparelhos e rastreamento |
-| [League](league/) | `trainerLeague` | — | Campanhas, cartão e progresso de treinadores |
+| [League](league/) | `trainerLeague` | — | Campanhas, treinadores pelo mundo, limite de nível, Associação, blocos e conquistas |
 
 O menu mostra as opções dos pacotes instalados. Cada pacote tem um ponto de entrada em `src/lib.rs`. Veja as implementações de [Essentials](essentials/src/implementation/), [Battle+](battle-plus/src/implementation/), [Explorer](explorer/src/implementation/) e [League](league/src/implementation/).
 

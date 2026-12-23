@@ -79,6 +79,7 @@ pub(super) fn capture_xp(
                 faced.is_none(),
             );
             let xp = capture_round(raw, final_factor).min(u32::MAX - mine.exp);
+            let xp = cobblemon::league_api::limited_xp(player, mine, xp);
             if xp > 0 {
                 mine.add_exp(xp);
                 changed = true;

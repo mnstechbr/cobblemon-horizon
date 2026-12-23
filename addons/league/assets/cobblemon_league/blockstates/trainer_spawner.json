@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "powered=false,locked=false,inverted=false": {
+      "model": "cobblemon_league:block/trainer_spawner"
+    },
+    "powered=false,locked=false,inverted=true": {
+      "model": "cobblemon_league:block/trainer_spawner"
+    },
+    "powered=false,locked=true,inverted=false": {
+      "model": "cobblemon_league:block/trainer_spawner"
+    },
+    "powered=false,locked=true,inverted=true": {
+      "model": "cobblemon_league:block/trainer_spawner"
+    },
+    "powered=true,locked=false,inverted=false": {
+      "model": "cobblemon_league:block/trainer_spawner_on"
+    },
+    "powered=true,locked=false,inverted=true": {
+      "model": "cobblemon_league:block/trainer_spawner_on"
+    },
+    "powered=true,locked=true,inverted=false": {
+      "model": "cobblemon_league:block/trainer_spawner_on"
+    },
+    "powered=true,locked=true,inverted=true": {
+      "model": "cobblemon_league:block/trainer_spawner_on"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Essentials
 
-As três funções são independentes e começam desligadas. Use `/cobblemonconfig` → Essentials e Essentials · Ajustes. A comparação combina as páginas dos autores e a leitura estática dos três JARs, sem executar código Java. A equivalência dos cálculos e da apresentação em jogo ainda requer validação lado a lado.
+As três funções são independentes e começam ligadas. Use `/cobblemonconfig` → Essentials e Essentials · Ajustes. A comparação combina as páginas dos autores e a leitura estática dos três JARs, sem executar código Java. A equivalência dos cálculos e da apresentação em jogo ainda requer validação lado a lado.
 
 ## [Capture XP 1.3.0](https://www.curseforge.com/minecraft/mc-mods/cobblemon-capture-xp)
 
@@ -35,13 +35,13 @@ No JAR Fabric 1.1.2, `PokemonEntityMixin` referencia `preventPokemonDamageInPast
 
 No cliente, habilite `catchIndicator` com etiquetas de nome visíveis. O registro da Pokédex controla `[+]` capturado, `[~]` visto ou `[?]` desconhecido. A sincronização inicial não dispara notificações.
 
-- `indicatorDistance` limita as etiquetas de 1 a 64 blocos. `indicatorTargetOnly` começa ativo. Desligue para incluir outros Pokémon visíveis dentro do alcance. Apenas o alvo da mira recebe a dica de desafio. Pokémon ocultos pelo servidor continuam ocultos.
+- `indicatorDistance` limita as etiquetas de 1 a 64 blocos. O valor 0 tira o limite. `indicatorTargetOnly` começa ativo. Desligue para incluir outros Pokémon visíveis dentro do alcance. Apenas o alvo da mira recebe a dica de desafio. Pokémon ocultos pelo servidor continuam ocultos.
 - `indicatorForms` separa formas ou usa o melhor registro da espécie. `indicatorReveal` revela nomes ocultos como `???`.
 - `indicatorShiny`, `indicatorGender`, `indicatorSize` e `indicatorTraits` controlam os detalhes. Tamanho aparece após a descoberta. A coroa depende de o servidor enviar o aspecto boss, special ou alpha.
 - `indicatorNotify` usa a fila existente de avisos animados com retrato ao descobrir uma forma, inclusive a primeira da espécie. Uma captura posterior da mesma forma já vista não repete o aviso.
 - `indicatorStyle` escolhe o sprite de captura em ordem de 0 a 47. Os índices 0 a 5 preservam as bolas Poké, Azure, Verdant, Cherish, Luxury e Master do próprio mod. Os demais seguem a ordem alfabética dos IDs restantes e o cursor sobre o campo revela o nome da bola. `indicatorPartyBall` prefere a bola do primeiro membro da equipe da mesma espécie e usa o estilo escolhido quando não há correspondência.
-- `indicatorOrder` aceita elementos separados por vírgulas. O padrão é `ball,shiny,alpha,gender,size,name`. Por exemplo, `name,ball,size` coloca esses três primeiro. O port ignora repetições e completa elementos omitidos na ordem padrão.
-- O JAR contém 29 arquivos de idioma. A contagem inclui variantes regionais e não garante que todas as traduções estejam completas. Os textos novos do Rust estão em português do Brasil e inglês. Sprites, retratos, glifos e tamanhos ainda precisam de verificação visual.
+- `indicatorOrder` é editado pelo botão **Editar…** da tela de configurações, com prévia: arraste uma linha ou use as setas. No arquivo, aceita elementos separados por vírgulas. O padrão é `ball,shiny,alpha,gender,size,name`. Por exemplo, `name,ball,size` coloca esses três primeiro. O port ignora repetições e completa elementos omitidos na ordem padrão.
+- O JAR contém 29 arquivos de idioma. A contagem inclui variantes regionais e não garante que todas as traduções estejam completas. Os textos novos do Rust estão em português do Brasil, inglês, espanhol, russo e ucraniano, todos escritos para este port. Sprites, retratos, glifos e tamanhos ainda precisam de verificação visual.
 
 ### Evidências do JAR Fabric 3.2
 

@@ -1,0 +1,19 @@
+Cobblemon League for Horizon
+Copyright (c) 2026 Jean Vitor and MNS Tech. Licensed under MPL-2.0 (see LICENSE).
+
+Unofficial. Not made or endorsed by the authors named below. The Rust code was
+written for this package. It ships no file taken from the Java add-ons: no
+Java code, textures, models, sounds or language files.
+
+The card and block art was generated with AI (OpenAI image generation) for this
+package and reduced to 16x16.
+
+Cobblemon, by The Cobblemon Team: https://gitlab.com/cable-mc/cobblemon
+
+Features modelled on Radical Cobblemon Trainers, by HDainester:
+https://gitlab.com/srcmc/rct/mod
+Its repository uses the Mod Community License (MCOML); the 0.19.2-beta jar
+declares GNU LGPL 3.
+Its trainers, teams and series are not included. The twelve league trainers and
+the 1,536 optional ones, generated from the species data by rules written here,
+belong to this package.

@@ -1,9 +1,9 @@
 {
-  "cobblemon.config.ui.addon_indicatorDistance": "Nameplate distance (blocks)",
+  "cobblemon.config.ui.addon_indicatorDistance": "Nameplate distance (blocks, 0 = no limit)",
   "cobblemon.config.ui.addon_indicatorTargetOnly": "Only show targeted nameplate",
   "cobblemon.config.ui.addon_pastureUseExceptions": "Allow listed damage",
   "cobblemon.config.ui.addon_indicatorPartyBall": "Use party capture ball",
-  "cobblemon.config.ui.addon_indicatorOrder": "Element order (comma-separated)",
+  "cobblemon.config.ui.addon_indicatorOrder": "Element order",
   "cobblemon.config.ui.category.addon_essentials": "Essentials",
   "cobblemon.config.ui.category.addon_essentials_detail": "Essentials · Settings",
   "cobblemon.config.ui.addon_captureBattlePercent": "Battle XP (%)",
@@ -28,5 +28,13 @@
   "cobblemon.config.ui.addon_indicatorTraits": "Show special traits",
   "cobblemon.config.ui.addon_captureTeamXp": "Team XP on capture",
   "cobblemon.config.ui.addon_safePastures": "Pasture protection",
-  "cobblemon.config.ui.addon_catchIndicator": "Catch indicator"
+  "cobblemon.config.ui.addon_catchIndicator": "Catch indicator",
+  "cobblemon.essentials.order.title": "Label element order",
+  "cobblemon.essentials.order.edit": "Edit…",
+  "cobblemon.essentials.order.ball": "Capture status",
+  "cobblemon.essentials.order.shiny": "Shiny marker",
+  "cobblemon.essentials.order.alpha": "Special traits",
+  "cobblemon.essentials.order.gender": "Gender",
+  "cobblemon.essentials.order.size": "Size",
+  "cobblemon.essentials.order.name": "Name"
 }

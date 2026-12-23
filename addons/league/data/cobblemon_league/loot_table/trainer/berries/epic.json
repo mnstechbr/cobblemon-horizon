@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:gift",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:liechi_berry"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:ganlon_berry"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:salac_berry"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon:petaya_berry"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:quick_ball"
+    },
+    "title": {
+      "translate": "cobblemon.league.adv.total_250"
+    },
+    "description": {
+      "translate": "cobblemon.league.adv.total_250.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "cobblemon_league:league/total_100"
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " D ",
+    "COC",
+    " R "
+  ],
+  "key": {
+    "O": "cobblemon_explorer:explorer_navigator_old",
+    "C": "minecraft:copper_ingot",
+    "D": "minecraft:diamond",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "cobblemon_explorer:explorer_navigator",
+    "count": 1
+  }
+}

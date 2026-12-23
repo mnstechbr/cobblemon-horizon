@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "explorer_navigator_reset",
+  "ingredients": [
+    "#cobblemon_explorer:dyed_navigator"
+  ],
+  "result": {
+    "id": "cobblemon_explorer:explorer_navigator",
+    "count": 1
+  }
+}

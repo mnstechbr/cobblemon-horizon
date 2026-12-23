@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "cobblemon:item/pokedexes/pokedex_green"
+    "layer0": "cobblemon_explorer:item/explorer_finder_green"
   }
 }

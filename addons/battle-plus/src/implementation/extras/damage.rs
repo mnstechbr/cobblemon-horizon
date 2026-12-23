@@ -1,10 +1,10 @@
 //! One non-critical hit, using a neutral opponent build. Never request hidden opponent stats.
 use super::*;
-fn stage(slot: &Value, k: &str) -> f64 {
+pub(super) fn stage(slot: &Value, k: &str) -> f64 {
     let n = slot["stages"][k].as_i64().unwrap_or(0).clamp(-6, 6) as f64;
     (2. + n.max(0.)) / (2. - n.min(0.))
 }
-fn base(mon: &Value) -> Option<&'static cobblemon::battle_api::party::SpeciesData> {
+pub(super) fn base(mon: &Value) -> Option<&'static cobblemon::battle_api::party::SpeciesData> {
     let aspects = mon["aspects"]
         .as_array()?
         .iter()
@@ -25,7 +25,7 @@ fn has_type(slot: &Value, form: &cobblemon::battle_api::party::SpeciesData, ty: 
             |a| a.iter().any(|v| v == ty),
         )
 }
-fn field(info: &Value, id: &str) -> bool {
+pub(super) fn field(info: &Value, id: &str) -> bool {
     info["effects"]
         .as_array()
         .into_iter()

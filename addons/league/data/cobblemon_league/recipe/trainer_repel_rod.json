@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "minecraft:torch",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "T",
+    "I",
+    "C"
+  ],
+  "result": {
+    "count": 1,
+    "id": "cobblemon_league:trainer_repel_rod"
+  }
+}

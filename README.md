@@ -3,9 +3,11 @@
 Port nativo em Rust do [Cobblemon](https://cobblemon.com) 1.8.4 para o [Horizon](https://playhorizon.dev), feito por **Jean Vitor** e **MNS Tech**.
 O Cobblemon original é do **The Cobblemon Team**.
 
-## Versão de desenvolvimento
+## Cobblemon e addons / Cobblemon and add-ons
 
-[Core](core/) e [quatro addons opcionais](addons/) para a Nightly `c666da0`. Os oito recursos estão distribuídos entre Essentials, Battle+, Explorer e League. Esta branch está em teste. As versões publicadas abaixo são anteriores à separação.
+[Core](core/) e [quatro addons opcionais](addons/) para a Nightly `c666da0`. Os oito recursos estão distribuídos entre Essentials, Battle+, Explorer e League, e já vêm ligados quando instalados. Cada addon precisa do Cobblemon 1.8.4-horizon.20261220.1.
+
+[Core](core/) and [four optional add-ons](addons/) for Nightly `c666da0`. Features start on once their add-on is installed. Each add-on needs Cobblemon 1.8.4-horizon.20261220.1.
 
 Na raiz, use Python 3.11 ou superior e execute `python tools/build_packages.py --stage target/native`. Escolha uma pasta de estágio nova a cada execução. Os cinco arquivos ficam em `target/packages/`. Para compilar apenas alguns mods, copie a pasta `cobblemon` do estágio e as pastas desejadas para outro diretório vazio e use esse diretório no comando de compilação.
 
@@ -13,6 +15,7 @@ Na raiz, use Python 3.11 ou superior e execute `python tools/build_packages.py -
 
 | Cobblemon | Horizon Nightly | Game | Download |
 | --- | --- | --- | --- |
+| 1.8.4 | 2026-12-20 (`c666da0`) | 26.3 | [1.8.4-horizon.20261220.1 + addons](https://github.com/mnstechbr/cobblemon-horizon/releases/tag/v1.8.4-horizon.20261220.1) |
 | 1.8.4 | 2026-12-20 (`c666da0`) | 26.3 | [1.8.4-horizon.20261220](https://github.com/mnstechbr/cobblemon-horizon/releases/tag/v1.8.4-horizon.20261220) |
 | 1.8.4 | 2026-12-13 (`7ec3f5b`) | 26.3 | [1.8.4-horizon.20261213](https://github.com/mnstechbr/cobblemon-horizon/releases/tag/v1.8.4-horizon.20261213) |
 

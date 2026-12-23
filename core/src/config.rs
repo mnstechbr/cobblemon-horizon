@@ -256,7 +256,7 @@ config! {
     pastureUseExceptions: bool = true;
     pastureAllowDamage: String = "";
     indicatorTargetOnly: bool = true;
-    indicatorDistance: i32 = 64, clamp(1, 64);
+    indicatorDistance: i32 = 64, clamp(0, 64);
     indicatorNotify: bool = false;
     indicatorOrder: String = "ball,shiny,alpha,gender,size,name";
     indicatorPartyBall: bool = false;
@@ -267,22 +267,88 @@ config! {
     indicatorGender: bool = true;
     indicatorSize: bool = true;
     indicatorTraits: bool = true;
-    captureTeamXp: bool = false;
-    safePastures: bool = false;
-    catchIndicator: bool = false;
-    battleExtras: bool = false;
-    catchRateDisplay: bool = false;
-    moveInspector: bool = false;
+    captureTeamXp: bool = true;
+    safePastures: bool = true;
+    catchIndicator: bool = true;
+    battleExtras: bool = true;
+    catchRateDisplay: bool = true;
+    moveInspector: bool = true;
     captureAnchor: i32 = 0, clamp(0,4);
     captureOffsetX: i32 = 0, clamp(-500,500);
     captureOffsetY: i32 = 0, clamp(-500,500);
     moveDamagePreview: bool = true;
     switchDamagePreview: bool = true;
     captureBreakdown: bool = true;
+    captureHideUnknown: bool = false;
     captureComparisons: i32 = 6, clamp(1, 48);
     battlePanelOpacity: i32 = 90, clamp(20, 100);
-    localHabitat: bool = false;
-    trainerLeague: bool = false;
+    battlePopupSeconds: i32 = 3, clamp(0, 10);
+    battlePlates: i32 = 1, clamp(0, 3);
+    battlePlateBrightness: i32 = 100, clamp(20, 100);
+    battleXpSummary: bool = true;
+    battleNavigation: bool = true;
+    battleTeamCount: bool = true;
+    battleSkin: bool = true;
+    battleEffectIcons: bool = true;
+    battleGimmickTracker: bool = true;
+    battleSpeedRange: bool = true;
+    battleSwitchHint: bool = true;
+    battleStandbyOpacity: i32 = 50, clamp(0, 100);
+    battleLogExpanded: bool = false;
+    battleLogChat: bool = false;
+    battleLogFile: bool = false;
+    battleInstantForfeit: bool = false;
+    battleInstantRun: bool = false;
+    battleAnimationSpeed: i32 = 100, clamp(100, 400);
+    localHabitat: bool = true;
+    navHideUnknown: bool = false;
+    navHideConditions: bool = false;
+    navHideNatural: bool = true;
+    navKnownHerd: i32 = 50, clamp(0, 100);
+    navRadarWidth: i32 = 32, clamp(8, 64);
+    navRadarHeight: i32 = 32, clamp(8, 64);
+    navFindWeights: String = "shiny=10,ivs=1,ability=2,egg=2";
+    navSilhouettes: bool = true;
+    navFilter: String = "";
+    navOverlay: bool = true;
+    navOverlayShape: i32 = 0, clamp(0, 2);
+    navOverlayX: i32 = 1000, clamp(0, 1000);
+    navOverlayY: i32 = 600, clamp(0, 1000);
+    navOverlayScale: i32 = 100, clamp(50, 200);
+    navRadarNames: bool = false;
+    navArrowOffset: i32 = 0, clamp(-200, 200);
+    trainerLeague: bool = true;
+    leagueLevelCap: bool = true;
+    leagueInitialCap: i32 = 15, clamp(1, 100);
+    leagueRelativeCap: i32 = 0, clamp(-100, 100);
+    leagueOverLeveling: bool = false;
+    leagueSpawnPercent: i32 = 85, clamp(0, 100);
+    leagueSpawnMinPercent: i32 = 10, clamp(0, 100);
+    leagueSpawnInterval: i32 = 180, clamp(20, 72000);
+    leagueSpawnIntervalMax: i32 = 2400, clamp(20, 72000);
+    leagueDespawnTicks: i32 = 6000, clamp(200, 72000);
+    leagueNeedsCard: bool = false;
+    leagueAssociation: bool = true;
+    leagueDistanceMin: i32 = 25, clamp(4, 128);
+    leagueDistanceMax: i32 = 70, clamp(8, 128);
+    leagueDistanceVertical: i32 = 30, clamp(2, 64);
+    leagueUniqueRadius: i32 = 500, clamp(0, 4096);
+    leagueMaxPerPlayer: i32 = 12, clamp(0, 64);
+    leagueMaxTotal: i32 = 60, clamp(0, 512);
+    leagueLevelRange: i32 = 25, clamp(0, 100);
+    leagueDimensions: String = "minecraft:overworld";
+    leagueDimensionsBlocked: String = "";
+    leagueBiomes: String = "";
+    leagueBiomesBlocked: String = "";
+    leagueSight: bool = true;
+    leagueSightDistance: i32 = 8, clamp(2, 32);
+    leagueSightTicks: i32 = 60, clamp(0, 1200);
+    leagueSightLevels: i32 = 16, clamp(0, 100);
+    leagueChatMessages: bool = true;
+    leagueBubbles: bool = true;
+    leagueFreeroamLock: bool = true;
+    leagueTypeColors: bool = true;
+    leagueTypeSymbols: bool = false;
     enableDebugKeys: bool = false;
     despawnerNearDistance: f64 = 32.0;
     despawnerFarDistance: f64 = 96.0;
@@ -453,6 +519,14 @@ pub fn save(files: &dyn ConfigFiles, mut c: Config) {
     }
 }
 
+/// Changes this client's saved preferences outside the settings screen.
+pub fn update(files: &dyn ConfigFiles, change: impl FnOnce(&mut Config)) {
+    let mut c = (*saved()).clone();
+    change(&mut c);
+    save(files, c);
+    load_files(files);
+}
+
 /// Cobblemon.reloadConfig on the server: the config, then the best spawner's.
 pub fn load(host: &dyn ServerHost) {
     load_files(host.config_files());
@@ -562,15 +636,16 @@ fn reads_clamps_and_resets() {
 }
 
 #[test]
-fn optional_features_do_not_change_existing_worlds_by_default() {
+fn addons_start_on_and_the_core_alone_stays_plain() {
     let old = Config::from_json(&json!({"lastSavedVersion":"1.8.4"}));
     let mut v = old.to_json();
+    let plain = crate::addons::runtime(old.clone()).to_json();
     for f in crate::config_screen::OPTIONAL {
-        assert_eq!(v[f.name], false, "{}", f.name);
-        v[f.name] = json!(true);
-        let saved = Config::from_json(&v).to_json();
-        assert_eq!(saved[f.name], true);
+        // On as soon as its addon is installed; without the addon it never runs.
+        assert_eq!((&v[f.name], &plain[f.name]), (&json!(true), &json!(false)), "{}", f.name);
+        // Turning it off is remembered.
         v[f.name] = json!(false);
+        assert_eq!(Config::from_json(&v).to_json()[f.name], false);
     }
     let mut enabled = old;
     enabled.localHabitat = true;
@@ -585,7 +660,7 @@ fn optional_settings_are_independent_and_have_one_owner() {
     let detail=Config::from_json(&json!({"captureComparisons":99,"captureAnchor":5,"captureOffsetY":-600,"battlePanelOpacity":0}));
     assert_eq!((detail.captureComparisons,detail.captureAnchor,detail.captureOffsetY,detail.battlePanelOpacity),(48,4,-500,20));
     let mut names = std::collections::HashSet::new();
-    for f in crate::config_fields::FIELDS.iter().chain(OPTIONAL).chain(crate::config_screen::BATTLE_DETAIL).chain(crate::config_screen::ESSENTIALS_DETAIL) {
+    for f in crate::config_fields::FIELDS.iter().chain(OPTIONAL).chain(crate::config_screen::BATTLE_DETAIL).chain(crate::config_screen::EXPLORER_DETAIL).chain(crate::config_screen::LEAGUE_DETAIL).chain(crate::config_screen::ESSENTIALS_DETAIL) {
         assert!(names.insert(f.name), "duplicate setting {}", f.name);
     }
     let mut config = Config::default().to_json();
@@ -608,5 +683,5 @@ fn essentials_accepts_decimal_xp_and_legacy_settings() {
     assert!(c.pastureUseExceptions && c.indicatorTargetOnly);
     assert_eq!(c.indicatorDistance, 64);
     let d = Config::from_json(&json!({"captureBattlePercent":-1.2,"captureFieldPercent":1000.5, "indicatorDistance":-1}));
-    assert_eq!((d.captureBattlePercent,d.captureFieldPercent,d.indicatorDistance), (0.,1000.,1));
+    assert_eq!((d.captureBattlePercent,d.captureFieldPercent,d.indicatorDistance), (0.,1000.,0));
 }

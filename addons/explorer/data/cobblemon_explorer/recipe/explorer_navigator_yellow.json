@@ -3,7 +3,7 @@
   "category": "equipment",
   "group": "explorer_navigator",
   "ingredients": [
-    "cobblemon_explorer:explorer_navigator",
+    "#cobblemon_explorer:navigator",
     "minecraft:yellow_dye"
   ],
   "result": {

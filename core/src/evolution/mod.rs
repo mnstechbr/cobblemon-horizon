@@ -785,6 +785,10 @@ fn use_item(host: &mut dyn ServerHost, player: u128, hand: Hand, stack: &ItemSta
         if p.level >= 100 || xp == 0 {
             return false;
         }
+        let xp = crate::league_api::limited_xp(player, p, xp);
+        if xp == 0 {
+            return false;
+        }
         p.add_exp(xp);
         sound(host, player, "cobblemon:item.medicine.candy.use");
         true
